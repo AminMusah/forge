@@ -13,6 +13,7 @@ export default [
       "components/ui/**",
       ".next/**",
       "public/vendor/**",
+      ".verify/**",
       "node_modules/**",
       "next-env.d.ts",
     ],
