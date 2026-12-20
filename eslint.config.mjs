@@ -1,5 +1,7 @@
 import next from "eslint-config-next/core-web-vitals";
 
+import forge from "./eslint-rules/index.mjs";
+
 /**
  * Flat config. The rule that earns this file is react-hooks/exhaustive-deps:
  * tsc says nothing about hook dependencies, and this codebase coordinates a lot
@@ -16,17 +18,21 @@ export default [
       ".verify/**",
       "node_modules/**",
       "next-env.d.ts",
+      // Verbatim past mistakes, linted only by eslint-rules/proofs.test.mjs.
+      "eslint-rules/proofs/**",
     ],
+  },
+  {
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+    plugins: { forge },
   },
   ...next,
   {
     /**
      * react-hooks v7 (bundled by eslint-config-next 16) ships a batch of new
      * rules as errors that fire on pre-existing, often-deliberate patterns —
-     * mount-guard setState, the surfaceFor() dynamic surface, etc. Land them as
-     * WARNINGS so the linter goes green now and starts catching NEW mistakes;
-     * triaging the existing hits is a separate, reviewed pass, after which the
-     * ones that matter (rules-of-hooks especially) get promoted back to error.
+     * mount-guard setState, the surfaceFor() dynamic surface, etc. They stay
+     * WARNINGS until the change that removes each one's hits promotes it.
      * exhaustive-deps is left at its default warn — it already correctly flags
      * the deliberate `transport` memo dep in use-conversation.ts.
      */
@@ -34,7 +40,11 @@ export default [
       "react-hooks/set-state-in-effect": "warn",
       "react-hooks/static-components": "warn",
       "react-hooks/use-memo": "warn",
-      "react-hooks/rules-of-hooks": "warn",
+      "react-hooks/rules-of-hooks": "error",
     },
+  },
+  // One block per forge rule, so its file exemptions sit next to it.
+  {
+    rules: { "forge/forward-abort-signal": "error" },
   },
 ];
