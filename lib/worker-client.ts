@@ -10,6 +10,20 @@ import type { WorkerRequest, WorkerResponse } from "@/lib/browser-model.worker";
 /** One worker, one warm model — see browser-model.worker.ts. */
 let worker: Worker | null = null;
 
+/** In-flight requests by id, each with a way to re-post itself to a new worker. */
+const pending = new Map<string, () => void>();
+
+/**
+ * Replace a worker that failed fatally (see the worker's `fatal` flag). Without
+ * this, one model that crashes ONNX Runtime fails every download after it until
+ * the tab is reloaded. Jobs run one at a time, so everything still pending was
+ * queued behind the failure and never started: re-post it to the fresh worker.
+ */
+function restartWorker(): void {
+  terminateWorker();
+  for (const resend of [...pending.values()]) resend();
+}
+
 export function getWorker(): Worker {
   worker ??= new Worker(
     new URL("./browser-model.worker.ts", import.meta.url),
@@ -63,8 +77,9 @@ export function request(
   message: WorkerCall,
   { onProgress, onToken, onStats, abortSignal }: WorkerCallOptions = {}
 ): Promise<{ text: string; data: unknown }> {
-  const worker = getWorker();
   const id = crypto.randomUUID();
+  // Reassigned if the worker restarts while this request waits in its queue.
+  let worker = getWorker();
 
   return new Promise((resolve, reject) => {
     // Transcribe sends its whole transcript as one delta, but accumulate rather
@@ -101,6 +116,7 @@ export function request(
         case "error":
           cleanup();
           reject(new Error(msg.message));
+          if (msg.fatal) restartWorker();
           break;
       }
     };
@@ -114,16 +130,28 @@ export function request(
     const cleanup = () => {
       worker.removeEventListener("message", onMessage);
       abortSignal?.removeEventListener("abort", onAbort);
+      pending.delete(id);
     };
 
-    worker.addEventListener("message", onMessage);
-    abortSignal?.addEventListener("abort", onAbort);
-    worker.postMessage({ ...message, id } as WorkerRequest);
-    // A signal can already be aborted by the time request() is called — the
-    // `abort` event fired before there was a listener, so nothing would ever
-    // interrupt this job. Post the request first so the worker knows the id,
-    // then cancel it.
-    if (abortSignal?.aborted) onAbort();
+    const send = () => {
+      worker = getWorker();
+      text = "";
+      worker.addEventListener("message", onMessage);
+      abortSignal?.addEventListener("abort", onAbort);
+      worker.postMessage({ ...message, id } as WorkerRequest);
+      // A signal can already be aborted by the time we post — the `abort` event
+      // fired before there was a listener, so nothing would ever interrupt this
+      // job. Post the request first so the worker knows the id, then cancel it.
+      if (abortSignal?.aborted) onAbort();
+    };
+
+    const resend = () => {
+      cleanup();
+      pending.set(id, resend);
+      send();
+    };
+    pending.set(id, resend);
+    send();
   });
 }
 

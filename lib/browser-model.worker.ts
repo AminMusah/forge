@@ -123,7 +123,8 @@ export type WorkerResponse =
   // The whole result at once — a pipeline task's native JSON output. Distinct
   // from `token` (streamed text): a detection result is boxes, not a stream.
   | { type: "result"; id: string; data: unknown }
-  | { type: "error"; id: string; message: string };
+  // `fatal`: this worker shouldn't be reused. See the catch in the message loop.
+  | { type: "error"; id: string; message: string; fatal: boolean };
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -283,14 +284,26 @@ async function load(
     // Every other pipeline task, loaded generically. `pipeline()` is typed with
     // a literal-union first arg; a runtime-validated HfTask isn't narrowed to it,
     // so cast — the string is a real task name either way.
+    const create = (device: "webgpu" | "wasm") =>
+      pipeline(task as "object-detection", modelId, { ...options, device });
+    let pipe;
+    try {
+      pipe = await create("webgpu");
+    } catch (error) {
+      // Some valid graphs can't be placed on the WebGPU provider: RT-DETR-style
+      // detectors fail in ORT's partitioner ("Provider type for Cast node … is
+      // not set"). Unlike chat, a one-shot vision model is fine on CPU, so retry
+      // there rather than calling a working model broken. Weights are cached by
+      // now, so the retry doesn't download again.
+      if (!/can't create a session/i.test(String(error))) throw error;
+      console.warn("[browser-model] WebGPU session failed, retrying on WASM", error);
+      post({ type: "progress", id, text: "WebGPU couldn't run this model — using CPU…" });
+      pipe = await create("wasm");
+    }
     loaded = {
       kind: "pipeline",
       task,
-      pipe: (await pipeline(
-        task as "object-detection",
-        modelId,
-        options
-      )) as unknown as GenericPipe,
+      pipe: pipe as unknown as GenericPipe,
     };
   }
 
@@ -635,6 +648,11 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
         type: "error",
         id: request.id,
         message: friendlyError(error),
+        // A WASM trap leaves ONNX Runtime's module corrupt, so every later
+        // load fails the same way. And a failed load has already evicted the
+        // warm model, so there's nothing to keep. Either way the caller should
+        // start a fresh worker rather than poison the next download.
+        fatal: error instanceof WebAssembly.RuntimeError || loaded === null,
       });
     }
   });
@@ -648,10 +666,18 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
  */
 function friendlyError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
+  // The patterns below are broad ("can't create a session" covers a truncated
+  // cached file as well as a bad export), so keep the raw trace findable.
+  console.error("[browser-model]", error);
 
   // A valid model whose shader exceeds this GPU's per-stage storage-buffer cap.
   if (/storage\s*buffers|maxStorageBuffersPerShaderStage/i.test(message)) {
     return "This model is too complex for your GPU's WebGPU limits. Try a smaller model for this task.";
+  }
+
+  // The repo's config.json names no architecture, so transformers.js can't build it.
+  if (/Unsupported model type: (null|undefined)/i.test(message)) {
+    return "This model's config doesn't say what architecture it is, so it can't run in the browser. Try a different model for this task.";
   }
 
   // A malformed ONNX export the runtime refuses to load — fails for any device.
