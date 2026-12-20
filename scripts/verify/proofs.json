@@ -35,5 +35,19 @@
         "at": "2026-12-20"
       }
     ]
+  },
+  "worker.recovers": {
+    "module": "sha256:001ee4ef6162213a5b8c72e824974bacf88bd8906789edf8171466eda15c00ab",
+    "proofs": [
+      {
+        "guard": "e016e15fa2e5b5f2c2417bf4f6914778d5168736",
+        "parent": "4daf70167268013678cdcad9bfd62e538ebcdcec",
+        "redOnParent": true,
+        "failure": "Xenova/segformer-b0-finetuned-ade-512-512 failed in the same tab after verify-fixtures/segformer-runtime-trap trapped ONNX Runtime: divide result unrepresentable",
+        "greenOnHead": true,
+        "head": "7d55f5feb9ef29215e6656f7004369d90ed72f44",
+        "at": "2026-12-20"
+      }
+    ]
   }
 }
