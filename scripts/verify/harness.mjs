@@ -230,7 +230,6 @@ async function waitForHttp(record, timeoutMs) {
   throw new Error(`The ${record.mode} server did not answer 200 on / within ${timeoutMs / 1000}s (${last}). Last lines of ${record.log}:\n${tail(record.log)}`);
 }
 
-/** hosted = `next build` (when stale) + `next start`, the production policy. local = `next dev`. */
 export async function launchServer(mode, { port } = {}) {
   if (!MODES.includes(mode)) throw new Error(`Unknown mode "${mode}". Use one of: ${MODES.join(", ")}.`);
   const running = liveServer(mode);
@@ -471,7 +470,6 @@ export function writeLedger(ledger) {
   fs.writeFileSync(LEDGER_PATH, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
-/** Problems that make the committed proof ledger stale, one fix per line. */
 export function ledgerProblems(checks, ledger) {
   const problems = [];
   const ids = new Set(checks.map((c) => c.id));
