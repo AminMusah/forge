@@ -138,6 +138,8 @@ CI runs `node scripts/verify/run.mjs --map --check`, which fails when this table
 
 | Feature | Check | Layer / mode | Asserts | Guards | Files it covers |
 |---|---|---|---|---|---|
+| api | `api.error-envelope` | ci / hosted | When a playground's codegen is refused by the edge (a 403 HTML page or a 403 {error:{message}}), the user reads a specific try-again message, never [object Object], a JSON parse error or a bare 'failed'; when our route says the free allowance is spent (402), the user gets the wall with its way out | c783e0e, 38f7b9e | `app/api/codegen/route.ts`, `lib/playground/codegen-client.ts`, `components/chat/playground-view.tsx`, `lib/forge-error.ts`, `lib/api/**` |
+| api | `api.own-failures-carry-marker` (non-gating) | ci / hosted | Every failure a Forge route answers to a bad request carries the {forge: 1, code} marker, so the client can tell it from an edge rejection | none | `app/api/**`, `lib/provider-route.ts`, `lib/forge-error.ts`, `lib/api/**` |
 | app | `app.no-hydration-errors` | ci / both | Every route loads with zero console errors, page errors or hydration warnings, under next start and next dev | none | `app/**`, `components/**`, `hooks/**`, `lib/**`, `next.config.ts`, `package.json` |
 | home | `home.gallery-is-curated` | ci / hosted | A Hub model the user opened earlier (in a v1 persisted store) never shows in the landing gallery; the cards match a fresh profile's curated set | 9d57107 | `app/page.tsx`, `app/layout.tsx`, `components/chat/chat-placeholder.tsx`, `components/hydration-gate.tsx`, `hooks/use-model-store.ts`, `lib/models.ts` |
 | models | `catalog.curated-models` | catalog + hub / node | Every curated browser model's architecture is one transformers.js builds, its pipeline files exist on the Hub, and every size Forge shows for it is within 10% of those files' total | none | `lib/models.ts`, `lib/tasks.ts`, `lib/browser-models/**`, `package.json`, `pnpm-lock.yaml` |
@@ -148,7 +150,7 @@ CI runs `node scripts/verify/run.mjs --map --check`, which fails when this table
 | playground | `playground-wasm-segformer` | ci + hub / local | With no GPU, the curated SegFormer runs on WASM through the iframe's forge.run, the bridge and the real worker, and its output matches the image-segmentation Shape | none | `lib/browser-models/**`, `lib/output-shape.ts`, `lib/models.ts`, `lib/tasks.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json`, `pnpm-lock.yaml` |
 | playground | `tasks.outputs-match-contract` | gpu / hosted | Every curated playground model, given a committed fixture through the iframe's forge.run, the bridge and the warm WebGPU worker, returns output that matches its task's Shape | 12d5aab, 639640c | `lib/browser-models/**`, `lib/browser-transport.ts`, `lib/audio.ts`, `lib/output-shape.ts`, `lib/tasks.ts`, `lib/models.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json` |
 
-Run one feature with `node scripts/verify/run.mjs --feature <feature>`. Features: `app`, `home`, `models`, `playground`.
+Run one feature with `node scripts/verify/run.mjs --feature <feature>`. Features: `api`, `app`, `home`, `models`, `playground`.
 <!-- feature-map:end -->
 
 ## Gotchas
