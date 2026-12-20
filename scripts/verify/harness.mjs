@@ -24,7 +24,9 @@ const NEXT_BIN = path.join(ROOT, "node_modules", "next", "dist", "bin", "next");
 export const FIRST_PORT = 3100;
 const LAST_PORT = 3199;
 export const MODES = ["hosted", "local"];
-export const LAYERS = ["ci", "gpu"];
+export const LAYERS = ["ci", "gpu", "catalog"];
+/** Catalog checks run in Node against the Hub, with no server or browser. */
+export const NODE_MODE = "node";
 export const HOSTED_HOST = "forge.test";
 
 // A worktree nested inside this checkout makes Next infer the OUTER checkout as
@@ -391,7 +393,8 @@ function validateCheck(mod, file) {
   const problems = missing.length ? [`missing export(s): ${missing.join(", ")}`] : [];
   if (mod.id !== path.basename(file, ".mjs")) problems.push(`id "${mod.id}" must equal the file name`);
   if (!LAYERS.includes(mod.layer)) problems.push(`layer must be one of ${LAYERS.join(", ")}`);
-  if (![...MODES, "both"].includes(mod.mode)) problems.push(`mode must be one of ${[...MODES, "both"].join(", ")}`);
+  const modes = mod.layer === "catalog" ? [NODE_MODE] : [...MODES, "both"];
+  if (!modes.includes(mod.mode)) problems.push(`mode must be one of ${modes.join(", ")} for the ${mod.layer} layer`);
   if (!Array.isArray(mod.guards) || !mod.guards.every((g) => SHA.test(g))) problems.push("guards must be an array of commit shas");
   if (!Array.isArray(mod.files) || mod.files.length === 0) problems.push("files must list the globs this check covers");
   if (typeof mod.run !== "function") problems.push("run must be a function");

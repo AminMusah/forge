@@ -19,6 +19,7 @@
     "lint:proofs": "node --test eslint-rules/proofs.test.mjs scripts/lint-exceptions.test.mjs && node scripts/lint-exceptions.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm lint:proofs && pnpm verify:test && pnpm build",
     "verify": "node scripts/verify/run.mjs",
+    "verify:catalog": "node scripts/verify/run.mjs --layer catalog",
     "verify:doctor": "node scripts/verify/doctor.mjs",
     "verify:launch": "node scripts/verify/launch.mjs",
     "verify:cleanup": "node scripts/verify/cleanup.mjs",

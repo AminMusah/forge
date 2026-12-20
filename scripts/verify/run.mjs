@@ -4,6 +4,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import {
+  LAYERS,
+  NODE_MODE,
   ROOT,
   RUNS_DIR,
   PROFILE_DIR,
@@ -32,9 +34,11 @@ Selection (default: every ci-layer check):
   --feature <name>     checks whose feature is <name>
   --changed            checks whose files match \`git diff --name-only\` against the merge base with origin/main
   --base <ref>         compare --changed against <ref> instead
+  --layer <name>       checks of one layer: ci, gpu or catalog (pnpm verify:catalog is --layer catalog)
   --gpu                include the gpu layer (system Chrome with --enable-unsafe-webgpu, warm profile)
   --hub                only checks that download from the Hugging Face Hub (hub: true). Those run only
-                       when named or selected by --changed, so a Hub outage can't fail unrelated work
+                       when named, selected by --layer or selected by --changed, so a Hub outage can't
+                       fail unrelated work. The catalog layer is all Hub checks run in Node
 
 Browser:
   --browser system|bundled   system Chrome locally; bundled chromium when CI is set
@@ -53,6 +57,7 @@ const { values: opts, positionals: ids } = parseArgs({
   allowPositionals: true,
   options: {
     feature: { type: "string" },
+    layer: { type: "string" },
     changed: { type: "boolean" },
     base: { type: "string" },
     gpu: { type: "boolean" },
@@ -80,7 +85,12 @@ if (opts.map) process.exit(featureMap(checks));
 let hubSkipped = [];
 const selected = select(checks);
 const notRun = [{ layer: "static", reason: "run.mjs does not run it; run `pnpm check` (typecheck, lint, lint:proofs, build)" }];
-if (hubSkipped.length) notRun.push({ layer: "hub", reason: `${hubSkipped.join(", ")} download from the Hub; name them or use --changed` });
+const catalogSkipped = hubSkipped.filter((c) => c.layer === "catalog").map((c) => c.id);
+const browserHubSkipped = hubSkipped.filter((c) => c.layer !== "catalog").map((c) => c.id);
+if (!selected.some((c) => c.layer === "catalog")) {
+  notRun.push({ layer: "catalog", reason: catalogSkipped.length ? `${catalogSkipped.join(", ")} read the Hub; run \`pnpm verify:catalog\` or use --changed` : "not selected" });
+}
+if (browserHubSkipped.length) notRun.push({ layer: "hub", reason: `${browserHubSkipped.join(", ")} download from the Hub; name them or use --changed` });
 let runnable = selected;
 if (!opts.gpu) {
   const gpuChecks = selected.filter((c) => c.layer === "gpu");
@@ -114,7 +124,7 @@ const launchedHere = [];
 let browser;
 let hostedPorts = [];
 try {
-  for (const mode of new Set(runnable.flatMap((c) => c.modes))) {
+  for (const mode of new Set(runnable.flatMap((c) => c.modes).filter((m) => m !== NODE_MODE))) {
     let record = liveServer(mode);
     if (record && mode === "hosted" && buildState().stale) {
       console.log(`relaunching the hosted server: ${buildState().reason}`);
@@ -178,20 +188,27 @@ function select(all) {
     picked = all.filter((c) => ids.includes(c.id));
   }
   if (opts.feature) picked = picked.filter((c) => c.feature === opts.feature);
+  if (opts.layer) {
+    if (!LAYERS.includes(opts.layer)) {
+      console.error(`Unknown layer ${opts.layer}. Known: ${LAYERS.join(", ")}`);
+      process.exit(2);
+    }
+    picked = picked.filter((c) => c.layer === opts.layer);
+  }
   if (opts.hub) picked = picked.filter((c) => c.hub);
   if (opts.changed) {
     const files = changedFiles(opts.base);
     picked = checksForFiles(picked, files);
     console.log(`--changed: ${files.length} changed file(s) select ${picked.length} check(s)`);
-  } else if (!ids.length) {
-    const hub = picked.filter((c) => c.hub);
+  } else if (!ids.length && !opts.layer) {
+    hubSkipped = picked.filter((c) => c.hub);
     picked = picked.filter((c) => !c.hub);
-    if (hub.length) hubSkipped = hub.map((c) => c.id);
   }
   return picked;
 }
 
 async function runCheck(check, mode) {
+  if (check.layer === "catalog") return runNodeCheck(check);
   const started = Date.now();
   const server = servers[mode];
   const baseURL = baseURLFor(server);
@@ -239,19 +256,39 @@ async function runCheck(check, mode) {
       return fake;
     },
   };
-  let status = "pass";
-  let error;
+  let result;
   try {
-    await withTimeout(check.run(ctx), check.timeoutMs ?? 120_000, `${check.id} timed out`);
-  } catch (caught) {
-    status = caught?.name === "AssertionError" ? "fail" : "error";
-    error = caught?.message ?? String(caught);
-    await ctx.evidence.screenshot("failure").catch(() => {});
+    result = await outcome(check, ctx);
+    if (result.status !== "pass") await ctx.evidence.screenshot("failure").catch(() => {});
   } finally {
     for (const close of cleanups) await close();
     await context.close();
   }
-  return { id: check.id, mode, status, gating: check.gating, ms: Date.now() - started, error, notes, screenshots, console: consoleEntries };
+  return { id: check.id, mode, ...result, gating: check.gating, ms: Date.now() - started, notes, screenshots, console: consoleEntries };
+}
+
+async function runNodeCheck(check) {
+  const started = Date.now();
+  const notes = {};
+  const ctx = {
+    mode: NODE_MODE,
+    evidence: {
+      note(key, value) {
+        notes[key] = value;
+      },
+    },
+  };
+  const result = await outcome(check, ctx);
+  return { id: check.id, mode: NODE_MODE, ...result, gating: check.gating, ms: Date.now() - started, notes, screenshots: [], console: [] };
+}
+
+async function outcome(check, ctx) {
+  try {
+    await withTimeout(check.run(ctx), check.timeoutMs ?? 120_000, `${check.id} timed out`);
+    return { status: "pass" };
+  } catch (caught) {
+    return { status: caught?.name === "AssertionError" ? "fail" : "error", error: caught?.message ?? String(caught) };
+  }
 }
 
 function withTimeout(promise, ms, message) {

@@ -45,11 +45,13 @@ node scripts/verify/run.mjs --feature home          # by feature
 node scripts/verify/run.mjs --changed               # checks whose files you touched (vs the merge base with origin/main)
 node scripts/verify/run.mjs --gpu                   # add the gpu layer: system Chrome, WebGPU, warm profile
 node scripts/verify/run.mjs --hub --changed         # only Hub-downloading checks, if your diff touches their files
+node scripts/verify/run.mjs --layer catalog         # the catalog layer, in Node with no server or browser (pnpm verify:catalog)
 node scripts/verify/run.mjs --headed --keep         # watch it; leave servers up for another run
 ```
 
 - Layers: `ci` runs anywhere, CI included (bundled chromium, no GPU). `gpu` runs only with `--gpu` on a machine whose doctor reports an adapter. It uses the persistent profile `.verify/chrome-profile`, so model weights stay cached between runs. The cache is per origin, so a warm run needs the same port (the first free one from 3100). A cold run of `tasks.outputs-match-contract` downloads every curated playground model (about 650 MB) and can take tens of minutes; warm, it takes under a minute.
-- Hub checks (`hub: true`) download models from the Hugging Face Hub. A plain run skips them and says so. They run when named or selected by `--changed`, and `retries` reruns them after an error (never after a failed assertion). CI runs them only when the diff touches their `files`.
+- `catalog` checks run in Node with transformers.js's `ModelRegistry` (`mode: "node"`, no page). They ask the Hub what each curated model really needs: its architecture is supported, its pipeline files exist, and the sizes Forge shows are within 10% of those files' total. Helpers live in `scripts/verify/catalog.mjs` (`curatedBrowserModels`, `realDownload`, `shownSizes`), and browser checks reuse them for the real numbers. A plain run skips the layer and says `not run: layer catalog`.
+- Hub checks (`hub: true`) download models from the Hugging Face Hub. A plain run skips them and says so. They run when named, selected by `--layer` or selected by `--changed`, and `retries` reruns them after an error (never after a failed assertion). CI runs them only when the diff touches their `files`.
 - Local runs use system Chrome. CI, or `--browser bundled`, uses chromium from `pnpm exec playwright-core install chromium`.
 - Exit 1 when a gating check fails or errors, or the harness breaks.
 
@@ -81,7 +83,7 @@ import assert from "node:assert/strict";
 
 export const id = "models.size-is-real";
 export const feature = "models";                 // groups checks in the map below
-export const layer = "ci";                       // "ci" | "gpu"
+export const layer = "ci";                       // "ci" | "gpu" | "catalog" (catalog takes mode "node")
 export const mode = "hosted";                    // "hosted" | "local" | "both"
 export const guards = ["<full sha of the fix>"]; // past fixes this check must catch; [] if none
 export const files = ["lib/hf-search.ts", "app/models/**"]; // globs that select it for --changed
@@ -128,10 +130,12 @@ CI runs `node scripts/verify/run.mjs --map --check`, which fails when this table
 |---|---|---|---|---|---|
 | app | `app.no-hydration-errors` | ci / both | Every route loads with zero console errors, page errors or hydration warnings, under next start and next dev | none | `app/**`, `components/**`, `hooks/**`, `lib/**`, `next.config.ts`, `package.json` |
 | home | `home.gallery-is-curated` | ci / hosted | A Hub model the user opened earlier (in a v1 persisted store) never shows in the landing gallery; the cards match a fresh profile's curated set | 9d57107 | `app/page.tsx`, `app/layout.tsx`, `components/chat/chat-placeholder.tsx`, `components/hydration-gate.tsx`, `hooks/use-model-store.ts`, `lib/models.ts` |
+| models | `catalog.curated-models` (non-gating) | catalog + hub / node | Every curated browser model's architecture is one transformers.js builds, its pipeline files exist on the Hub, and every size Forge shows for it is within 10% of those files' total | none | `lib/models.ts`, `lib/tasks.ts`, `lib/model-cache.ts`, `lib/browser-model.worker.ts`, `components/chat/chat-placeholder.tsx`, `package.json`, `pnpm-lock.yaml` |
+| models | `models.size-is-real` (non-gating) | ci + hub / hosted | A /models search row for a model with external data (.onnx_data) shows at least its real download; curated landing cards show sizes within 10% of their files; sizes are looked up only for rows on screen | none | `app/models/**`, `components/models/**`, `components/chat/chat-placeholder.tsx`, `lib/hf-search.ts`, `lib/model-cache.ts`, `lib/models.ts`, `lib/tasks.ts`, `package.json` |
 | playground | `playground-wasm-segformer` | ci + hub / local | With no GPU, the curated SegFormer runs on WASM through the iframe's forge.run, the bridge and the real worker, and its output matches the image-segmentation Shape | none | `lib/browser-model.worker.ts`, `lib/worker-client.ts`, `lib/output-shape.ts`, `lib/models.ts`, `lib/tasks.ts`, `lib/model-cache.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json`, `pnpm-lock.yaml` |
 | playground | `tasks.outputs-match-contract` | gpu / hosted | Every curated playground model, given a committed fixture through the iframe's forge.run, the bridge and the warm WebGPU worker, returns output that matches its task's Shape | 12d5aab, 639640c | `lib/browser-model.worker.ts`, `lib/worker-client.ts`, `lib/browser-transport.ts`, `lib/audio.ts`, `lib/output-shape.ts`, `lib/tasks.ts`, `lib/models.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json` |
 
-Run one feature with `node scripts/verify/run.mjs --feature <feature>`. Features: `app`, `home`, `playground`.
+Run one feature with `node scripts/verify/run.mjs --feature <feature>`. Features: `app`, `home`, `models`, `playground`.
 <!-- feature-map:end -->
 
 ## Gotchas

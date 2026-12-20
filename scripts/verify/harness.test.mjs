@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { sizesIn, withinTolerance } from "./catalog.mjs";
 import { checksForFiles, fakeOpenAI, globToRegExp, ledgerProblems, loadChecks, moduleHash } from "./harness.mjs";
 
 test("globs match the way check `files` read", () => {
@@ -28,6 +29,16 @@ test("every check module loads and validates", async () => {
   const checks = await loadChecks();
   assert.ok(checks.length >= 2);
   for (const check of checks) assert.equal(check.file, `scripts/verify/checks/${check.id}.mjs`);
+});
+
+test("shown sizes parse the way Forge writes them, in binary units like formatBytes", () => {
+  const MiB = 1024 * 1024;
+  assert.deepEqual(sizesIn("483 MB download").map((s) => s.bytes), [483 * MiB]);
+  assert.deepEqual(sizesIn("Runs in your browser on WebGPU · ~400MB first use").map((s) => s.bytes), [400 * MiB]);
+  assert.deepEqual(sizesIn("2.7GB").map((s) => s.bytes), [2.7 * 1024 * MiB]);
+  assert.deepEqual(sizesIn("Detects objects in images · runs on your GPU"), []);
+  assert.ok(withinTolerance(189 * MiB, 182.8 * MiB));
+  assert.ok(!withinTolerance(58 * MiB, 102.9 * MiB));
 });
 
 test("the ledger is stale when a guarded check is unproven or edited", async () => {

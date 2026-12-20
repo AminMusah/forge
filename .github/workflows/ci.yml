@@ -62,7 +62,8 @@ jobs:
 
       # Hub checks download models, so a Hub outage must not fail a change that
       # can't affect them: they run only when the diff touches a file in their
-      # `files` globs, and retry errors (each check's `retries`).
+      # `files` globs, and retry errors (each check's `retries`). The catalog
+      # layer (pnpm verify:catalog) is made of Hub checks, so it runs here too.
       - name: Hub checks for the files this change touches
         run: node scripts/verify/run.mjs --hub --changed --base "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
 
