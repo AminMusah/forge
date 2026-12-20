@@ -9,7 +9,31 @@ interface HubModelResult {
   pipeline_tag?: string;
   tags?: string[];
   siblings?: Array<{ rfilename: string }>;
+  config?: { model_type?: string };
   inferenceProviderMapping?: Array<{ provider: string; status: string }>;
+}
+
+let knownModelTypes: Promise<Set<string>> | null = null;
+
+/**
+ * Every architecture the installed transformers.js can build, read from the
+ * library itself so it tracks upgrades. A model outside this set downloads in
+ * full and then dies on "Unsupported model type". Imported lazily: only a
+ * browser-model search pays for loading the library.
+ */
+function supportedModelTypes(): Promise<Set<string>> {
+  knownModelTypes ??= import("@huggingface/transformers")
+    .then(
+      ({ AutoModel }) =>
+        // AutoModel.supports() can't answer this: it says yes to everything,
+        // because AutoModel falls back to a base class.
+        new Set(AutoModel.MODEL_CLASS_MAPPINGS!.flatMap((mapping) => [...mapping.keys()]))
+    )
+    .catch((error: unknown) => {
+      knownModelTypes = null; // let the next search retry the import
+      throw error;
+    });
+  return knownModelTypes;
 }
 
 export type Runtime = "server" | "browser";
@@ -84,7 +108,7 @@ export async function searchHubModels(
     "pipeline_tag",
     "tags",
     // Available quantizations come free with the search — no extra request.
-    ...(isBrowser ? ["siblings"] : ["inferenceProviderMapping"]),
+    ...(isBrowser ? ["siblings", "config"] : ["inferenceProviderMapping"]),
   ]) {
     params.append("expand[]", field);
   }
@@ -107,17 +131,24 @@ export async function searchHubModels(
     signal,
   });
   if (!res.ok) throw new Error(`Hugging Face search failed (${res.status})`);
-  const results = (await res.json()) as HubModelResult[];
+  const [results, modelTypes] = await Promise.all([
+    res.json() as Promise<HubModelResult[]>,
+    isBrowser ? supportedModelTypes() : null,
+  ]);
 
   return results
     .map((m): Model | null => {
       const files = (m.siblings ?? []).map((s) => s.rfilename);
       const dtypes = isBrowser ? availableDtypes(files) : [];
-      // Two ways a browser model is a trap rather than an option: no weights in
-      // a layout transformers.js can resolve, or no config.json — without which
-      // the pipeline dies on "Unsupported model type: null" AFTER the user has
-      // sat through the download. Drop both rather than offer them.
-      if (isBrowser && (dtypes.length === 0 || !files.includes("config.json"))) {
+      // Ways a browser model is a trap rather than an option, each failing only
+      // AFTER the user has sat through the download: no weights in a layout
+      // transformers.js can resolve, or a config with no architecture or one the
+      // library doesn't implement ("Unsupported model type"). Drop them.
+      const modelType = m.config?.model_type;
+      if (
+        modelTypes &&
+        (dtypes.length === 0 || !modelType || !modelTypes.has(modelType))
+      ) {
         return null;
       }
 
