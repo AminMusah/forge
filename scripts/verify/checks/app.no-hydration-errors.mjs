@@ -19,7 +19,9 @@ const ROUTES = [
 const isProblem = (entry) =>
   entry.type === "error" || entry.type === "pageerror" || (entry.type === "warning" && /hydrat/i.test(entry.text));
 
-export async function run({ page, console: entries, evidence }) {
+export async function run({ page, console: entries, evidence, stub }) {
+  // Hydration is about the render, not the Hub's uptime: an empty search keeps a Hub outage from failing this check.
+  await stub(/^https:\/\/huggingface\.co\/api\/models(\?|$)/, { status: 200, contentType: "application/json", body: "[]" });
   const problems = [];
   for (const route of ROUTES) {
     const before = entries.length;
