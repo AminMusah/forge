@@ -1,4 +1,27 @@
 {
+  "api.error-envelope": {
+    "module": "sha256:2dbaeedb47c3642309748aab738708b6fba734956ea178bcc94da5b74b98ed01",
+    "proofs": [
+      {
+        "guard": "38f7b9e45622a8c4aaa0e273319233b963bcf808",
+        "parent": "1d3e3364a85c9eaf3610d42c84f24d6ecb875c57",
+        "redOnParent": true,
+        "failure": "edge-html: the playground showed /Unexpected token/i",
+        "greenOnHead": true,
+        "head": "3cfc56c54519381c61693b4825675e5f89227485",
+        "at": "2026-12-20"
+      },
+      {
+        "guard": "c783e0e84349ff2d22ec656547fc27ae1128549a",
+        "parent": "38f7b9e45622a8c4aaa0e273319233b963bcf808",
+        "redOnParent": true,
+        "failure": "edge-json: the playground showed /\\[object Object\\]/",
+        "greenOnHead": true,
+        "head": "3cfc56c54519381c61693b4825675e5f89227485",
+        "at": "2026-12-20"
+      }
+    ]
+  },
   "home.gallery-is-curated": {
     "module": "sha256:6743f9f17a41e6df6865b0dd4f6aef30c279a671956d1e058600392b7937dd7f",
     "proofs": [
