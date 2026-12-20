@@ -43,11 +43,11 @@ test("shown sizes parse the way Forge writes them, in binary units like formatBy
 
 test("the ledger is stale when a guarded check is unproven or edited", async () => {
   const [check] = (await loadChecks()).filter((c) => c.guards.length);
-  const proof = { guard: check.guards[0], redOnParent: true, greenOnHead: true };
-  assert.deepEqual(ledgerProblems([check], { [check.id]: { module: moduleHash(check), proofs: [proof] } }), []);
+  const proofs = check.guards.map((guard) => ({ guard, redOnParent: true, greenOnHead: true }));
+  assert.deepEqual(ledgerProblems([check], { [check.id]: { module: moduleHash(check), proofs } }), []);
   assert.match(ledgerProblems([check], {})[0], /no proof recorded; re-run node scripts\/verify\/prove\.mjs/);
-  assert.match(ledgerProblems([check], { [check.id]: { module: "sha256:old", proofs: [proof] } })[0], /changed since it was proven/);
-  assert.match(ledgerProblems([check], { [check.id]: { module: moduleHash(check), proofs: [{ ...proof, redOnParent: false }] } })[0], /not red on its parent/);
+  assert.match(ledgerProblems([check], { [check.id]: { module: "sha256:old", proofs } })[0], /changed since it was proven/);
+  assert.match(ledgerProblems([check], { [check.id]: { module: moduleHash(check), proofs: [{ ...proofs[0], redOnParent: false }, ...proofs.slice(1)] } })[0], /not red on its parent/);
   assert.match(ledgerProblems([], { gone: {} })[0], /no such check exists/);
 });
 
