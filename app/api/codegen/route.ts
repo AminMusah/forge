@@ -192,6 +192,9 @@ export async function POST(req: Request) {
 
     return Response.json({ code });
   } catch (error) {
+    // Visitors get a generic message for a shared-key failure (below), so the
+    // operator's only way to learn the key expired or was revoked is this log.
+    console.error("[codegen]", usingFree ? "free key:" : "provider:", error);
     // The shared free key runs on Groq's free tier, whose token-per-minute
     // budget is ORG-WIDE — so a second visitor generating in the same minute is
     // enough to trip this. It's a busy signal, not a failure, and it deserves
