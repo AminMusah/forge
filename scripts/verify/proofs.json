@@ -12,5 +12,28 @@
         "at": "2026-12-20"
       }
     ]
+  },
+  "tasks.outputs-match-contract": {
+    "module": "sha256:32e09dd3c36bbf50c158c68c62ad136fa049059282cb758242f800e6072cf971",
+    "proofs": [
+      {
+        "guard": "12d5aab845db954998e0eed5f44bcd745d02d46d",
+        "parent": "6ebfb91062ca81eed69cb0352ab425716680ddcb",
+        "redOnParent": true,
+        "failure": "Xenova/modnet (background-removal) output: expected an array, got object",
+        "greenOnHead": true,
+        "head": "c5a0a7b0599d05d824f460e0bae6e8021fa94771",
+        "at": "2026-12-20"
+      },
+      {
+        "guard": "639640c43ccc5c27feddfd798a59212b4b5844c2",
+        "parent": "310234740eaa82cadef8bd1691ffe69ed346e6c1",
+        "redOnParent": true,
+        "failure": "Xenova/detr-resnet-50 (object-detection) output: no box scored under 0.9, so the pipeline's 0.9 default threshold dropped what the playground's score slider should filter (639640c)",
+        "greenOnHead": true,
+        "head": "c5a0a7b0599d05d824f460e0bae6e8021fa94771",
+        "at": "2026-12-20"
+      }
+    ]
   }
 }
