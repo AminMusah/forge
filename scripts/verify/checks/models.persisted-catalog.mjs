@@ -19,7 +19,7 @@ export const files = [
   "lib/playground/share.ts",
 ];
 export const asserts =
-  "A returning user whose v1 store holds an old copy of a curated model sees today's lib/models.ts values on the landing card, in the model picker and in the dtype its playground shares, keeps the Hub model they opened, and the store is migrated to version 2";
+  "When a v1 store holds an old copy of a curated model, the user sees today's lib/models.ts values on the landing card, in the model picker and in the dtype its playground shares, keeps the Hub model they opened, and the store is migrated to version 2";
 
 const OPENED_HUB_MODEL = {
   id: "verify-fixtures/opened-hub-detector",
