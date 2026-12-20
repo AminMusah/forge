@@ -58,10 +58,10 @@ export async function run({ page, context, evidence }) {
         continue;
       }
       const problems = checkShape(shape, output);
-      if (Array.isArray(output) && output.length === 0) problems.push("output: empty for the fixture");
       if (!problems.length) {
         for (const [holds, says] of EXPECTATIONS[model.task] ?? []) if (!holds(output)) problems.push(`output: ${says}`);
       }
+      if (!problems.length && Array.isArray(output) && output.length === 0) problems.push("output: empty for the fixture");
       evidence.note(model.task, problems.length ? problems.slice(0, 5) : "matches");
       violations.push(...problems.slice(0, 5).map((p) => `${model.id} (${model.task}) ${p}`));
     } catch (error) {
@@ -71,6 +71,6 @@ export async function run({ page, context, evidence }) {
 
   await evidence.screenshot("last-playground");
   // A contract violation is the finding, even when another model could not run at all.
-  assert.deepEqual(violations, [], `outputs broke their task contracts:\n${[...violations, ...errors].join("\n")}`);
+  if (violations.length) assert.fail([...violations, ...errors].join("\n"));
   if (errors.length) throw new Error(`some curated playground models did not run:\n${errors.join("\n")}`);
 }
