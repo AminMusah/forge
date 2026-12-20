@@ -1,0 +1,16 @@
+{
+  "home.gallery-is-curated": {
+    "module": "sha256:6743f9f17a41e6df6865b0dd4f6aef30c279a671956d1e058600392b7937dd7f",
+    "proofs": [
+      {
+        "guard": "9d5710759552c6731b2b9b5e4dc9a7772feb7e44",
+        "parent": "291988ac1dee195cca8ed2ed655f8ac4be4f1cb3",
+        "redOnParent": true,
+        "failure": "the opened Hub model \"Hand Detector (opened from the Hub)\" is not a gallery card (cards: 7)",
+        "greenOnHead": true,
+        "head": "a3510d5287ad17b2e353893705a866009b6c9e9c",
+        "at": "2026-12-20"
+      }
+    ]
+  }
+}
