@@ -40,7 +40,7 @@ interface PersistedModels {
 
 const CURATED = new Set(defaultModels.map((m) => m.id));
 
-export function recordFromHub(model: Model): OpenedModel | null {
+function recordFromHub(model: Model): OpenedModel | null {
   if (CURATED.has(model.id) || model.chatConnection) return null;
   const { id, name, description, task, provider, runtime, dtype, dtypes } = model;
   return { id, name, description, task, provider, runtime, dtype, dtypes } as OpenedModel;
@@ -203,7 +203,7 @@ function resolveIn(models: Model[], modelId: string | undefined): Model | undefi
 }
 
 /** The BYO-chat model derived from the chat-provider store, or null. Derived, not stored, so it can't go stale. */
-export function chatConnectionModel(): Model | null {
+function chatConnectionModel(): Model | null {
   const { hasProvider, modelId, baseURL } = useChatProviderStore.getState();
   return hasProvider && modelId ? buildChatConnectionModel(modelId, baseURL) : null;
 }
