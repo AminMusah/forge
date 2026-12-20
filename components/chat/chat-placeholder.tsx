@@ -12,6 +12,7 @@ import { useModelStore } from "@/hooks/use-model-store";
 import { startConversation } from "@/lib/conversation";
 import { taskLabel } from "@/lib/hf-tasks";
 import { hasWebGPU } from "@/lib/model-cache";
+import { defaultModels } from "@/lib/models";
 import { isRunnable } from "@/lib/task-support";
 import { cn } from "@/lib/utils";
 import type { MessageFile, Model } from "@/lib/types";
@@ -40,6 +41,14 @@ function rankOf(id: string): number {
   return DEMO_RANK.get(id) ?? DEMO_ORDER.length;
 }
 
+/**
+ * Only the curated catalog belongs on the landing page. The model store also
+ * holds every Hub model the user has ever opened, and nothing removes those, so
+ * drawing the gallery from it let one broken pick become a permanent fixture of
+ * the page that exists to make a good first impression.
+ */
+const CURATED = new Set(defaultModels.map((m) => m.id));
+
 export function ChatPlaceholder() {
   const router = useRouter();
   const openModel = useOpenModel();
@@ -63,7 +72,7 @@ export function ChatPlaceholder() {
   const demos = React.useMemo(
     () =>
       models
-        .filter((m) => m.runtime === "browser" && isRunnable(m))
+        .filter((m) => CURATED.has(m.id) && m.runtime === "browser" && isRunnable(m))
         .sort((a, b) => rankOf(a.id) - rankOf(b.id)),
     [models]
   );
