@@ -1,11 +1,9 @@
 "use client";
 
-import type { ComponentType } from "react";
 import dynamic from "next/dynamic";
 
 import { ChatView } from "@/components/chat/chat-view";
-import type { HfTask } from "@/lib/hf-tasks";
-import { descriptorFor } from "@/lib/playground/descriptors";
+import { taskLabel, taskSpec, type HfTask } from "@/lib/tasks";
 
 // The playground surface carries the whole codegen loop (compile, bridge,
 // iframe) and the AI SDK behind it. A text chat is the common path and can
@@ -16,24 +14,27 @@ const PlaygroundView = dynamic(
 );
 
 /**
- * Which surface renders a chat, chosen by the task of the model it's pinned to.
- *
- * Chat is the ONE hand-built surface. Every other supported task has a descriptor
- * and renders in the GENERATED PlaygroundView: a new task is no longer a new
- * component, just a descriptor — the agent writes the UI, one PlaygroundView
- * hosts them all.
- *
- * This registry must agree with BESPOKE_TASKS (lib/task-support.ts): a task with
- * a bespoke surface here must be in that set, or the runnable-predicates drift.
+ * Renders a chat on the surface its model's task names in lib/tasks.ts. Chat is
+ * the one hand-built surface; every playground task gets a generated UI hosted by
+ * PlaygroundView.
  */
-const surfaces: Partial<Record<HfTask, ComponentType<{ chatId: string }>>> = {
-  "text-generation": ChatView,
-};
-
-export function surfaceFor(
-  task: HfTask
-): ComponentType<{ chatId: string }> | undefined {
-  // A bespoke surface wins; otherwise any task with a descriptor gets a generated
-  // playground.
-  return surfaces[task] ?? (descriptorFor(task) ? PlaygroundView : undefined);
+export function TaskSurface({ task, chatId }: { task: HfTask; chatId: string }) {
+  switch (taskSpec(task).surface) {
+    case "chat":
+      return <ChatView chatId={chatId} />;
+    case "playground":
+      return <PlaygroundView chatId={chatId} />;
+    case null:
+      return (
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+          <h1 className="text-lg font-semibold">
+            {taskLabel(task)} isn&apos;t supported yet
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            This chat is pinned to a model Forge can&apos;t run. Pick another from
+            the model menu.
+          </p>
+        </div>
+      );
+  }
 }

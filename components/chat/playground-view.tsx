@@ -20,13 +20,14 @@ import { compilePlayground } from "@/lib/playground/compile";
 import { buildPlaygroundSrcdoc } from "@/lib/playground/iframe";
 import { buildSharePath } from "@/lib/playground/share";
 import { DEFAULT_DTYPE } from "@/lib/model-cache";
+import type { HfTask } from "@/lib/tasks";
 import type { ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
  * The generated-playground surface, and the whole point of the pivot: instead of
  * a hand-built view per task, ONE component hosts a UI the agent writes from the
- * task's descriptor. A playground IS a Chat — user turns are the request/modify
+ * task's contract (lib/tasks.ts). A playground IS a Chat — user turns are the request/modify
  * prompts, assistant turns are generated UI versions — so recents, search,
  * rename, delete and persistence all come from the store unchanged.
  *
@@ -112,7 +113,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   /** Compile; on failure, feed the error back to the model up to MAX_FIX times. */
   const settle = React.useCallback(
-    async (task: string, fresh: string, signal: AbortSignal): Promise<string> => {
+    async (task: HfTask, fresh: string, signal: AbortSignal): Promise<string> => {
       let code = fresh;
       for (let attempt = 0; ; attempt++) {
         try {

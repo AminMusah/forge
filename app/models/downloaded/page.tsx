@@ -18,7 +18,7 @@ import { releaseModel } from "@/lib/worker-client";
 import { isLocalBaseURL, localProvidersAvailable } from "@/lib/connection";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
 import { useOpenModel } from "@/hooks/use-open-model";
-import { openActionLabel } from "@/lib/task-support";
+import { openLabel } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
 /** A row in the storage list — a model on disk we can measure and free. */
@@ -236,7 +236,7 @@ function Section({
                   variant="outline"
                   onClick={() => onUse(entry.model!)}
                 >
-                  {openActionLabel(entry.model.task)}
+                  {openLabel(entry.model.task)}
                 </Button>
               )}
               <Button

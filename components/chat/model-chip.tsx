@@ -18,7 +18,7 @@ import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useChatModels, useModelStore } from "@/hooks/use-model-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
 import { rebindConversation } from "@/lib/conversation";
-import type { HfTask } from "@/lib/hf-tasks";
+import type { HfTask } from "@/lib/tasks";
 import { selectTransport } from "@/lib/transport-kind";
 import type { Model } from "@/lib/types";
 

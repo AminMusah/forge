@@ -14,7 +14,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { BrowserModelRow } from "@/components/models/browser-model-row";
-import { isRunnable, openActionLabel, unrunnableReason } from "@/lib/task-support";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { formatBytes, totalCachedSize } from "@/lib/model-cache";
 import { cn } from "@/lib/utils";
@@ -23,7 +22,7 @@ import {
   type HubSort,
   type Runtime,
 } from "@/lib/hf-search";
-import { hfTasks, taskLabel, type HfTask } from "@/lib/hf-tasks";
+import { canRun, hfTasks, openLabel, taskLabel, type HfTask } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
 const sortLabels: Record<HubSort, string> = {
@@ -262,15 +261,13 @@ function ModelsBrowser() {
               loading && "opacity-50"
             )}
           >
-            {results.map((model) =>
-              model.runtime === "browser" ? (
+            {results.map((model) => {
+              if (model.runtime === "browser") {
                 // Downloading is deliberate — see BrowserModelRow.
-                <BrowserModelRow
-                  key={model.id}
-                  model={model}
-                  onUse={openModel}
-                />
-              ) : (
+                return <BrowserModelRow key={model.id} model={model} onUse={openModel} />;
+              }
+              const verdict = canRun(model);
+              return (
               <li
                 key={model.id}
                 className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors duration-150 hover:bg-muted/40"
@@ -288,22 +285,22 @@ function ModelsBrowser() {
                 </span>
                 {/* Say WHY it's disabled, visibly — a `disabled` button swallows
                     its own title tooltip, so the reason has to live in the row. */}
-                {unrunnableReason(model) && (
+                {!verdict.ok && (
                   <span className="hidden max-w-40 shrink-0 text-right text-xs text-muted-foreground md:inline">
-                    {unrunnableReason(model)}
+                    {verdict.reason}
                   </span>
                 )}
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!isRunnable(model)}
+                  disabled={!verdict.ok}
                   onClick={() => openModel(model)}
                 >
-                  {openActionLabel(model.task)}
+                  {openLabel(model.task)}
                 </Button>
               </li>
-              )
-            )}
+              );
+            })}
           </ul>
         )}
       </div>

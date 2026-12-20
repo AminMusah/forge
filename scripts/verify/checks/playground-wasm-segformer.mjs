@@ -16,7 +16,7 @@ export const files = [
   "lib/worker-client.ts",
   "lib/output-shape.ts",
   "lib/models.ts",
-  "lib/hf-tasks.ts",
+  "lib/tasks.ts",
   "lib/model-cache.ts",
   "lib/playground/**",
   "components/chat/playground-view.tsx",
@@ -38,9 +38,10 @@ export async function run({ page, context, evidence }) {
 
   const frame = await openPlayground(page, `${urlFor(model)}?forge-device=wasm`);
   const started = Date.now();
-  const { output, error } = await runInPlayground(frame, FIXTURE_INPUTS[model.task]());
+  const { output, error, code } = await runInPlayground(frame, FIXTURE_INPUTS[model.task]());
   evidence.note("model", model.id);
   evidence.note("run ms (load + inference)", Date.now() - started);
+  assert.notEqual(code, "output-contract", `The worker refused SegFormer's WASM output as breaking the image-segmentation Shape: ${error}`);
   if (error) throw new Error(`forge.run rejected on WASM: ${error}`);
   evidence.note("labels", output.map?.((s) => s.label));
 

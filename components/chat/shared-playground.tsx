@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import { parseShareFragment } from "@/lib/playground/share";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useModelStore } from "@/hooks/use-model-store";
-import { taskLabel } from "@/lib/hf-tasks";
-import type { HfTask } from "@/lib/hf-tasks";
+import { taskLabel } from "@/lib/tasks";
+import type { HfTask } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
 /**

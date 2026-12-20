@@ -1,7 +1,7 @@
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 
 import { useModelLoadStore } from "@/hooks/use-model-load-store";
-import type { HfTask } from "@/lib/hf-tasks";
+import type { HfTask } from "@/lib/tasks";
 import { DEFAULT_DTYPE, type Dtype } from "@/lib/model-cache";
 import { request } from "@/lib/worker-client";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";

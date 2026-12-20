@@ -5,12 +5,12 @@ import {
   TextStreamer,
   env,
   pipeline,
-  type AutomaticSpeechRecognitionPipeline,
   type TextGenerationPipeline,
 } from "@huggingface/transformers";
 
-import type { HfTask } from "@/lib/hf-tasks";
 import type { Dtype } from "@/lib/model-cache";
+import { checkShape } from "@/lib/output-shape";
+import { TASKS, dtypePlan, playgroundContract, taskSpec, type HfTask } from "@/lib/tasks";
 
 // Fetch weights from the Hub, never from our own origin. Left on, the library
 // probes `/models/<id>/…` first — and Forge *has* a /models route, so those
@@ -24,7 +24,7 @@ env.allowLocalModels = false;
  *
  * One worker, one warm model: the weights are hundreds of MB and take tens of
  * seconds to compile, so loading them per chat would exhaust GPU memory. Adding
- * a task means adding a branch here and a surface component — nothing else.
+ * a task means adding its entry to lib/tasks.ts, nothing here.
  */
 
 export type WorkerRequest =
@@ -90,12 +90,11 @@ export type WorkerRequest =
 export interface RunInput {
   /** A data URL — the worker decodes it to a RawImage. */
   image?: string;
-  /** A data URL the iframe passes. The BRIDGE decodes it (AudioContext isn't in
-   *  the worker): to the tuned transcribe path for ASR, or to `audioSamples` for
-   *  any other audio pipeline task. */
+  /** A data URL the iframe passes. The BRIDGE decodes it to `audioSamples`
+   *  (AudioContext isn't in the worker). */
   audio?: string;
   /** 16kHz mono samples the bridge decoded from `audio` — the worker's primary
-   *  input for non-ASR audio tasks (audio-classification, …). */
+   *  input for audio tasks. */
   audioSamples?: Float32Array;
   text?: string;
   /** Candidate labels for zero-shot tasks — the pipeline's 2nd positional arg. */
@@ -127,7 +126,16 @@ export type WorkerResponse =
   // from `token` (streamed text): a detection result is boxes, not a stream.
   | { type: "result"; id: string; data: unknown }
   // `fatal`: this worker shouldn't be reused. See the catch in the message loop.
-  | { type: "error"; id: string; message: string; fatal: boolean };
+  | { type: "error"; id: string; message: string; fatal: boolean; code?: WorkerFailureCode };
+
+/** `output-contract`: a run's output broke its task's Shape in lib/tasks.ts. */
+export type WorkerFailureCode = "output-contract";
+
+class OutputContractError extends Error {
+  constructor(task: HfTask, problems: string[]) {
+    super(`The ${task} output didn't match what the playground was promised: ${problems.slice(0, 3).join("; ")}`);
+  }
+}
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -146,10 +154,10 @@ export interface RouteTurn {
 }
 
 /**
- * A pipeline whose task we don't special-case: object-detection, image
- * classification, and every other uniform pipeline task. Typed as a callable
- * with dispose() rather than `any`, so the generic run() and the eviction path
- * stay honest.
+ * Any loaded pipeline. Typed as a callable with dispose() rather than `any`, so
+ * the generic run() and the eviction path stay honest. A caller that needs a
+ * pipeline's own API (chat's tokenizer) casts: load() keys the warm model by
+ * task, so the pipe it returns is always that task's.
  */
 type GenericPipe = {
   // Variadic: single-input tasks call (input, options); multi-input ones call
@@ -158,12 +166,7 @@ type GenericPipe = {
   dispose(): Promise<void>;
 };
 
-type Loaded =
-  | { kind: "text-generation"; pipe: TextGenerationPipeline }
-  | { kind: "automatic-speech-recognition"; pipe: AutomaticSpeechRecognitionPipeline }
-  | { kind: "pipeline"; task: HfTask; pipe: GenericPipe };
-
-let loaded: Loaded | null = null;
+let loaded: GenericPipe | null = null;
 let loadedKey: string | null = null;
 // The model id of the warm model, stored rather than parsed out of loadedKey:
 // release() matches on the model alone (the caller doesn't know the task/dtype),
@@ -182,30 +185,12 @@ const post = (message: WorkerResponse) => self.postMessage(message);
 
 let device: "webgpu" | "wasm" = "webgpu";
 
-/**
- * Which graphs to quantize, per task.
- *
- * Whisper: the encoder is the small graph and degrades badly quantized; the
- * decoder is the bulk of the weights and holds up at q4.
- */
-type GraphDtype = Dtype | "fp32";
-
-function dtypeFor(
-  task: HfTask,
-  dtype: Dtype
-): Dtype | Record<string, GraphDtype> {
-  if (task === "automatic-speech-recognition") {
-    return { encoder_model: "fp32", decoder_model_merged: dtype };
-  }
-  return dtype;
-}
-
 async function load(
   modelId: string,
   dtype: Dtype,
   task: HfTask,
   id: string
-): Promise<Loaded> {
+): Promise<GenericPipe> {
   const key = `${task}:${modelId}:${dtype}`;
   if (loaded && loadedKey === key) return loaded;
 
@@ -224,7 +209,7 @@ async function load(
   // explicitly — holding both would double the GPU memory for no benefit, since
   // the user is doing one or the other.
   if (loaded) {
-    await loaded.pipe.dispose();
+    await loaded.dispose();
     loaded = null;
     loadedKey = null;
     loadedModelId = null;
@@ -246,7 +231,7 @@ async function load(
     device,
     // q4 by default: q4f16's fp16 accumulation degrades the KV cache on some
     // GPUs and the model degenerates into loops no matter the sampling.
-    dtype: dtypeFor(task, dtype),
+    dtype: dtypePlan(task, dtype),
     progress_callback: (event: unknown) => {
       const p = event as {
         status?: string;
@@ -275,93 +260,47 @@ async function load(
     },
   };
 
-  if (task === "automatic-speech-recognition") {
-    loaded = {
-      kind: "automatic-speech-recognition",
-      pipe: await pipeline("automatic-speech-recognition", modelId, options),
-    };
-  } else if (task === "text-generation") {
-    loaded = {
-      kind: "text-generation",
-      pipe: await pipeline("text-generation", modelId, options),
-    };
-  } else {
-    // Every other pipeline task, loaded generically. `pipeline()` is typed with
-    // a literal-union first arg; a runtime-validated HfTask isn't narrowed to it,
-    // so cast — the string is a real task name either way.
-    const create = (device: "webgpu" | "wasm") =>
-      pipeline(task as "object-detection", modelId, { ...options, device });
-    let pipe;
-    try {
-      pipe = await create(device);
-    } catch (error) {
-      if (device !== "webgpu") throw error;
-      // Some valid graphs can't be placed on the WebGPU provider: RT-DETR-style
-      // detectors fail in ORT's partitioner ("Provider type for Cast node … is
-      // not set"). Unlike chat, a one-shot vision model is fine on CPU, so retry
-      // there rather than calling a working model broken. Weights are cached by
-      // now, so the retry doesn't download again.
-      if (!/can't create a session/i.test(String(error))) throw error;
-      console.warn("[browser-model] WebGPU session failed, retrying on WASM", error);
-      post({ type: "progress", id, text: "WebGPU couldn't run this model — using CPU…" });
-      pipe = await create("wasm");
-    }
-    loaded = {
-      kind: "pipeline",
-      task,
-      pipe: pipe as unknown as GenericPipe,
-    };
+  // `pipeline()` is typed with a literal-union first arg; an HfTask isn't
+  // narrowed to it, so cast. The string is a real task name either way.
+  const create = (device: "webgpu" | "wasm") =>
+    pipeline(task as "object-detection", modelId, { ...options, device });
+  let pipe;
+  try {
+    pipe = await create(device);
+  } catch (error) {
+    if (device !== "webgpu" || taskSpec(task).surface !== "playground") throw error;
+    // Some valid graphs can't be placed on the WebGPU provider: RT-DETR-style
+    // detectors fail in ORT's partitioner ("Provider type for Cast node … is
+    // not set"). Unlike chat, a one-shot playground model is fine on CPU, so
+    // retry there rather than calling a working model broken. Weights are cached
+    // by now, so the retry doesn't download again.
+    if (!/can't create a session/i.test(String(error))) throw error;
+    console.warn("[browser-model] WebGPU session failed, retrying on WASM", error);
+    post({ type: "progress", id, text: "WebGPU couldn't run this model — using CPU…" });
+    pipe = await create("wasm");
   }
-
+  loaded = pipe as unknown as GenericPipe;
   loadedKey = key;
   loadedModelId = modelId;
-  return loaded!;
-}
-
-/**
- * Whisper was trained on subtitles, so silence and background noise come back as
- * caption tags — "[BLANK_AUDIO]", "(upbeat music)" — rather than as nothing.
- * Speech doesn't produce brackets, so what's inside them is an artifact.
- */
-function cleanTranscript(text: string): string {
-  return text
-    .replace(/[[(][^\])]*[\])]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return loaded;
 }
 
 async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }>) {
   const { id, modelId, dtype, audio } = request;
   const loadStart = performance.now();
-  const loaded = await load(modelId, dtype, "automatic-speech-recognition", id);
+  const pipe = await load(modelId, dtype, "automatic-speech-recognition", id);
   const loadMs = performance.now() - loadStart;
-  if (loaded.kind !== "automatic-speech-recognition") {
-    throw new Error("Wrong model loaded.");
-  }
-  const model = loaded.pipe;
+  // Dictation and the ASR playground transcribe the same way.
+  const { runDefaults, adaptOutput } = TASKS["automatic-speech-recognition"].playground;
 
   post({ type: "progress", id, text: "Transcribing…" });
 
   const inferStart = performance.now();
-  const output = await model(audio, {
-    // Transcribe, never translate: the transcript has to come back in the
-    // language it was spoken in. Left alone, Whisper will render French as
-    // English and look like it worked.
-    task: "transcribe",
-    // Whisper only sees 30 seconds at a time; longer clips are windowed, with an
-    // overlap so a word on a seam isn't cut in half.
-    chunk_length_s: 30,
-    stride_length_s: 5,
-  });
-
+  const output = await pipe(audio, runDefaults);
   const inferenceMs = performance.now() - inferStart;
   post({ type: "stats", id, loadMs, tokensPerSecond: 0, inferenceMs });
 
-  const text = Array.isArray(output)
-    ? output.map((chunk) => chunk.text).join(" ")
-    : output.text;
-
-  const transcript = cleanTranscript(text ?? "");
+  const transcript = adaptOutput(output).text;
   if (!transcript) throw new Error("No speech was found in that audio.");
 
   // One shot, not a stream — Whisper yields the whole transcript at once. The
@@ -372,16 +311,17 @@ async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }
 }
 
 /**
- * The generic inference primitive. Runs any pipeline task and returns its native
- * output verbatim — the shape the descriptor promises the agent. No per-task code
- * here: decoding the input and calling the pipe is uniform.
+ * The generic inference primitive. Runs any playground task and returns the
+ * output its Shape promises the generated UI. Per-task behaviour comes from the
+ * task's contract in lib/tasks.ts; decoding the input and calling the pipe is
+ * uniform.
  */
 async function run(request: Extract<WorkerRequest, { type: "run" }>) {
   const { id, modelId, dtype, task, input } = request;
+  const contract = playgroundContract(task);
   const loadStart = performance.now();
-  const loaded = await load(modelId, dtype, task, id);
+  const pipe = await load(modelId, dtype, task, id);
   const loadMs = performance.now() - loadStart;
-  if (loaded.kind !== "pipeline") throw new Error("Wrong model loaded.");
 
   post({ type: "progress", id, text: "Running…" });
 
@@ -408,37 +348,22 @@ async function run(request: Extract<WorkerRequest, { type: "run" }>) {
     args = [primary ?? ""];
   }
 
+  // An option the generated code set to undefined must not erase a default.
+  const options = {
+    ...contract.runDefaults,
+    ...Object.fromEntries(Object.entries(input.options ?? {}).filter(([, value]) => value !== undefined)),
+  };
+
   // Time the inference ONLY — image decoding and argument shuffling above are
   // input prep, and folding them in would flatter or blame the model for work it
   // didn't do.
-  // Object detection filters by score AT THE PIPELINE, and transformers.js
-  // defaults that threshold to 0.9 — high enough that a model like DETR drops
-  // most real detections before the generated UI (or its score slider) ever
-  // sees them, so the playground renders no boxes on any but the most obvious
-  // images. Seed a low floor so the pipeline returns generously; the UI slider
-  // is what the user actually filters with. An explicit threshold from the
-  // generated code still wins.
-  const options: Record<string, unknown> = { ...(input.options ?? {}) };
-  if (
-    (task === "object-detection" || task === "zero-shot-object-detection") &&
-    options.threshold === undefined
-  ) {
-    options.threshold = 0.1;
-  }
-
   const inferStart = performance.now();
-  const raw = await loaded.pipe(...args, options);
+  const raw = await pipe(...args, options);
   const inferenceMs = performance.now() - inferStart;
 
-  // background-removal UNWRAPS a single-image call to a bare RawImage
-  // (`return Array.isArray(images) ? result : result[0]` in the pipeline), and
-  // Forge always calls with one image — but the descriptor promises an array, so
-  // generated code reads result[0] and gets undefined. Re-wrap to make the
-  // promised shape true. Done here rather than in the descriptor because this
-  // also fixes playgrounds ALREADY generated against that promise; a descriptor
-  // edit would only help future ones.
-  const data =
-    task === "background-removal" && !Array.isArray(raw) ? [raw] : raw;
+  const data = contract.adaptOutput ? contract.adaptOutput(raw) : raw;
+  const problems = checkShape(contract.shape, data);
+  if (problems.length) throw new OutputContractError(task, problems);
 
   post({ type: "stats", id, loadMs, tokensPerSecond: 0, inferenceMs });
   post({ type: "result", id, data });
@@ -469,10 +394,8 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
 
   try {
     const loadStart = performance.now();
-    const loaded = await load(modelId, dtype, "text-generation", id);
+    const model = (await load(modelId, dtype, "text-generation", id)) as unknown as TextGenerationPipeline;
     const loadMs = performance.now() - loadStart;
-    if (loaded.kind !== "text-generation") throw new Error("Wrong model loaded.");
-    const model = loaded.pipe;
 
     // Fill a missing chat template so apply_chat_template() (invoked when the
     // pipeline is called with a messages array) doesn't throw on base models.
@@ -540,19 +463,18 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
  */
 async function route(request: Extract<WorkerRequest, { type: "route" }>) {
   const { id, modelId, dtype, messages, tools } = request;
-  const loaded = await load(modelId, dtype, "text-generation", id);
-  if (loaded.kind !== "text-generation") throw new Error("Wrong model loaded.");
+  const pipe = (await load(modelId, dtype, "text-generation", id)) as unknown as TextGenerationPipeline;
 
   post({ type: "progress", id, text: "Interpreting…" });
 
   // transformers.js types don't surface apply_chat_template's `tools`/`return_dict`
   // options or the model's generate() cleanly on the pipeline; reach for them with
   // narrow local shapes rather than fighting the public types.
-  const tokenizer = loaded.pipe.tokenizer as unknown as {
+  const tokenizer = pipe.tokenizer as unknown as {
     apply_chat_template: (messages: unknown, options: unknown) => unknown;
     batch_decode: (sequences: unknown, options: unknown) => string[];
   };
-  const model = loaded.pipe.model as unknown as {
+  const model = pipe.model as unknown as {
     generate: (options: unknown) => Promise<unknown>;
   };
 
@@ -601,7 +523,7 @@ async function route(request: Extract<WorkerRequest, { type: "route" }>) {
 async function release(request: Extract<WorkerRequest, { type: "release" }>) {
   const { id, modelId } = request;
   if (loaded && loadedModelId === modelId) {
-    await loaded.pipe.dispose();
+    await loaded.dispose();
     loaded = null;
     loadedKey = null;
     loadedModelId = null;
@@ -659,6 +581,7 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
         type: "error",
         id: request.id,
         message: friendlyError(error),
+        code: error instanceof OutputContractError ? "output-contract" : undefined,
         // A WASM trap leaves ONNX Runtime's module corrupt, so every later
         // load fails the same way. And a failed load has already evicted the
         // warm model, so there's nothing to keep. Either way the caller should

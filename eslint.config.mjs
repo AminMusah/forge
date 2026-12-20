@@ -31,14 +31,14 @@ export default [
     /**
      * react-hooks v7 (bundled by eslint-config-next 16) ships a batch of new
      * rules as errors that fire on pre-existing, often-deliberate patterns —
-     * mount-guard setState, the surfaceFor() dynamic surface, etc. They stay
-     * WARNINGS until the change that removes each one's hits promotes it.
-     * exhaustive-deps is left at its default warn — it already correctly flags
-     * the deliberate `transport` memo dep in use-conversation.ts.
+     * mount-guard setState and the like. They stay WARNINGS until the change
+     * that removes each one's hits promotes it. exhaustive-deps is left at its
+     * default warn — it already correctly flags the deliberate `transport` memo
+     * dep in use-conversation.ts.
      */
     rules: {
       "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/static-components": "warn",
+      "react-hooks/static-components": "error",
       "react-hooks/use-memo": "warn",
       "react-hooks/rules-of-hooks": "error",
     },
@@ -46,5 +46,10 @@ export default [
   // One block per forge rule, so its file exemptions sit next to it.
   {
     rules: { "forge/forward-abort-signal": "error" },
+  },
+  {
+    // Verify checks pick a curated model and its fixture by task on purpose.
+    ignores: ["scripts/verify/**"],
+    rules: { "forge/no-task-name-branch": "error" },
   },
 ];

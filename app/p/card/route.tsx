@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { taskLabel } from "@/lib/hf-tasks";
+import { taskLabel } from "@/lib/tasks";
 
 /**
  * Per-share link preview card, served from a plain Route Handler rather than

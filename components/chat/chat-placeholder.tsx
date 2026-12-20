@@ -10,10 +10,9 @@ import { useOpenModel } from "@/hooks/use-open-model";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useModelStore } from "@/hooks/use-model-store";
 import { startConversation } from "@/lib/conversation";
-import { taskLabel } from "@/lib/hf-tasks";
+import { canRun, taskLabel, taskSpec } from "@/lib/tasks";
 import { hasWebGPU } from "@/lib/model-cache";
 import { defaultModels } from "@/lib/models";
-import { isRunnable } from "@/lib/task-support";
 import { cn } from "@/lib/utils";
 import type { MessageFile, Model } from "@/lib/types";
 
@@ -72,7 +71,7 @@ export function ChatPlaceholder() {
   const demos = React.useMemo(
     () =>
       models
-        .filter((m) => CURATED.has(m.id) && m.runtime === "browser" && isRunnable(m))
+        .filter((m) => CURATED.has(m.id) && m.runtime === "browser" && canRun(m).ok)
         .sort((a, b) => rankOf(a.id) - rankOf(b.id)),
     [models]
   );
@@ -90,7 +89,7 @@ export function ChatPlaceholder() {
   };
 
   const handleCardClick = (model: Model) => {
-    if (model.task === "text-generation") {
+    if (taskSpec(model.task).surface === "chat") {
       // The landing cards open the composer inline instead of navigating away
       // to a new chat: select the model, then switch to the composer.
       setModel(model);

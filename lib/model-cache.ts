@@ -1,4 +1,4 @@
-import type { HfTask } from "@/lib/hf-tasks";
+import { dtypePlan, type HfTask } from "@/lib/tasks";
 
 /**
  * Browser-model weights live in transformers.js's own Cache Storage bucket
@@ -41,17 +41,15 @@ export const DEFAULT_DTYPE: Dtype = "q4";
  * looking for `model_q4.onnx` on Whisper finds nothing and reports a downloaded
  * model as missing.
  *
- * The encoder is unquantized on purpose; see the dtype split in the worker.
+ * The graphs and their dtypes come from the task's dtypePlan, the same plan the
+ * worker loads with.
  */
 export function weightFiles(task: HfTask, dtype: Dtype): string[] {
-  const suffix = DTYPE_SUFFIX[dtype];
-  if (task === "automatic-speech-recognition") {
-    return [
-      "onnx/encoder_model.onnx",
-      `onnx/decoder_model_merged${suffix}.onnx`,
-    ];
-  }
-  return [`onnx/model${suffix}.onnx`];
+  const plan = dtypePlan(task, dtype);
+  const graphs = typeof plan === "string" ? { model: plan } : plan;
+  return Object.entries(graphs).map(
+    ([graph, graphDtype]) => `onnx/${graph}${DTYPE_SUFFIX[graphDtype]}.onnx`
+  );
 }
 
 function weightUrls(modelId: string, task: HfTask, dtype: Dtype): string[] {

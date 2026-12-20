@@ -25,10 +25,10 @@ const FIXTURE_PLAYGROUND = `document.body.textContent = "verify fixture playgrou
 
 export async function curatedPlaygroundModels() {
   const { defaultModels } = await importApp("lib/models.ts");
-  const { taskDescriptors } = await importApp("lib/playground/descriptors.ts");
+  const { taskSpec } = await importApp("lib/tasks.ts");
   return defaultModels
-    .filter((model) => model.runtime === "browser" && taskDescriptors[model.task])
-    .map((model) => ({ model, shape: taskDescriptors[model.task].shape }));
+    .filter((model) => model.runtime === "browser" && taskSpec(model.task).surface === "playground")
+    .map((model) => ({ model, shape: taskSpec(model.task).playground.shape }));
 }
 
 /**
@@ -74,7 +74,7 @@ export function runInPlayground(frame, input) {
     (input) =>
       window.forge.run(input).then(
         (output) => ({ output }),
-        (error) => ({ error: error?.message ?? String(error) })
+        (error) => ({ error: error?.message ?? String(error), code: error?.code })
       ),
     input
   );

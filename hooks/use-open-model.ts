@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useModelStore } from "@/hooks/use-model-store";
-import { taskLabel } from "@/lib/hf-tasks";
+import { taskLabel, taskSpec } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
 /**
@@ -13,7 +13,7 @@ import type { Model } from "@/lib/types";
  *
  * A text-generation model opens a real chat at `/c/{id}` (reusing an existing
  * empty chat for that model if one's already there, so repeated clicks don't
- * pile up blanks). A playground task has nothing to type — the descriptor
+ * pile up blanks). A playground task has nothing to type — the task contract
  * drives generation — so it creates the chat with a default brief and opens
  * straight into the playground, which auto-generates, instead of stranding
  * the user at an empty composer.
@@ -33,7 +33,7 @@ export function useOpenModel(): (model: Model) => void {
     (model: Model) => {
       addModel(model);
       setModel(model);
-      if (model.task === "text-generation") {
+      if (taskSpec(model.task).surface === "chat") {
         // Open a real chat, not the landing page. Reuse an existing empty chat
         // for this model so repeated "Use in chat" clicks don't pile up blanks.
         const existing = useChatStore

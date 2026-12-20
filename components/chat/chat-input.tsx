@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useCanDictate, useDictation } from "@/hooks/use-dictation";
 import { attachAccept, extract, formatTextSize } from "@/lib/attachments";
-import type { HfTask } from "@/lib/hf-tasks";
+import type { HfTask } from "@/lib/tasks";
 import type { MessageFile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 

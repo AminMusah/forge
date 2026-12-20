@@ -1,4 +1,4 @@
-import type { HfTask } from "@/lib/hf-tasks";
+import type { HfTask } from "@/lib/tasks";
 import type { Dtype } from "@/lib/model-cache";
 
 export interface Model {

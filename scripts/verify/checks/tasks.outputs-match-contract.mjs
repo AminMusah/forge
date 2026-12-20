@@ -14,6 +14,7 @@ export const files = [
   "lib/browser-transport.ts",
   "lib/audio.ts",
   "lib/output-shape.ts",
+  "lib/tasks.ts",
   "lib/models.ts",
   "lib/playground/**",
   "components/chat/playground-view.tsx",
@@ -51,8 +52,13 @@ export async function run({ page, context, evidence }) {
     const started = Date.now();
     try {
       const frame = await openPlayground(page, urlFor(model));
-      const { output, error } = await runInPlayground(frame, fixture());
+      const { output, error, code } = await runInPlayground(frame, fixture());
       evidence.note(`${model.task} ms`, Date.now() - started);
+      if (code === "output-contract") {
+        evidence.note(model.task, error);
+        violations.push(`${model.id} (${model.task}) the worker refused its output: ${error}`);
+        continue;
+      }
       if (error) {
         errors.push(`${model.id}: forge.run rejected: ${error}`);
         continue;

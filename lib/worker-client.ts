@@ -1,4 +1,14 @@
-import type { WorkerRequest, WorkerResponse } from "@/lib/browser-model.worker";
+import type { WorkerFailureCode, WorkerRequest, WorkerResponse } from "@/lib/browser-model.worker";
+
+/** A failed worker request. `code` marks the failures a caller may act on. */
+export class WorkerError extends Error {
+  readonly code?: WorkerFailureCode;
+  constructor(message: string, code?: WorkerFailureCode) {
+    super(message);
+    this.name = "WorkerError";
+    this.code = code;
+  }
+}
 
 /**
  * Talking to the one warm worker. The worker is a single message channel shared
@@ -125,7 +135,7 @@ export function request(
           break;
         case "error":
           cleanup();
-          reject(new Error(msg.message));
+          reject(new WorkerError(msg.message, msg.code));
           if (msg.fatal) restartWorker();
           break;
       }

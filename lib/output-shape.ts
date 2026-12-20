@@ -8,7 +8,7 @@
  * file directly, and the worker can too.
  */
 
-export type TypedArrayName = "Uint8ClampedArray" | "Float32Array";
+export type TypedArrayName = "Uint8ClampedArray" | "Uint8Array" | "Float32Array";
 
 export interface Rule {
   says: string;

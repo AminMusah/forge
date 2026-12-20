@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SharedPlayground } from "@/components/chat/shared-playground";
-import { taskLabel } from "@/lib/hf-tasks";
+import { taskLabel } from "@/lib/tasks";
 
 export async function generateMetadata({
   searchParams,

@@ -1,9 +1,8 @@
 import { decodeToMono16k } from "@/lib/audio";
-import { transcribeSamples } from "@/lib/browser-transport";
-import type { HfTask } from "@/lib/hf-tasks";
+import type { HfTask } from "@/lib/tasks";
 import type { Dtype } from "@/lib/model-cache";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import { request } from "@/lib/worker-client";
+import { WorkerError, request } from "@/lib/worker-client";
 import type { RunInput } from "@/lib/browser-model.worker";
 
 /**
@@ -25,33 +24,14 @@ export interface PlaygroundModel {
   dtype: Dtype;
 }
 
-/**
- * Parent-side: run the model in the warm worker, resolve with its native output.
- *
- * Most tasks go through the generic `run()`. ASR is the one branch: audio needs a
- * main-thread decode (AudioContext isn't in the worker) and the tuned transcribe
- * path — so the bridge decodes here and posts a `transcribe` request, resolving
- * with `{ text }` to match the descriptor.
- */
-export function runModel(
-  model: PlaygroundModel,
-  input: RunInput,
-  onProgress?: (text: string) => void
-): Promise<unknown> {
-  if (model.task === "automatic-speech-recognition") {
-    return transcribeViaWorker(model, input, onProgress);
-  }
-  return runViaWorker(model, input, onProgress);
-}
-
-async function runViaWorker(
+/** Parent-side: run the model in the warm worker, resolve with the output its task's Shape promises. */
+export async function runModel(
   model: PlaygroundModel,
   input: RunInput,
   onProgress?: (text: string) => void
 ): Promise<unknown> {
   // Audio can't be decoded in the worker (no AudioContext), so do it here and
-  // pass samples — for any audio pipeline task that isn't ASR (which took the
-  // transcribe branch above).
+  // pass samples.
   if (input.audio) {
     onProgress?.("Reading audio…");
     input = {
@@ -80,25 +60,6 @@ async function runViaWorker(
   return data;
 }
 
-/**
- * ASR reuses the dictation path — same worker request, same accumulation. Only
- * the shape differs: a playground descriptor expects `{ text }`, dictation wants
- * the bare string.
- */
-async function transcribeViaWorker(
-  model: PlaygroundModel,
-  input: RunInput,
-  onProgress?: (text: string) => void
-): Promise<{ text: string }> {
-  if (!input.audio) throw new Error("No audio provided.");
-  onProgress?.("Reading audio…");
-  const audio = await decodeToMono16k(input.audio);
-
-  return {
-    text: await transcribeSamples(audio, model.modelId, model.dtype, onProgress),
-  };
-}
-
 /** Message envelope on the iframe↔parent channel. `__forge` namespaces it. */
 interface ForgeMessage {
   __forge: true;
@@ -107,6 +68,8 @@ interface ForgeMessage {
   input?: RunInput;
   data?: unknown;
   message?: string;
+  /** Lets generated code (and verify) tell a broken output contract from a failed run. */
+  code?: WorkerError["code"];
   text?: string;
 }
 
@@ -147,6 +110,7 @@ export function installPlaygroundBridge(
         reply({
           kind: "error",
           message: error instanceof Error ? error.message : String(error),
+          code: error instanceof WorkerError ? error.code : undefined,
         })
       );
   };
@@ -176,7 +140,7 @@ export const FORGE_SDK_SOURCE = /* js */ `
     if (m.kind === "progress") { onProgress && onProgress(m.text); return; }
     pending.delete(m.callId);
     if (m.kind === "result") resolve(m.data);
-    else if (m.kind === "error") reject(new Error(m.message));
+    else if (m.kind === "error") reject(Object.assign(new Error(m.message), { code: m.code }));
   });
 
   window.forge = {

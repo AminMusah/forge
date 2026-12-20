@@ -1,12 +1,11 @@
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
-import type { HfTask } from "@/lib/hf-tasks";
+import { playgroundContract, type HfTask } from "@/lib/tasks";
 import { friendlyLocalError } from "@/lib/local-errors";
 import {
   buildCodegenPrompt,
   extractCode,
 } from "@/lib/playground/codegen-prompt";
 import { isLocalBaseURL } from "@/lib/connection";
-import { descriptorFor } from "@/lib/playground/descriptors";
 
 /**
  * Client-side wrapper for codegen. Thin on purpose — the orchestration
@@ -36,7 +35,7 @@ export class CodegenError extends Error {
 }
 
 export interface CodegenRequest {
-  task: string;
+  task: HfTask;
   /** Fresh generation: what to build. */
   request?: string;
   /** Modify/fix: the current file to edit. */
@@ -119,12 +118,9 @@ async function requestLocal(
   modelId: string,
   signal?: AbortSignal
 ): Promise<string> {
-  const descriptor = descriptorFor(body.task as HfTask);
-  if (!descriptor) throw new Error(`No playground descriptor for ${body.task}.`);
-
   const { system, prompt } = buildCodegenPrompt(
     body.task,
-    descriptor,
+    playgroundContract(body.task),
     body.request ?? "",
     { previousCode: body.previousCode, instruction: body.instruction }
   );

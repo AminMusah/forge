@@ -1,4 +1,5 @@
 import type { Model } from "@/lib/types";
+import { taskSpec } from "@/lib/tasks";
 
 /** Curated defaults; users add more via Hugging Face model search. */
 export const defaultModels: Model[] = [
@@ -40,7 +41,7 @@ export const defaultModels: Model[] = [
     description: "Detects objects in images · runs on your GPU",
     task: "object-detection",
     // The first playground task: no bespoke surface, its UI is generated from
-    // the object-detection descriptor. Any browser object-detection model works.
+    // the object-detection contract in lib/tasks.ts. Any browser object-detection model works.
     runtime: "browser",
   },
   {
@@ -77,5 +78,5 @@ export const defaultModels: Model[] = [
  * only for someone with no stored choice.)
  */
 export const defaultChatModel: Model =
-  defaultModels.find((m) => m.runtime === "browser" && m.task === "text-generation") ??
+  defaultModels.find((m) => m.runtime === "browser" && taskSpec(m.task).surface === "chat") ??
   defaultModels[0];

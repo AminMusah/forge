@@ -1,4 +1,4 @@
-import { hfTasks, type HfTask } from "@/lib/hf-tasks";
+import { hfTasks, taskSpec, type HfTask } from "@/lib/tasks";
 import { DEFAULT_DTYPE, DTYPE_SUFFIX, type Dtype } from "@/lib/model-cache";
 import type { Model } from "@/lib/types";
 
@@ -122,10 +122,10 @@ export async function searchHubModels(
     params.set("inference_provider", "all");
   }
 
-  // Base (non-chat) models also carry pipeline_tag=text-generation, but they
-  // can't hold a conversation — the router rejects them outright, and locally
-  // they just ramble. Require the conversational tag either way.
-  if (task === "text-generation") params.append("filter", "conversational");
+  const spec = task ? taskSpec(task) : null;
+  if (spec?.surface === "chat") {
+    for (const filter of spec.hubFilters ?? []) params.append("filter", filter);
+  }
 
   const res = await fetch(`https://huggingface.co/api/models?${params}`, {
     signal,

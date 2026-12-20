@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import type { HfTask } from "@/lib/hf-tasks";
+import type { HfTask } from "@/lib/tasks";
 import { defaultChatModel, defaultModels } from "@/lib/models";
 import { BYO_CHAT_PREFIX } from "@/lib/transport-kind";
 import type { Model } from "@/lib/types";

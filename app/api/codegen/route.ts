@@ -18,12 +18,11 @@ import {
   parseConnection,
 } from "@/lib/connection";
 import { isHostedDeploy } from "@/lib/connection-policy";
-import { descriptorFor } from "@/lib/playground/descriptors";
-import { hfTasks, type HfTask } from "@/lib/hf-tasks";
+import { hfTasks, taskSpec, type HfTask } from "@/lib/tasks";
 import { TOKEN_COOKIE } from "@/app/api/token/route";
 
 /**
- * Generates a playground UI for a task, from its descriptor.
+ * Generates a playground UI for a task, from its contract in lib/tasks.ts.
  *
  * Resolution: the user's BYO connection wins (their key, unlimited); with none,
  * the free shared key writes the browser's first FREE_CODEGEN_LIMIT playgrounds
@@ -46,7 +45,7 @@ function freeUsed(value: string | undefined): number {
 }
 
 const bodySchema = z.object({
-  task: z.enum(hfTasks as unknown as [string, ...string[]]),
+  task: z.enum(hfTasks as [HfTask, ...HfTask[]]),
   // Generous: a detailed brief is a legitimate request, not abuse.
   request: z.string().max(16000).optional(),
   previousCode: z.string().max(50000).optional(),
@@ -100,17 +99,17 @@ export async function POST(req: Request) {
   }
   const { task, request, previousCode, instruction } = parsed.data;
 
-  const descriptor = descriptorFor(task as HfTask);
-  if (!descriptor) {
+  const spec = taskSpec(task);
+  if (spec.surface !== "playground") {
     return Response.json(
-      { error: `No playground descriptor for ${task}.` },
+      { error: `${task} has no playground.` },
       { status: 400 }
     );
   }
 
   const { system, prompt } = buildCodegenPrompt(
     task,
-    descriptor,
+    spec.playground,
     request ?? "",
     { previousCode, instruction }
   );

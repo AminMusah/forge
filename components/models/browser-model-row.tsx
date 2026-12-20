@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Check, DesktopDownload, Trash5 } from "reicon-react";
 import { ThinkingOrb } from "thinking-orbs";
 
-import { isRunnable, openActionLabel, unrunnableReason } from "@/lib/task-support";
+import { canRun, openLabel } from "@/lib/tasks";
 import { Button } from "@/components/ui/button";
 import { useModal } from "@/hooks/use-modal-store";
 import { preloadModel } from "@/lib/browser-transport";
@@ -42,11 +42,11 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
   const [downloaded, setDownloaded] = React.useState<boolean | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
   const webgpu = React.useMemo(hasWebGPU, []);
-  const runnable = isRunnable(model);
+  const verdict = canRun(model);
   // Why the row's action is unavailable — Forge can't run this task/model, or
   // this browser lacks WebGPU. Shown in the row and used to gate the button.
-  const disabledReason = !runnable
-    ? unrunnableReason(model)
+  const disabledReason = !verdict.ok
+    ? verdict.reason
     : webgpu
       ? undefined
       : "Needs WebGPU — update your browser (iOS 26+ on iPhone)";
@@ -191,11 +191,11 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
           <Button
             size="sm"
             variant="outline"
-            disabled={!runnable}
+            disabled={!verdict.ok}
             onClick={() => onUse({ ...model, dtype })}
           >
             <Check className="size-3.5" />
-            {openActionLabel(model.task)}
+            {openLabel(model.task)}
           </Button>
         </>
       ) : (
@@ -205,7 +205,7 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
           className="gap-1.5"
           // Don't let someone spend a multi-hundred-MB download on a model we
           // then refuse to run.
-          disabled={!webgpu || downloaded === null || !runnable}
+          disabled={!webgpu || downloaded === null || !verdict.ok}
           onClick={() => void download()}
         >
           <DesktopDownload className="size-3.5" />
