@@ -1,4 +1,4 @@
-import { dtypePlan, type HfTask } from "@/lib/tasks";
+import type { HfTask } from "@/lib/hf-tasks";
 
 /**
  * Browser-model weights live in transformers.js's own Cache Storage bucket
@@ -10,27 +10,7 @@ import { dtypePlan, type HfTask } from "@/lib/tasks";
  */
 const CACHE_NAME = "transformers-cache";
 
-/**
- * ONNX variants Forge offers, mapped to the filename suffix transformers.js
- * looks for. Two don't follow the `_${dtype}` pattern and both are common
- * enough that missing them hid most of the Hub: an unquantized graph carries NO
- * suffix at all, and q8 is written `_quantized` by the older export convention
- * that most vision models still use. Matching only `_q4`/`_fp16`/`_int8` left
- * image-classification with one runnable model out of twenty.
- *
- * Ordered smallest to largest — search falls back to the first available when a
- * model doesn't ship the default, and a smaller download is the kinder guess.
- */
-export const DTYPE_SUFFIX = {
-  q4: "_q4",
-  q4f16: "_q4f16",
-  int8: "_int8",
-  q8: "_quantized",
-  fp16: "_fp16",
-  fp32: "",
-} as const;
-
-export type Dtype = keyof typeof DTYPE_SUFFIX;
+export type Dtype = "q4" | "q4f16" | "fp16" | "int8";
 
 /** Verified coherent across GPUs; q4f16 degenerates into loops on some of them. */
 export const DEFAULT_DTYPE: Dtype = "q4";
@@ -41,15 +21,13 @@ export const DEFAULT_DTYPE: Dtype = "q4";
  * looking for `model_q4.onnx` on Whisper finds nothing and reports a downloaded
  * model as missing.
  *
- * The graphs and their dtypes come from the task's dtypePlan, the same plan the
- * worker loads with.
+ * The encoder is unquantized on purpose; see the dtype split in the worker.
  */
 export function weightFiles(task: HfTask, dtype: Dtype): string[] {
-  const plan = dtypePlan(task, dtype);
-  const graphs = typeof plan === "string" ? { model: plan } : plan;
-  return Object.entries(graphs).map(
-    ([graph, graphDtype]) => `onnx/${graph}${DTYPE_SUFFIX[graphDtype]}.onnx`
-  );
+  if (task === "automatic-speech-recognition") {
+    return ["onnx/encoder_model.onnx", `onnx/decoder_model_merged_${dtype}.onnx`];
+  }
+  return [`onnx/model_${dtype}.onnx`];
 }
 
 function weightUrls(modelId: string, task: HfTask, dtype: Dtype): string[] {

@@ -119,6 +119,15 @@ For each sha in `guards`, prove checks out `<sha>^` in a worktree under the OS t
 
 CI runs `node scripts/verify/prove.mjs --check`. It fails when a guarded check has no proof or changed since its proof. Re-run prove for that check and commit `proofs.json`.
 
+## Attest the gpu layer
+
+```sh
+node scripts/verify/attest.mjs           # pnpm verify:attest: runs every gpu check, writes attestation.json
+node scripts/verify/attest.mjs --check   # pnpm check:attested: what CI runs
+```
+
+CI has no GPU, so a local GPU run vouches for the code instead. The committed `scripts/verify/attestation.json` records the transformers.js version, each curated browser model with the dtype its `LoadSpec` loads, and hashes of `lib/browser-models/worker.ts` and `lib/tasks.ts`, plus the adapter it ran on. `--check` fails when any of those changed since, and names what changed. Then run `attest.mjs` on a machine whose doctor reports an adapter, with the warm profile, and commit the file.
+
 ## Feature map
 
 CI runs `node scripts/verify/run.mjs --map --check`, which fails when this table is stale. Regenerate it with `node scripts/verify/run.mjs --map --write`.
@@ -130,10 +139,10 @@ CI runs `node scripts/verify/run.mjs --map --check`, which fails when this table
 |---|---|---|---|---|---|
 | app | `app.no-hydration-errors` | ci / both | Every route loads with zero console errors, page errors or hydration warnings, under next start and next dev | none | `app/**`, `components/**`, `hooks/**`, `lib/**`, `next.config.ts`, `package.json` |
 | home | `home.gallery-is-curated` | ci / hosted | A Hub model the user opened earlier (in a v1 persisted store) never shows in the landing gallery; the cards match a fresh profile's curated set | 9d57107 | `app/page.tsx`, `app/layout.tsx`, `components/chat/chat-placeholder.tsx`, `components/hydration-gate.tsx`, `hooks/use-model-store.ts`, `lib/models.ts` |
-| models | `catalog.curated-models` (non-gating) | catalog + hub / node | Every curated browser model's architecture is one transformers.js builds, its pipeline files exist on the Hub, and every size Forge shows for it is within 10% of those files' total | none | `lib/models.ts`, `lib/tasks.ts`, `lib/model-cache.ts`, `lib/browser-model.worker.ts`, `components/chat/chat-placeholder.tsx`, `package.json`, `pnpm-lock.yaml` |
-| models | `models.size-is-real` (non-gating) | ci + hub / hosted | A /models search row for a model with external data (.onnx_data) shows at least its real download; curated landing cards show sizes within 10% of their files; sizes are looked up only for rows on screen | none | `app/models/**`, `components/models/**`, `components/chat/chat-placeholder.tsx`, `lib/hf-search.ts`, `lib/model-cache.ts`, `lib/models.ts`, `lib/tasks.ts`, `package.json` |
-| playground | `playground-wasm-segformer` | ci + hub / local | With no GPU, the curated SegFormer runs on WASM through the iframe's forge.run, the bridge and the real worker, and its output matches the image-segmentation Shape | none | `lib/browser-model.worker.ts`, `lib/worker-client.ts`, `lib/output-shape.ts`, `lib/models.ts`, `lib/tasks.ts`, `lib/model-cache.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json`, `pnpm-lock.yaml` |
-| playground | `tasks.outputs-match-contract` | gpu / hosted | Every curated playground model, given a committed fixture through the iframe's forge.run, the bridge and the warm WebGPU worker, returns output that matches its task's Shape | 12d5aab, 639640c | `lib/browser-model.worker.ts`, `lib/worker-client.ts`, `lib/browser-transport.ts`, `lib/audio.ts`, `lib/output-shape.ts`, `lib/tasks.ts`, `lib/models.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json` |
+| models | `catalog.curated-models` | catalog + hub / node | Every curated browser model's architecture is one transformers.js builds, its pipeline files exist on the Hub, and every size Forge shows for it is within 10% of those files' total | none | `lib/models.ts`, `lib/tasks.ts`, `lib/browser-models/**`, `package.json`, `pnpm-lock.yaml` |
+| models | `models.size-is-real` | ci + hub / hosted | A /models search row for a model with external data (.onnx_data) shows at least its real download; curated landing cards show sizes within 10% of their files; sizes are looked up only for rows on screen | none | `app/models/**`, `components/models/**`, `components/chat/chat-placeholder.tsx`, `lib/hf-search.ts`, `lib/browser-models/**`, `hooks/use-has-webgpu.ts`, `lib/models.ts`, `lib/tasks.ts`, `package.json` |
+| playground | `playground-wasm-segformer` | ci + hub / local | With no GPU, the curated SegFormer runs on WASM through the iframe's forge.run, the bridge and the real worker, and its output matches the image-segmentation Shape | none | `lib/browser-models/**`, `lib/output-shape.ts`, `lib/models.ts`, `lib/tasks.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json`, `pnpm-lock.yaml` |
+| playground | `tasks.outputs-match-contract` | gpu / hosted | Every curated playground model, given a committed fixture through the iframe's forge.run, the bridge and the warm WebGPU worker, returns output that matches its task's Shape | 12d5aab, 639640c | `lib/browser-models/**`, `lib/browser-transport.ts`, `lib/audio.ts`, `lib/output-shape.ts`, `lib/tasks.ts`, `lib/models.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json` |
 
 Run one feature with `node scripts/verify/run.mjs --feature <feature>`. Features: `app`, `home`, `models`, `playground`.
 <!-- feature-map:end -->

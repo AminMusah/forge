@@ -98,8 +98,10 @@ if (!opts.gpu) {
   notRun.push({ layer: "gpu", reason: gpuChecks.length ? `not requested; pass --gpu to run ${gpuChecks.map((c) => c.id).join(", ")}` : "not requested (--gpu)" });
 }
 const kind = opts.browser ?? defaultBrowserKind();
+let gpu = null;
 if (opts.gpu && runnable.some((c) => c.layer === "gpu")) {
   const probe = await probeWebGPU({ kind: "system", headed: opts.headed });
+  gpu = probe;
   if (!probe.adapter) {
     notRun.push({ layer: "gpu", reason: `no WebGPU adapter (${probe.reason}); run node scripts/verify/doctor.mjs` });
     runnable = runnable.filter((c) => c.layer !== "gpu");
@@ -113,6 +115,7 @@ const report = {
   dirty: isDirty(),
   startedAt: new Date().toISOString(),
   browser: kind,
+  gpu,
   servers: [],
   checks: [],
   notRun,

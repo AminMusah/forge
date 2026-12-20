@@ -1,4 +1,4 @@
-import type { Dtype } from "@/lib/model-cache";
+import type { Dtype, DtypePlan } from "@/lib/browser-models";
 import {
   array,
   nullable,
@@ -36,9 +36,6 @@ export interface PlaygroundContract {
   /** Turns the pipeline's native return into `shape`, for pipelines whose return varies with the call. */
   adaptOutput?: (raw: unknown) => unknown;
 }
-
-/** The dtype per ONNX graph. Keys are graph file stems (`onnx/<key><suffix>.onnx`). */
-export type DtypePlan = Dtype | Readonly<Record<string, Dtype>>;
 
 export type TaskSpec =
   | { surface: "chat"; hubFilters?: readonly string[] }

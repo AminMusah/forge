@@ -20,11 +20,13 @@
     "check": "pnpm typecheck && pnpm lint && pnpm lint:proofs && pnpm verify:test && pnpm build",
     "verify": "node scripts/verify/run.mjs",
     "verify:catalog": "node scripts/verify/run.mjs --layer catalog",
+    "verify:attest": "node scripts/verify/attest.mjs",
+    "check:attested": "node scripts/verify/attest.mjs --check",
     "verify:doctor": "node scripts/verify/doctor.mjs",
     "verify:launch": "node scripts/verify/launch.mjs",
     "verify:cleanup": "node scripts/verify/cleanup.mjs",
     "verify:prove": "node scripts/verify/prove.mjs",
-    "verify:test": "node --test scripts/verify/harness.test.mjs scripts/verify/output-shape.test.mjs"
+    "verify:test": "node --test scripts/verify/harness.test.mjs scripts/verify/output-shape.test.mjs scripts/verify/browser-models.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/huggingface": "^2.0.7",

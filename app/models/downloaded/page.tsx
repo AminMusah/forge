@@ -9,12 +9,7 @@ import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { useModelStore } from "@/hooks/use-model-store";
-import {
-  enumerateCachedModels,
-  formatBytes,
-  removeCachedModel,
-} from "@/lib/model-cache";
-import { releaseModel } from "@/lib/worker-client";
+import { formatBytes, listDownloads, removeDownload } from "@/lib/browser-models";
 import { isLocalBaseURL, localProvidersAvailable } from "@/lib/connection";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
 import { useOpenModel } from "@/hooks/use-open-model";
@@ -72,7 +67,7 @@ export default function DownloadedPage() {
   }, [refreshChat, refreshCodegen]);
 
   const refreshBrowser = React.useCallback(async () => {
-    const cached = await enumerateCachedModels();
+    const cached = await listDownloads();
     setBrowser(
       cached.map(({ modelId, bytes }) => {
         const known = models.find((m) => m.id === modelId);
@@ -114,10 +109,7 @@ export default function DownloadedPage() {
       size: formatBytes(e.bytes),
       location: "this browser",
       onConfirm: async () => {
-        await removeCachedModel(e.id);
-        // The disk copy is gone; drop the GPU copy too, or "removed" is only
-        // half true and the VRAM stays occupied for the life of the tab.
-        await releaseModel(e.id);
+        await removeDownload(e.id);
         toast.success(`${e.label} removed`);
         await refreshBrowser();
       },

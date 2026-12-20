@@ -19,7 +19,7 @@ import { useTokenStore } from "@/hooks/use-token-store";
 import { compilePlayground } from "@/lib/playground/compile";
 import { buildPlaygroundSrcdoc } from "@/lib/playground/iframe";
 import { buildSharePath } from "@/lib/playground/share";
-import { DEFAULT_DTYPE } from "@/lib/model-cache";
+import { DEFAULT_DTYPE, loadSpecFor } from "@/lib/browser-models";
 import type { HfTask } from "@/lib/tasks";
 import type { ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -261,11 +261,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   React.useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe || !srcdoc || !model) return;
-    return installPlaygroundBridge(iframe, {
-      task: model.task,
-      modelId: model.id,
-      dtype: model.dtype ?? DEFAULT_DTYPE,
-    });
+    return installPlaygroundBridge(iframe, loadSpecFor(model));
   }, [srcdoc, model]);
 
   // Leaving mid-generation must cancel the work, not just look like it did: the

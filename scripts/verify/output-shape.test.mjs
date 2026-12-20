@@ -6,7 +6,6 @@ import { importApp } from "./harness.mjs";
 const { array, checkShape, nullable, number, object, renderShape, rule, string, typed } = await importApp("lib/output-shape.ts");
 const { canRun, hfTasks, openLabel, playgroundContract, taskSpec } = await importApp("lib/tasks.ts");
 const { buildCodegenPrompt } = await importApp("lib/playground/codegen-prompt.ts");
-const { weightFiles } = await importApp("lib/model-cache.ts");
 
 const playgroundTasks = hfTasks.filter((task) => taskSpec(task).surface === "playground");
 
@@ -61,12 +60,6 @@ test("ASR output joins chunks and drops Whisper's caption tags", () => {
   assert.deepEqual(adaptOutput({ text: " Hello [BLANK_AUDIO] world " }), { text: "Hello world" });
   assert.deepEqual(adaptOutput([{ text: "one" }, { text: "(music) two" }]), { text: "one two" });
   assert.deepEqual(checkShape(shape, adaptOutput({ text: "x" })), []);
-});
-
-test("ASR downloads the unquantized encoder and the planned decoder; other tasks one graph", () => {
-  assert.deepEqual(weightFiles("automatic-speech-recognition", "q4"), ["onnx/encoder_model.onnx", "onnx/decoder_model_merged_q4.onnx"]);
-  assert.deepEqual(weightFiles("object-detection", "q8"), ["onnx/model_quantized.onnx"]);
-  assert.deepEqual(weightFiles("text-generation", "fp32"), ["onnx/model.onnx"]);
 });
 
 test("canRun says why a model can't open, and a playground needs a browser model", () => {

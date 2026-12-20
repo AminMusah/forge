@@ -1,21 +1,13 @@
 /// <reference lib="webworker" />
-import {
-  InterruptableStoppingCriteria,
-  RawImage,
-  TextStreamer,
-  env,
-  pipeline,
-  type TextGenerationPipeline,
-} from "@huggingface/transformers";
+import type { InterruptableStoppingCriteria, TextGenerationPipeline } from "@huggingface/transformers";
 
-import type { Dtype } from "@/lib/model-cache";
 import { checkShape } from "@/lib/output-shape";
-import { TASKS, dtypePlan, playgroundContract, taskSpec, type HfTask } from "@/lib/tasks";
+import { TASKS, playgroundContract, taskSpec } from "@/lib/tasks";
 
-// Fetch weights from the Hub, never from our own origin. Left on, the library
-// probes `/models/<id>/…` first — and Forge *has* a /models route, so those
-// probes hit our own app before falling back.
-env.allowLocalModels = false;
+import type { WorkerFailureCode, WorkerRequest, WorkerResponse } from "./protocol";
+import { transformers } from "./runtime";
+import type { LoadSpec } from "./spec";
+import { webgpuAdapter } from "./webgpu";
 
 /**
  * Runs a Hugging Face model locally, on the user's GPU. Lives in a worker
@@ -27,130 +19,38 @@ env.allowLocalModels = false;
  * a task means adding its entry to lib/tasks.ts, nothing here.
  */
 
-export type WorkerRequest =
-  | {
-      type: "generate";
-      id: string;
-      modelId: string;
-      dtype: Dtype;
-      messages: ChatTurn[];
-    }
-  // Audio arrives already decoded to 16kHz mono: decodeAudioData lives on
-  // AudioContext, which a worker doesn't have.
-  | {
-      type: "transcribe";
-      id: string;
-      modelId: string;
-      dtype: Dtype;
-      audio: Float32Array;
-    }
-  // The generic primitive behind the playground: run ANY pipeline task and hand
-  // back its native output. One branch covers object-detection, classification,
-  // segmentation… because pipeline() is uniform. This is what a generated UI
-  // calls (via the forge bridge) — the agent never writes inference, only the UI
-  // that renders `data`.
-  | {
-      type: "run";
-      id: string;
-      modelId: string;
-      dtype: Dtype;
-      task: HfTask;
-      input: RunInput;
-    }
-  // The command palette's tool-calling path. Distinct from `generate`: it hands
-  // the tokenizer a `tools` list, decodes WITH special tokens (the model's call
-  // is delimited by them), and returns the raw model turn in one shot rather than
-  // streaming — a routed command isn't a chat reply.
-  | {
-      type: "route";
-      id: string;
-      modelId: string;
-      dtype: Dtype;
-      messages: RouteTurn[];
-      tools: unknown[];
-    }
-  // Download and compile ahead of time, so the first message streams at once.
-  | { type: "preload"; id: string; modelId: string; dtype: Dtype; task: HfTask }
-  // Drop the warm model and free its GPU memory. Carries the modelId rather than
-  // the full load key: the caller (removing a downloaded model) knows the model,
-  // not which task/dtype it happens to be warm under. An unmatched id is a no-op,
-  // so releasing something that isn't loaded is harmless.
-  | { type: "release"; id: string; modelId: string }
-  // Names the request it cancels: the worker is shared by chat, dictation and
-  // every playground run, so an unaddressed interrupt would cancel whichever
-  // job happened to be running.
-  | { type: "interrupt"; id: string }
-  // Sent once, before any job, by a development build whose page asked for
-  // ?forge-device=wasm (see getWorker). Never sent in production.
-  | { type: "configure"; device: "wasm" };
-
-/** What a generic run feeds the model. run() arranges positional args from which
- *  of these are present — covering single-input, zero-shot (+labels) and QA
- *  (+context) without per-task-NAME code. */
-export interface RunInput {
-  /** A data URL — the worker decodes it to a RawImage. */
-  image?: string;
-  /** A data URL the iframe passes. The BRIDGE decodes it to `audioSamples`
-   *  (AudioContext isn't in the worker). */
-  audio?: string;
-  /** 16kHz mono samples the bridge decoded from `audio` — the worker's primary
-   *  input for audio tasks. */
-  audioSamples?: Float32Array;
-  text?: string;
-  /** Candidate labels for zero-shot tasks — the pipeline's 2nd positional arg. */
-  labels?: string[];
-  /** Context passage for question-answering — the pipeline's 2nd positional arg. */
-  context?: string;
-  /** Passed straight through to the pipeline (e.g. object-detection `threshold`). */
-  options?: Record<string, unknown>;
-}
-
-export type WorkerResponse =
-  | { type: "progress"; id: string; text: string }
-  | { type: "token"; id: string; delta: string }
-  // Perf signals for a browser run, posted just before the terminal message.
-  // loadMs is universal (~0 when already warm); the second number depends on the
-  // task, because a classifier emits no tokens and a chat model has no single
-  // "run" — whichever doesn't apply is 0.
-  | {
-      type: "stats";
-      id: string;
-      loadMs: number;
-      /** Generation rate. 0 for a pipeline run. */
-      tokensPerSecond: number;
-      /** Wall time of one pipeline call. 0 for streamed generation. */
-      inferenceMs: number;
-    }
-  | { type: "done"; id: string }
-  // The whole result at once — a pipeline task's native JSON output. Distinct
-  // from `token` (streamed text): a detection result is boxes, not a stream.
-  | { type: "result"; id: string; data: unknown }
-  // `fatal`: this worker shouldn't be reused. See the catch in the message loop.
-  | { type: "error"; id: string; message: string; fatal: boolean; code?: WorkerFailureCode };
-
-/** `output-contract`: a run's output broke its task's Shape in lib/tasks.ts. */
-export type WorkerFailureCode = "output-contract";
-
-class OutputContractError extends Error {
-  constructor(task: HfTask, problems: string[]) {
-    super(`The ${task} output didn't match what the playground was promised: ${problems.slice(0, 3).join("; ")}`);
+/** A failure whose code is known where it is thrown. */
+class Failure extends Error {
+  constructor(
+    readonly code: WorkerFailureCode,
+    message: string
+  ) {
+    super(message);
   }
 }
 
-export interface ChatTurn {
-  role: "user" | "assistant";
-  content: string;
-}
-
 /**
- * A turn in a tool-calling exchange. The palette sends a single user turn today;
- * the shape allows the `tool`/`assistant`-with-tool_calls turns a future
- * multi-step chain would feed back, so the worker path needn't change for it.
+ * ONNX Runtime and WebGPU only report failures as text. These are facts about a
+ * model on a given GPU, not Forge bugs. Anything unmatched stays "unknown" and
+ * its text reaches the user, so a new failure is never masked.
  */
-export interface RouteTurn {
-  role: "user" | "assistant" | "tool";
-  content?: string;
-  tool_calls?: unknown[];
+const FAILURE_PATTERNS: [WorkerFailureCode, RegExp][] = [
+  // A valid model whose shader exceeds this GPU's per-stage storage-buffer cap.
+  ["gpu-limits", /storage\s*buffers|maxStorageBuffersPerShaderStage/i],
+  // The repo's config.json names no architecture, so transformers.js can't build it.
+  ["no-architecture", /Unsupported model type: (null|undefined)/i],
+  // A malformed ONNX export the runtime refuses to load, on any device.
+  ["bad-export", /can't create a session|invalid model|InitializeStateFromModelFileGraphProto|Subgraph output/i],
+  ["out-of-memory", /out of memory|OOM|failed to allocate/i],
+];
+
+function classify(error: unknown): WorkerFailureCode {
+  if (error instanceof Failure) return error.code;
+  // A WASM trap leaves ONNX Runtime's module corrupt, so every later load in
+  // this worker would fail the same way.
+  if (error instanceof WebAssembly.RuntimeError) return "runtime-trap";
+  const message = error instanceof Error ? error.message : String(error);
+  return FAILURE_PATTERNS.find(([, pattern]) => pattern.test(message))?.[0] ?? "unknown";
 }
 
 /**
@@ -185,24 +85,20 @@ const post = (message: WorkerResponse) => self.postMessage(message);
 
 let device: "webgpu" | "wasm" = "webgpu";
 
-async function load(
-  modelId: string,
-  dtype: Dtype,
-  task: HfTask,
-  id: string
-): Promise<GenericPipe> {
-  const key = `${task}:${modelId}:${dtype}`;
+// Jobs run one at a time, so this says which step the current job's failure
+// came from. A failed load has already evicted the warm model, so the client
+// starts a fresh worker rather than reuse this one.
+let phase: "load" | "run" = "run";
+
+async function load({ task, modelId, dtype }: LoadSpec, id: string): Promise<GenericPipe> {
+  const key = JSON.stringify([task, modelId, dtype]);
   if (loaded && loadedKey === key) return loaded;
+  phase = "load";
 
   // Fail fast: on WASM a 0.5B model runs at a few tokens/sec, which is
   // indistinguishable from a hang.
-  if (device === "webgpu" && !("gpu" in navigator)) {
-    // Don't name browsers to switch to. Every major one ships WebGPU now, so a
-    // miss means an OUT OF DATE browser — and on iOS every browser is WebKit,
-    // making "try Chrome" advice that cannot possibly work there.
-    throw new Error(
-      "This model needs WebGPU, which this browser doesn't support. Update your browser — on iPhone or iPad that means iOS 26 or later."
-    );
+  if (device === "webgpu" && !(await webgpuAdapter())) {
+    throw new Failure("no-webgpu", "navigator.gpu.requestAdapter() returned no adapter");
   }
 
   // One warm model. Swapping tasks (chat → transcribe) evicts the old one
@@ -217,10 +113,10 @@ async function load(
 
   post({ type: "progress", id, text: "Loading model…" });
 
-  // The callback fires per file and per chunk. Several files download in
-  // parallel — an encoder-decoder ships two graphs — so track them as ONE total
-  // rather than reporting each file's own percentage, which lurches backwards
-  // when the second file starts.
+  // The callback fires per file and per chunk, and files download in parallel
+  // (an encoder-decoder ships two graphs, a large model external-data chunks),
+  // so track them as ONE total rather than each file's own percentage, which
+  // lurches backwards when the next file starts.
   const received = new Map<string, number>();
   const expected = new Map<string, number>();
   const sum = (sizes: Map<string, number>) =>
@@ -229,9 +125,7 @@ async function load(
 
   const options = {
     device,
-    // q4 by default: q4f16's fp16 accumulation degrades the KV cache on some
-    // GPUs and the model degenerates into loops no matter the sampling.
-    dtype: dtypePlan(task, dtype),
+    dtype,
     progress_callback: (event: unknown) => {
       const p = event as {
         status?: string;
@@ -245,7 +139,7 @@ async function load(
         post({ type: "progress", id, text: "Preparing model (WebGPU)…" });
         return;
       }
-      if (p.status !== "progress" || !p.file?.endsWith(".onnx")) return;
+      if (p.status !== "progress" || !p.file) return;
       if (typeof p.loaded !== "number" || !p.total) return;
 
       received.set(p.file, p.loaded);
@@ -260,6 +154,7 @@ async function load(
     },
   };
 
+  const { pipeline } = await transformers();
   // `pipeline()` is typed with a literal-union first arg; an HfTask isn't
   // narrowed to it, so cast. The string is a real task name either way.
   const create = (device: "webgpu" | "wasm") =>
@@ -282,13 +177,14 @@ async function load(
   loaded = pipe as unknown as GenericPipe;
   loadedKey = key;
   loadedModelId = modelId;
+  phase = "run";
   return loaded;
 }
 
 async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }>) {
-  const { id, modelId, dtype, audio } = request;
+  const { id, spec, audio } = request;
   const loadStart = performance.now();
-  const pipe = await load(modelId, dtype, "automatic-speech-recognition", id);
+  const pipe = await load(spec, id);
   const loadMs = performance.now() - loadStart;
   // Dictation and the ASR playground transcribe the same way.
   const { runDefaults, adaptOutput } = TASKS["automatic-speech-recognition"].playground;
@@ -317,16 +213,17 @@ async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }
  * uniform.
  */
 async function run(request: Extract<WorkerRequest, { type: "run" }>) {
-  const { id, modelId, dtype, task, input } = request;
-  const contract = playgroundContract(task);
+  const { id, spec, input } = request;
+  const contract = playgroundContract(spec.task);
   const loadStart = performance.now();
-  const pipe = await load(modelId, dtype, task, id);
+  const pipe = await load(spec, id);
   const loadMs = performance.now() - loadStart;
 
   post({ type: "progress", id, text: "Running…" });
 
   // RawImage handles a data URL in-worker (no main-thread decode). Audio was
   // decoded to samples by the bridge. Text passes straight through.
+  const { RawImage } = await transformers();
   const image = input.image ? await RawImage.fromURL(input.image) : undefined;
   const primary = input.audioSamples ?? image ?? input.text;
   const text = input.text;
@@ -363,7 +260,12 @@ async function run(request: Extract<WorkerRequest, { type: "run" }>) {
 
   const data = contract.adaptOutput ? contract.adaptOutput(raw) : raw;
   const problems = checkShape(contract.shape, data);
-  if (problems.length) throw new OutputContractError(task, problems);
+  if (problems.length) {
+    throw new Failure(
+      "output-contract",
+      `The ${spec.task} output didn't match what the playground was promised: ${problems.slice(0, 3).join("; ")}`
+    );
+  }
 
   post({ type: "stats", id, loadMs, tokensPerSecond: 0, inferenceMs });
   post({ type: "result", id, data });
@@ -377,7 +279,8 @@ const CHATML_FALLBACK =
   "{% for message in messages %}{{'<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>' + '\\n'}}{% endfor %}{% if add_generation_prompt %}{{'<|im_start|>assistant\\n'}}{% endif %}";
 
 async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
-  const { id, modelId, dtype, messages } = request;
+  const { id, spec, messages } = request;
+  const { InterruptableStoppingCriteria, TextStreamer } = await transformers();
 
   // Interrupted before it ever dequeued. Still answer `done`: the client's
   // promise settles on a terminal message, so skipping it would hang the caller.
@@ -394,7 +297,7 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
 
   try {
     const loadStart = performance.now();
-    const model = (await load(modelId, dtype, "text-generation", id)) as unknown as TextGenerationPipeline;
+    const model = (await load(spec, id)) as unknown as TextGenerationPipeline;
     const loadMs = performance.now() - loadStart;
 
     // Fill a missing chat template so apply_chat_template() (invoked when the
@@ -462,8 +365,8 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
  * iterated on without touching the worker.
  */
 async function route(request: Extract<WorkerRequest, { type: "route" }>) {
-  const { id, modelId, dtype, messages, tools } = request;
-  const pipe = (await load(modelId, dtype, "text-generation", id)) as unknown as TextGenerationPipeline;
+  const { id, spec, messages, tools } = request;
+  const pipe = (await load(spec, id)) as unknown as TextGenerationPipeline;
 
   post({ type: "progress", id, text: "Interpreting…" });
 
@@ -503,7 +406,7 @@ async function route(request: Extract<WorkerRequest, { type: "route" }>) {
     tokenizer.batch_decode(output, { skip_special_tokens: false })[0] ?? "";
   const turn = raw.split("<start_of_turn>model").pop() ?? "";
 
-  post({ type: "result", id, data: { text: turn } });
+  post({ type: "result", id, data: turn });
 }
 
 /**
@@ -554,10 +457,11 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
   }
 
   queue = queue.then(async () => {
+    phase = "run";
     try {
       switch (request.type) {
         case "preload":
-          await load(request.modelId, request.dtype, request.task, request.id);
+          await load(request.spec, request.id);
           post({ type: "done", id: request.id });
           break;
         case "release":
@@ -577,56 +481,16 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
           break;
       }
     } catch (error) {
+      // The copy the user sees is chosen from the code, and the patterns are
+      // broad, so keep the raw trace findable.
+      console.error("[browser-model]", error);
       post({
         type: "error",
         id: request.id,
-        message: friendlyError(error),
-        code: error instanceof OutputContractError ? "output-contract" : undefined,
-        // A WASM trap leaves ONNX Runtime's module corrupt, so every later
-        // load fails the same way. And a failed load has already evicted the
-        // warm model, so there's nothing to keep. Either way the caller should
-        // start a fresh worker rather than poison the next download.
-        fatal: error instanceof WebAssembly.RuntimeError || loaded === null,
+        code: classify(error),
+        phase,
+        detail: error instanceof Error ? error.message : String(error),
       });
     }
   });
 });
-
-/**
- * Turns ONNX Runtime / WebGPU backend failures into a plain next step. These
- * aren't Forge bugs — they're facts about a given model on a given GPU — but the
- * raw C++ traces are unreadable. Known cases become "try a different model";
- * anything unrecognised passes through so we never mask a genuinely new failure.
- */
-function friendlyError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  // The patterns below are broad ("can't create a session" covers a truncated
-  // cached file as well as a bad export), so keep the raw trace findable.
-  console.error("[browser-model]", error);
-
-  // A valid model whose shader exceeds this GPU's per-stage storage-buffer cap.
-  if (/storage\s*buffers|maxStorageBuffersPerShaderStage/i.test(message)) {
-    return "This model is too complex for your GPU's WebGPU limits. Try a smaller model for this task.";
-  }
-
-  // The repo's config.json names no architecture, so transformers.js can't build it.
-  if (/Unsupported model type: (null|undefined)/i.test(message)) {
-    return "This model's config doesn't say what architecture it is, so it can't run in the browser. Try a different model for this task.";
-  }
-
-  // A malformed ONNX export the runtime refuses to load — fails for any device.
-  if (
-    /can't create a session|invalid model|InitializeStateFromModelFileGraphProto|Subgraph output/i.test(
-      message
-    )
-  ) {
-    return "This model couldn't be loaded — its ONNX file looks broken (a bad export). Try a different model for this task.";
-  }
-
-  // Out of GPU memory during load/compile.
-  if (/out of memory|OOM|failed to allocate/i.test(message)) {
-    return "Ran out of GPU memory for this model. Try a smaller model, or free up memory and reload.";
-  }
-
-  return message;
-}

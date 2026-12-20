@@ -10,9 +10,7 @@ export const guards = [];
 export const files = [
   "lib/models.ts",
   "lib/tasks.ts",
-  "lib/model-cache.ts",
-  "lib/browser-model.worker.ts",
-  "components/chat/chat-placeholder.tsx",
+  "lib/browser-models/**",
   "package.json",
   "pnpm-lock.yaml",
 ];
@@ -20,18 +18,14 @@ export const asserts = "Every curated browser model's architecture is one transf
 export const hub = true;
 export const retries = 3;
 export const timeoutMs = 300_000;
-// TODO(link 6, refactor(models)): red today because DETR, Whisper and Qwen show wrong sizes.
-// Link 6 moves sizes to `downloadBytes` on the curated entries, makes shownSizes() read them,
-// fixes the numbers, and deletes this line so the check gates.
-export const gating = false;
 
 export async function run({ evidence }) {
   const [models, types] = await Promise.all([curatedBrowserModels(), supportedModelTypes()]);
-  const shown = await shownSizes(models);
+  const shown = shownSizes(models);
   const problems = [];
   const measured = {};
   for (const model of models) {
-    const real = await realDownload(model.task, model.id, model.plan);
+    const real = await realDownload(model.spec);
     measured[model.id] = {
       modelType: real.modelType,
       real: mb(real.bytes),

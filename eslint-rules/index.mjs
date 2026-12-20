@@ -1,3 +1,4 @@
+import { noOnnxFilename } from "./no-onnx-filename.mjs";
 import { restricted } from "./restricted.mjs";
 
 const modelCall = "/^(streamText|generateText|streamObject|generateObject)$/";
@@ -8,6 +9,7 @@ const isString = (side) => `[${side}.type="Literal"][${side}.value=/./]`;
 const forge = {
   meta: { name: "forge" },
   rules: {
+    "no-onnx-filename": noOnnxFilename,
     "forward-abort-signal": restricted({
       selector:
         `CallExpression:matches([callee.name=${modelCall}], [callee.property.name=${modelCall}])` +

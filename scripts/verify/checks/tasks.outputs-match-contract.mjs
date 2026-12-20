@@ -9,8 +9,7 @@ export const layer = "gpu";
 export const mode = "hosted";
 export const guards = ["12d5aab845db954998e0eed5f44bcd745d02d46d", "639640c43ccc5c27feddfd798a59212b4b5844c2"];
 export const files = [
-  "lib/browser-model.worker.ts",
-  "lib/worker-client.ts",
+  "lib/browser-models/**",
   "lib/browser-transport.ts",
   "lib/audio.ts",
   "lib/output-shape.ts",

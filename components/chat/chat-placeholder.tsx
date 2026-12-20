@@ -11,42 +11,20 @@ import { useChatStore } from "@/hooks/use-chat-store";
 import { useModelStore } from "@/hooks/use-model-store";
 import { startConversation } from "@/lib/conversation";
 import { canRun, taskLabel, taskSpec } from "@/lib/tasks";
-import { hasWebGPU } from "@/lib/model-cache";
-import { defaultModels } from "@/lib/models";
+import { useHasWebGPU } from "@/hooks/use-has-webgpu";
+import { formatBytes } from "@/lib/browser-models";
+import { defaultModels, isGalleryModel, type GalleryModel } from "@/lib/models";
 import { cn } from "@/lib/utils";
 import type { MessageFile, Model } from "@/lib/types";
-
-/**
- * Display order + first-use download size for the demo gallery, smallest
- * download first — the two tiny models (SegFormer, MODNet) load almost
- * instantly and make the strongest first impression; Qwen 0.5B is the
- * slowest and least impressive, so it goes last. A model not listed here
- * (added to the catalog later) falls to the end rather than disappearing —
- * see rankOf below.
- */
-const DEMO_ORDER: { id: string; size: string }[] = [
-  { id: "Xenova/segformer-b0-finetuned-ade-512-512", size: "4 MB download" },
-  { id: "Xenova/modnet", size: "23 MB download" },
-  { id: "Xenova/detr-resnet-50", size: "58 MB download" },
-  { id: "onnx-community/whisper-base", size: "75 MB download" },
-  { id: "Xenova/clip-vit-base-patch32", size: "189 MB download" },
-  { id: "onnx-community/Qwen2.5-0.5B-Instruct", size: "483 MB download" },
-];
-
-const DEMO_RANK = new Map(DEMO_ORDER.map((d, i) => [d.id, i]));
-const DEMO_SIZE = new Map(DEMO_ORDER.map((d) => [d.id, d.size]));
-
-function rankOf(id: string): number {
-  return DEMO_RANK.get(id) ?? DEMO_ORDER.length;
-}
 
 /**
  * Only the curated catalog belongs on the landing page. The model store also
  * holds every Hub model the user has ever opened, and nothing removes those, so
  * drawing the gallery from it let one broken pick become a permanent fixture of
- * the page that exists to make a good first impression.
+ * the page that exists to make a good first impression. Order and size come
+ * from the curated entry, because a stored copy may predate them.
  */
-const CURATED = new Set(defaultModels.map((m) => m.id));
+const GALLERY = new Map(defaultModels.filter(isGalleryModel).map((m) => [m.id, m]));
 
 export function ChatPlaceholder() {
   const router = useRouter();
@@ -61,18 +39,21 @@ export function ChatPlaceholder() {
   // instead of navigating away to a new chat.
   const [composing, setComposing] = React.useState(false);
 
-  // Optimistic until mounted: hasWebGPU() is false during SSR (no navigator), so
-  // reading it during render would prerender every card as unavailable and then
-  // flip on hydration — a mismatch, and a bad first impression on the one page
-  // that exists to make a good one. Assume available, correct on mount.
-  const [webgpu, setWebgpu] = React.useState(true);
-  React.useEffect(() => setWebgpu(hasWebGPU()), []);
+  // Optimistic until the probe answers: rendering every card as unavailable
+  // and then flipping would be a bad first impression on the one page that
+  // exists to make a good one.
+  const webgpu = useHasWebGPU();
 
   const demos = React.useMemo(
     () =>
       models
-        .filter((m) => CURATED.has(m.id) && m.runtime === "browser" && canRun(m).ok)
-        .sort((a, b) => rankOf(a.id) - rankOf(b.id)),
+        .flatMap((m): (Model & Pick<GalleryModel, "order" | "downloadBytes">)[] => {
+          const curated = GALLERY.get(m.id);
+          return curated && m.runtime === "browser" && canRun(m).ok
+            ? [{ ...m, order: curated.order, downloadBytes: curated.downloadBytes }]
+            : [];
+        })
+        .sort((a, b) => a.order - b.order),
     [models]
   );
 
@@ -135,7 +116,7 @@ export function ChatPlaceholder() {
 
       <div className="grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
         {demos.map((model) => {
-          const unavailable = !webgpu;
+          const unavailable = webgpu === false;
           return (
             <button
               key={model.id}
@@ -159,7 +140,7 @@ export function ChatPlaceholder() {
               <span className="mt-1 text-xs text-muted-foreground">
                 {unavailable
                   ? "Needs WebGPU — update your browser (iOS 26+ on iPhone)"
-                  : (DEMO_SIZE.get(model.id) ?? "")}
+                  : `${formatBytes(model.downloadBytes)} download`}
               </span>
             </button>
           );

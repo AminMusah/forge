@@ -61,8 +61,9 @@ authentication, so rate-limit it at your edge before turning on free codegen pub
 
 ## How it's built
 
-- One worker holds a single warm model (`lib/browser-model.worker.ts`). `lib/worker-client.ts` is
-  the request protocol.
+- `lib/browser-models/` is the only code that touches transformers.js. A `LoadSpec` from
+  `loadSpecFor(model)` goes both to `pipeline()` in the one warm worker and to `ModelRegistry` for
+  search, download sizes and cache removal, so they agree on which files a model needs.
 - Local inference implements the AI SDK's `ChatTransport` (`lib/browser-transport.ts`), so nothing
   downstream knows where tokens came from.
 - Playgrounds are generated TSX, compiled with esbuild-wasm and run in a sandboxed iframe

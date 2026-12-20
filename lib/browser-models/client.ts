@@ -1,0 +1,218 @@
+import type { ChatTurn, RouteTurn, RunInput, RunStats, WorkerFailureCode, WorkerRequest, WorkerResponse } from "./protocol";
+import type { LoadSpec } from "./spec";
+
+/** A failed worker job. `code` says why; the message is the copy to show the user. */
+export class WorkerError extends Error {
+  readonly code: WorkerFailureCode;
+  constructor(code: WorkerFailureCode, message: string) {
+    super(message);
+    this.name = "WorkerError";
+    this.code = code;
+  }
+}
+
+/** Unknown codes pass the runtime's own text through, so a new failure is never masked. */
+const FAILURE_COPY: Partial<Record<WorkerFailureCode, string>> = {
+  // Don't name browsers to switch to. Every major one ships WebGPU now, so a
+  // miss means an out-of-date browser, and on iOS every browser is WebKit.
+  "no-webgpu":
+    "This model needs WebGPU, which this browser doesn't support. Update your browser — on iPhone or iPad that means iOS 26 or later.",
+  "gpu-limits": "This model is too complex for your GPU's WebGPU limits. Try a smaller model for this task.",
+  "no-architecture":
+    "This model's config doesn't say what architecture it is, so it can't run in the browser. Try a different model for this task.",
+  "bad-export":
+    "This model couldn't be loaded — its ONNX file looks broken (a bad export). Try a different model for this task.",
+  "out-of-memory": "Ran out of GPU memory for this model. Try a smaller model, or free up memory and reload.",
+};
+
+export function failureMessage(code: WorkerFailureCode, detail: string): string {
+  return FAILURE_COPY[code] ?? detail;
+}
+
+/**
+ * Work that deliberately outlives every component: a model download, or a run
+ * nothing can cancel yet. Named so choosing it is visible in review.
+ */
+export const DETACHED: AbortSignal = new AbortController().signal;
+
+/** One worker, one warm model — see worker.ts. */
+let worker: Worker | null = null;
+
+/** In-flight requests by id, each with a way to re-post itself to a new worker. */
+const pending = new Map<string, () => void>();
+
+/**
+ * Replace a worker that failed fatally. Without this, one model that crashes
+ * ONNX Runtime fails every download after it until the tab is reloaded. Jobs run
+ * one at a time, so everything still pending was queued behind the failure and
+ * never started: re-post it to the fresh worker.
+ */
+function restartWorker(): void {
+  terminateWorker();
+  for (const resend of [...pending.values()]) resend();
+}
+
+function getWorker(): Worker {
+  if (!worker) {
+    worker = new Worker(new URL("./worker.ts", import.meta.url), {
+      type: "module",
+    });
+    // Lets verify's CI check (playground-wasm-segformer) run a model on a
+    // runner with no GPU. Development builds only, so a production bundle has
+    // no way to move a model off WebGPU.
+    if (
+      process.env.NODE_ENV !== "production" &&
+      new URLSearchParams(window.location.search).get("forge-device") === "wasm"
+    ) {
+      worker.postMessage({ type: "configure", device: "wasm" } satisfies WorkerRequest);
+    }
+  }
+  return worker;
+}
+
+/** Distributes over the union, so each variant keeps its own fields. */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+type WorkerCall = DistributiveOmit<Exclude<WorkerRequest, { type: "interrupt" | "configure" }>, "id">;
+
+/** What every job takes: an owner whose abort interrupts it, and optional status. */
+export interface Run {
+  signal: AbortSignal;
+  /** Download/compile status: transient, never content. */
+  onProgress?(text: string): void;
+  onStats?(stats: RunStats): void;
+}
+
+/**
+ * One round trip: mint an id, filter the shared channel down to this job's
+ * replies, settle on the terminal message. `text` collects streamed tokens and
+ * `data` a result; each verb below reads the one its job answers with.
+ */
+function request(
+  message: WorkerCall,
+  { signal, onProgress, onStats, onToken }: Run & { onToken?(delta: string): void }
+): Promise<{ text: string; data: unknown }> {
+  const id = crypto.randomUUID();
+  // Reassigned if the worker restarts while this request waits in its queue.
+  let worker = getWorker();
+
+  return new Promise((resolve, reject) => {
+    let text = "";
+
+    const onMessage = (event: MessageEvent<WorkerResponse>) => {
+      const msg = event.data;
+      if (msg.id !== id) return;
+
+      switch (msg.type) {
+        case "progress":
+          onProgress?.(msg.text);
+          break;
+        case "token":
+          text += msg.delta;
+          onToken?.(msg.delta);
+          break;
+        case "stats":
+          onStats?.({ loadMs: msg.loadMs, tokensPerSecond: msg.tokensPerSecond, inferenceMs: msg.inferenceMs });
+          break;
+        case "done":
+          cleanup();
+          resolve({ text, data: undefined });
+          break;
+        case "result":
+          cleanup();
+          resolve({ text, data: msg.data });
+          break;
+        case "error":
+          cleanup();
+          reject(new WorkerError(msg.code, failureMessage(msg.code, msg.detail)));
+          // A trap corrupts ONNX Runtime for every later load, and a failed load
+          // has already evicted the warm model, so there's nothing to keep.
+          if (msg.code === "runtime-trap" || msg.phase === "load") restartWorker();
+          break;
+      }
+    };
+
+    // An interrupted generation still ends in `done`, so aborting settles this
+    // promise normally rather than rejecting.
+    const onAbort = () => {
+      worker.postMessage({ type: "interrupt", id } satisfies WorkerRequest);
+    };
+
+    const cleanup = () => {
+      worker.removeEventListener("message", onMessage);
+      signal.removeEventListener("abort", onAbort);
+      pending.delete(id);
+    };
+
+    const send = () => {
+      worker = getWorker();
+      text = "";
+      worker.addEventListener("message", onMessage);
+      signal.addEventListener("abort", onAbort);
+      worker.postMessage({ ...message, id } as WorkerRequest);
+      // A signal can already be aborted by the time we post — the `abort` event
+      // fired before there was a listener, so nothing would ever interrupt this
+      // job. Post the request first so the worker knows the id, then cancel it.
+      if (signal.aborted) onAbort();
+    };
+
+    const resend = () => {
+      cleanup();
+      pending.set(id, resend);
+      send();
+    };
+    pending.set(id, resend);
+    send();
+  });
+}
+
+/** Streams a chat reply token by token. Aborting stops generation and resolves. */
+export async function generate(spec: LoadSpec, messages: ChatTurn[], o: Run & { onToken(delta: string): void }): Promise<void> {
+  await request({ type: "generate", spec, messages }, o);
+}
+
+export async function transcribe(spec: LoadSpec, audio: Float32Array, o: Run): Promise<string> {
+  return (await request({ type: "transcribe", spec, audio }, o)).text;
+}
+
+/** Runs a playground task; resolves with the output its task's Shape promises. */
+export async function run(spec: LoadSpec, input: RunInput, o: Run): Promise<unknown> {
+  return (await request({ type: "run", spec, input }, o)).data;
+}
+
+/** Downloads and compiles a model, so its first job starts at once. */
+export async function preload(spec: LoadSpec, o: Run): Promise<void> {
+  await request({ type: "preload", spec }, o);
+}
+
+/** One tool-calling turn; resolves with the model's raw turn, special tokens kept. */
+export async function route(spec: LoadSpec, messages: RouteTurn[], tools: unknown[], o: Run): Promise<string> {
+  return String((await request({ type: "route", spec, messages, tools }, o)).data ?? "");
+}
+
+/**
+ * Drop a model from the worker's memory. The disk cache and the GPU copy are
+ * separate, so removing the bytes alone left the VRAM occupied for the life of
+ * the tab.
+ */
+export async function release(modelId: string): Promise<void> {
+  // No worker means nothing is loaded — don't spawn one just to free nothing.
+  if (!worker) return;
+  await request({ type: "release", modelId }, { signal: DETACHED });
+}
+
+/**
+ * Tear the worker down entirely, freeing the GPU. For leaving the page — NOT for
+ * unmounting a chat: the warm model surviving navigation is the whole point of
+ * the singleton, and re-compiling costs tens of seconds.
+ */
+function terminateWorker(): void {
+  worker?.terminate();
+  worker = null;
+}
+
+// Leaving the page should hand the GPU back rather than waiting for the tab to
+// be reclaimed. pagehide (not beforeunload) also covers the bfcache path.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => terminateWorker());
+}

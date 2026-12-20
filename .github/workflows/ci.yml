@@ -54,6 +54,11 @@ jobs:
       - name: Every guarded check has a current proof
         run: node scripts/verify/prove.mjs --check
 
+      # This runner has no GPU, so a GPU run on a developer's machine vouches for the
+      # worker, the task registry and the curated models (scripts/verify/attestation.json).
+      - name: The gpu layer ran on the current worker, tasks and curated models
+        run: pnpm check:attested
+
       - run: pnpm exec playwright-core install --with-deps chromium
 
       # No GPU on this runner: the gpu layer runs locally with `pnpm verify --gpu`.

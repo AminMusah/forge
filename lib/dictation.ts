@@ -1,5 +1,5 @@
 import { decodeBlobToMono16k, loudness } from "@/lib/audio";
-import { DEFAULT_DTYPE, type Dtype } from "@/lib/model-cache";
+import type { Model } from "@/lib/types";
 
 /**
  * Dictation: speaking into the composer instead of typing.
@@ -11,8 +11,10 @@ import { DEFAULT_DTYPE, type Dtype } from "@/lib/model-cache";
  * party on every message is not something to opt you into. No token, no credits,
  * nothing leaves the machine.
  */
-export const DICTATION_MODEL_ID = "onnx-community/whisper-base";
-export const DICTATION_DTYPE: Dtype = DEFAULT_DTYPE;
+export const DICTATION_MODEL: Pick<Model, "id" | "task"> = {
+  id: "onnx-community/whisper-base",
+  task: "automatic-speech-recognition",
+};
 
 /** Below this RMS the clip is silence: a muted mic, not a quiet talker. */
 export const SILENCE_LEVEL = 0.001;

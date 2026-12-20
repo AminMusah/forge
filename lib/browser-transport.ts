@@ -1,11 +1,8 @@
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 
 import { useModelLoadStore } from "@/hooks/use-model-load-store";
-import type { HfTask } from "@/lib/tasks";
-import { DEFAULT_DTYPE, type Dtype } from "@/lib/model-cache";
-import { request } from "@/lib/worker-client";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import type { ChatTurn } from "@/lib/browser-model.worker";
+import { DETACHED, generate, type ChatTurn, type LoadSpec } from "@/lib/browser-models";
 
 const setStatus = (status: string | null) =>
   useModelLoadStore.getState().setStatus(status);
@@ -15,45 +12,8 @@ const setStatus = (status: string | null) =>
  * Because it satisfies the AI SDK's ChatTransport, everything downstream —
  * per-token persistence, stop, regenerate, the reasoning split, the message
  * list — works unchanged: the Conversation module never learns where the
- * tokens came from, or even that a transcription isn't a reply.
+ * tokens came from.
  */
-
-/**
- * Downloads and compiles a model ahead of use. Resolves once it's warm, so the
- * first message streams immediately instead of paying the WebGPU compile.
- */
-export async function preloadModel(
-  modelId: string,
-  dtype: Dtype,
-  onProgress?: (status: string) => void,
-  task: HfTask = "text-generation"
-): Promise<void> {
-  await request({ type: "preload", modelId, dtype, task }, { onProgress });
-}
-
-/**
- * Transcribes samples directly, outside any conversation. Dictation is not a
- * chat turn — it produces text for the composer, not a message — so it talks to
- * the worker rather than going through a transport and the Chat instance.
- */
-export async function transcribeSamples(
-  audio: Float32Array,
-  modelId: string,
-  dtype: Dtype,
-  onProgress?: (status: string) => void
-): Promise<string> {
-  const { text } = await request(
-    { type: "transcribe", modelId, dtype, audio },
-    {
-      onProgress,
-      // Recorded here rather than at the call sites, so playground ASR and
-      // dictation both report without either having to remember to.
-      onStats: (stats) =>
-        useModelPerfStore.getState().setStats(modelId, stats),
-    }
-  );
-  return text;
-}
 
 function toChatTurns(messages: UIMessage[]): ChatTurn[] {
   return messages
@@ -68,10 +28,7 @@ function toChatTurns(messages: UIMessage[]): ChatTurn[] {
 }
 
 export class BrowserTransport implements ChatTransport<UIMessage> {
-  constructor(
-    private readonly modelId: string,
-    private readonly dtype: Dtype = DEFAULT_DTYPE
-  ) {}
+  constructor(private readonly spec: LoadSpec) {}
 
   async sendMessages({
     messages,
@@ -79,7 +36,7 @@ export class BrowserTransport implements ChatTransport<UIMessage> {
   }: Parameters<ChatTransport<UIMessage>["sendMessages"]>[0]): Promise<
     ReadableStream<UIMessageChunk>
   > {
-    const { modelId, dtype } = this;
+    const { spec } = this;
 
     return new ReadableStream<UIMessageChunk>({
       start(controller) {
@@ -89,28 +46,23 @@ export class BrowserTransport implements ChatTransport<UIMessage> {
         controller.enqueue({ type: "start" });
         controller.enqueue({ type: "start-step" });
 
-        // BrowserTransport serves CHAT only — every other task runs in a
-        // PlaygroundView through the forge bridge, not here.
-        request(
-          { type: "generate", modelId, dtype, messages: toChatTurns(messages) },
-          {
-            // Transient UI state — never conversation content. Putting it in
-            // the transcript re-ran persistence and markdown parsing on every
-            // one of hundreds of callbacks.
-            onProgress: setStatus,
-            onToken: (delta) => {
-              setStatus(null);
-              if (!answerOpen) {
-                controller.enqueue({ type: "text-start", id: answerId });
-                answerOpen = true;
-              }
-              controller.enqueue({ type: "text-delta", id: answerId, delta });
-            },
-            onStats: (stats) =>
-              useModelPerfStore.getState().setStats(modelId, stats),
-            abortSignal,
-          }
-        )
+        generate(spec, toChatTurns(messages), {
+          // The AI SDK passes its Chat's stop signal; a caller without one owns nothing to cancel.
+          signal: abortSignal ?? DETACHED,
+          // Transient UI state — never conversation content. Putting it in
+          // the transcript re-ran persistence and markdown parsing on every
+          // one of hundreds of callbacks.
+          onProgress: setStatus,
+          onToken: (delta) => {
+            setStatus(null);
+            if (!answerOpen) {
+              controller.enqueue({ type: "text-start", id: answerId });
+              answerOpen = true;
+            }
+            controller.enqueue({ type: "text-delta", id: answerId, delta });
+          },
+          onStats: (stats) => useModelPerfStore.getState().setStats(spec.modelId, stats),
+        })
           .then(() => {
             setStatus(null);
             if (answerOpen)

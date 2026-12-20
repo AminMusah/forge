@@ -12,12 +12,10 @@ export const hub = true;
 export const retries = 3;
 export const guards = [];
 export const files = [
-  "lib/browser-model.worker.ts",
-  "lib/worker-client.ts",
+  "lib/browser-models/**",
   "lib/output-shape.ts",
   "lib/models.ts",
   "lib/tasks.ts",
-  "lib/model-cache.ts",
   "lib/playground/**",
   "components/chat/playground-view.tsx",
   "scripts/verify/playground.mjs",

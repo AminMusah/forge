@@ -2,6 +2,9 @@ import next from "eslint-config-next/core-web-vitals";
 
 import forge from "./eslint-rules/index.mjs";
 
+const BROWSER_MODELS_ONLY =
+  'Import from "@/lib/browser-models" only. It is the one module that configures transformers.js (env.allowLocalModels=false, so it never probes Forge\'s own /models route) and turns a model into a LoadSpec that the worker and the cache both read. A second importer brings back a second set of filename rules: search, sizing and the worker disagreed about which files a model needs (5115eaa, cb1383c, c31027a).';
+
 /**
  * Flat config. The rule that earns this file is react-hooks/exhaustive-deps:
  * tsc says nothing about hook dependencies, and this codebase coordinates a lot
@@ -51,5 +54,30 @@ export default [
     // Verify checks pick a curated model and its fixture by task on purpose.
     ignores: ["scripts/verify/**"],
     rules: { "forge/no-task-name-branch": "error" },
+  },
+  {
+    // lib/browser-models owns the filename rules by asking transformers.js. The
+    // lint plugin spells the patterns it looks for, and verify checks describe
+    // the files transformers.js reports.
+    ignores: ["lib/browser-models/**", "eslint-rules/**", "scripts/verify/**"],
+    rules: { "forge/no-onnx-filename": "error" },
+  },
+  {
+    // Verify's catalog checks read the Hub through transformers.js in Node as an
+    // oracle the app's own code can't bend.
+    ignores: ["lib/browser-models/**", "scripts/verify/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "@huggingface/transformers", message: BROWSER_MODELS_ONLY }],
+          patterns: [{ group: ["@/lib/browser-models/*"], message: BROWSER_MODELS_ONLY }],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ImportExpression[source.value='@huggingface/transformers']", message: BROWSER_MODELS_ONLY },
+      ],
+    },
   },
 ];

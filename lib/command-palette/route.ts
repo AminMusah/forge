@@ -1,4 +1,4 @@
-import { request } from "@/lib/worker-client";
+import { DETACHED, loadSpecFor, route } from "@/lib/browser-models";
 import { COMMAND_MODEL } from "@/lib/command-palette/model";
 import { toolSpecs } from "@/lib/command-palette/tool-specs";
 import { parseToolCall, type ParsedCall } from "@/lib/command-palette/parse-tool-call";
@@ -15,16 +15,9 @@ export async function routeCommand(
   text: string,
   onProgress?: (status: string) => void
 ): Promise<{ call: ParsedCall | null; raw: string }> {
-  const { data } = await request(
-    {
-      type: "route",
-      modelId: COMMAND_MODEL.id,
-      dtype: COMMAND_MODEL.dtype,
-      messages: [{ role: "user", content: text }],
-      tools: toolSpecs,
-    },
-    { onProgress }
-  );
-  const raw = (data as { text?: string } | undefined)?.text ?? "";
+  const raw = await route(loadSpecFor(COMMAND_MODEL), [{ role: "user", content: text }], toolSpecs, {
+    signal: DETACHED,
+    onProgress,
+  });
   return { call: parseToolCall(raw), raw };
 }

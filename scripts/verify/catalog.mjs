@@ -1,7 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
-
-import { HARNESS_ROOT, importApp } from "./harness.mjs";
+import { importApp } from "./harness.mjs";
 
 const MiB = 1024 * 1024;
 export const SIZE_TOLERANCE = 0.1;
@@ -22,28 +19,22 @@ export async function supportedModelTypes() {
   return new Set(AutoModel.MODEL_CLASS_MAPPINGS.flatMap((mapping) => [...mapping.keys()]));
 }
 
-/** The curated browser models with the dtype plan the worker hands pipeline() for each. */
+/** The curated browser models, each with the LoadSpec the app hands pipeline() and ModelRegistry. */
 export async function curatedBrowserModels() {
-  const [{ defaultModels }, { DEFAULT_DTYPE }, { dtypePlan }] = await Promise.all([
-    importApp("lib/models.ts"),
-    importApp("lib/model-cache.ts"),
-    importApp("lib/tasks.ts"),
-  ]);
-  return defaultModels
-    .filter((m) => m.runtime === "browser")
-    .map((m) => ({ ...m, plan: dtypePlan(m.task, m.dtype ?? DEFAULT_DTYPE) }));
+  const [{ defaultModels }, { loadSpecFor }] = await Promise.all([importApp("lib/models.ts"), importApp("lib/browser-models/index.ts")]);
+  return defaultModels.filter((m) => m.runtime === "browser").map((m) => ({ ...m, spec: loadSpecFor(m) }));
 }
 
 /**
  * Every file pipeline() fetches for this model, with its size. get_pipeline_files reads the
  * model's real config.json, so external-data chunks (.onnx_data) are included.
  */
-export async function realDownload(task, modelId, plan) {
+export async function realDownload({ task, modelId, dtype, device }) {
   const { AutoConfig, ModelRegistry } = await transformers();
   // Fetching the config first turns a Hub outage into a thrown error (retried) rather than
   // files that look missing (a failed assertion).
   const config = await AutoConfig.from_pretrained(modelId);
-  const names = await ModelRegistry.get_pipeline_files(task, modelId, { dtype: plan, device: "webgpu" });
+  const names = await ModelRegistry.get_pipeline_files(task, modelId, { dtype, device });
   const files = await Promise.all(
     names.map(async (file) => {
       const meta = await ModelRegistry.get_file_metadata(modelId, file);
@@ -70,38 +61,17 @@ export function withinTolerance(shown, real) {
 }
 
 /**
- * Every download size a user is shown for a curated model, wherever it is written today: the
- * landing card's size line (DEMO_ORDER in chat-placeholder.tsx) and any size in its description.
+ * Every download size a user is shown for a curated model: `downloadBytes`, which the landing
+ * card renders, and any size written into its description.
  */
-export async function shownSizes(models) {
-  const cardSizes = await demoOrderSizes();
+export function shownSizes(models) {
   return Object.fromEntries(
     models.map((m) => [
       m.id,
       [
-        ...sizesIn(cardSizes.get(m.id) ?? "").map((s) => ({ ...s, where: "landing card size (DEMO_ORDER)" })),
+        ...(m.downloadBytes ? [{ text: mb(m.downloadBytes), bytes: m.downloadBytes, where: "downloadBytes (lib/models.ts)" }] : []),
         ...sizesIn(m.description ?? "").map((s) => ({ ...s, where: "description (lib/models.ts)" })),
       ],
     ])
   );
-}
-
-async function demoOrderSizes() {
-  const file = path.join(HARNESS_ROOT, "components/chat/chat-placeholder.tsx");
-  const { default: ts } = await import("typescript");
-  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  let order;
-  source.forEachChild(function visit(node) {
-    if (ts.isVariableDeclaration(node) && node.name.getText() === "DEMO_ORDER") order = node.initializer;
-    else node.forEachChild(visit);
-  });
-  if (!order || !ts.isArrayLiteralExpression(order)) {
-    throw new Error("DEMO_ORDER is gone from components/chat/chat-placeholder.tsx; read the shown sizes from where they live now");
-  }
-  const sizes = new Map();
-  for (const entry of order.elements) {
-    const field = (name) => entry.properties.find((p) => p.name.getText() === name)?.initializer.text;
-    sizes.set(field("id"), field("size"));
-  }
-  return sizes;
 }

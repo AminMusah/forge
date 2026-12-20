@@ -12,6 +12,7 @@ import {
 } from "@/hooks/use-model-store";
 import { useTokenStore } from "@/hooks/use-token-store";
 import { composeWithFile } from "@/lib/attachments";
+import { loadSpecFor } from "@/lib/browser-models";
 import { BrowserTransport } from "@/lib/browser-transport";
 import { LocalChatTransport } from "@/lib/local-chat-transport";
 import { splitLeakedReasoning } from "@/lib/reasoning";
@@ -169,7 +170,7 @@ export function conversationOf(chatId: string): Chat<UIMessage> {
     // `model &&` narrows for the compiler; selectTransport only answers
     // "browser" for a model it was given.
     model && kind === "browser"
-      ? new BrowserTransport(model.id, model.dtype)
+      ? new BrowserTransport(loadSpecFor(model))
       : kind === "local"
         ? new LocalChatTransport(model?.reasoning === true)
         : kind === "byo"

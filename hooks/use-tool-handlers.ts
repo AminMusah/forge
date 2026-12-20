@@ -8,8 +8,7 @@ import { toast } from "sonner";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useModelStore } from "@/hooks/use-model-store";
 import { useOpenModel } from "@/hooks/use-open-model";
-import { preloadModel } from "@/lib/browser-transport";
-import { DEFAULT_DTYPE, type Dtype } from "@/lib/model-cache";
+import { DETACHED, loadSpecFor, preload, type Dtype } from "@/lib/browser-models";
 import type { ParsedCall } from "@/lib/command-palette/parse-tool-call";
 
 /** The confirm chip's two lines: what will happen, and to what. */
@@ -28,7 +27,7 @@ const DESTINATIONS: Record<string, string> = {
 /**
  * Turns a parsed FunctionGemma call into a human sentence (for the confirm chip)
  * and a runnable action. Every branch is a thin wrapper over something that
- * already exists — preloadModel, useOpenModel, createEmptyChat, router.push,
+ * already exists — preload, useOpenModel, createEmptyChat, router.push,
  * setTheme — so the model only ever chooses; the capability is Forge's.
  */
 export function useToolHandlers() {
@@ -73,8 +72,11 @@ export function useToolHandlers() {
           // A known model carries its task and its own default quant; an unknown
           // id we can only assume is a text generator at the safe default.
           const known = models.find((m) => m.id === id);
-          const dtype = (a.dtype as Dtype) || known?.dtype || DEFAULT_DTYPE;
-          await preloadModel(id, dtype, undefined, known?.task ?? "text-generation");
+          const spec = loadSpecFor(
+            { id, task: known?.task ?? "text-generation", dtype: known?.dtype },
+            (a.dtype as Dtype) || undefined
+          );
+          await preload(spec, { signal: DETACHED });
           toast.success(`${known?.name ?? id} ready`, {
             description: "It runs on your GPU — no token, no credits.",
           });

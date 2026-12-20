@@ -3,15 +3,9 @@
 import * as React from "react";
 import { toast } from "sonner";
 
-import { preloadModel, transcribeSamples } from "@/lib/browser-transport";
-import {
-  DICTATION_DTYPE,
-  DICTATION_MODEL_ID,
-  MicRecorder,
-  SILENCE_LEVEL,
-  micError,
-} from "@/lib/dictation";
-import { hasWebGPU } from "@/lib/model-cache";
+import { useModelPerfStore } from "@/hooks/use-model-perf-store";
+import { DETACHED, loadSpecFor, preload, transcribe } from "@/lib/browser-models";
+import { DICTATION_MODEL, MicRecorder, SILENCE_LEVEL, micError } from "@/lib/dictation";
 
 export type DictationStatus = "idle" | "recording" | "transcribing";
 
@@ -57,12 +51,7 @@ export function useDictation(onTranscript: (text: string) => void) {
     // Warm the weights WHILE they talk. Loading only once they stop would put a
     // cold download — by far the slowest part — between speaking and seeing
     // text. Failures aren't surfaced here; transcribing reports them.
-    void preloadModel(
-      DICTATION_MODEL_ID,
-      DICTATION_DTYPE,
-      setProgress,
-      "automatic-speech-recognition"
-    ).catch(() => {});
+    void preload(loadSpecFor(DICTATION_MODEL), { signal: DETACHED, onProgress: setProgress }).catch(() => {});
   }, []);
 
   const stop = React.useCallback(async () => {
@@ -81,12 +70,11 @@ export function useDictation(onTranscript: (text: string) => void) {
         return;
       }
 
-      const text = await transcribeSamples(
-        samples,
-        DICTATION_MODEL_ID,
-        DICTATION_DTYPE,
-        setProgress
-      );
+      const text = await transcribe(loadSpecFor(DICTATION_MODEL), samples, {
+        signal: DETACHED,
+        onProgress: setProgress,
+        onStats: (stats) => useModelPerfStore.getState().setStats(DICTATION_MODEL.id, stats),
+      });
       if (!text) {
         toast.error("Didn't catch that — try again.");
         return;
@@ -143,15 +131,4 @@ export function useDictation(onTranscript: (text: string) => void) {
   React.useEffect(() => () => recorderRef.current?.cancel(), []);
 
   return { status, progress, seconds, start, stop, cancel };
-}
-
-/**
- * Whether this browser can dictate at all. Resolved after mount, never during
- * render: WebGPU is absent on the server and present on the client, and
- * branching on it while rendering would be a hydration mismatch.
- */
-export function useCanDictate(): boolean {
-  const [can, setCan] = React.useState(true);
-  React.useEffect(() => setCan(hasWebGPU()), []);
-  return can;
 }

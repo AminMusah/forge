@@ -1,5 +1,5 @@
 import type { HfTask } from "@/lib/tasks";
-import type { Dtype } from "@/lib/model-cache";
+import type { Dtype } from "@/lib/browser-models";
 
 export interface Model {
   id: string;

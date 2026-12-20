@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BrowserModelRow } from "@/components/models/browser-model-row";
 import { useOpenModel } from "@/hooks/use-open-model";
-import { formatBytes, totalCachedSize } from "@/lib/model-cache";
+import { formatBytes, listDownloads } from "@/lib/browser-models";
 import { cn } from "@/lib/utils";
 import {
   searchHubModels,
@@ -87,7 +87,7 @@ function ModelsBrowser() {
   // Measured from transformers.js's own cache bucket, so it reports local
   // models specifically — not everything the origin has stored.
   const refreshCacheUsage = React.useCallback(() => {
-    void totalCachedSize().then(setCacheUsed);
+    void listDownloads().then((models) => setCacheUsed(models.reduce((total, m) => total + m.bytes, 0)));
   }, []);
 
   // Mount only: the cache changes when a model is downloaded or removed, not

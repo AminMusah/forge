@@ -13,7 +13,8 @@ export const files = [
   "components/models/**",
   "components/chat/chat-placeholder.tsx",
   "lib/hf-search.ts",
-  "lib/model-cache.ts",
+  "lib/browser-models/**",
+  "hooks/use-has-webgpu.ts",
   "lib/models.ts",
   "lib/tasks.ts",
   "package.json",
@@ -22,10 +23,6 @@ export const asserts = "A /models search row for a model with external data (.on
 export const hub = true;
 export const retries = 3;
 export const timeoutMs = 300_000;
-// TODO(link 6, refactor(models)): red today. Search rows HEAD a guessed graph filename, so
-// SmolLM3's 2.7 GB shows as 0MB, and three curated cards show wrong sizes. Link 6 sizes rows with
-// get_pipeline_files + get_file_metadata and cards with `downloadBytes`, then deletes this line.
-export const gating = false;
 
 const EXTERNAL_DATA = { id: "HuggingFaceTB/SmolLM3-3B-ONNX", task: "text-generation", query: "SmolLM3-3B-ONNX" };
 const SIZE_TEXT = /^\d+(?:\.\d+)?(?:MB|GB)$/;
@@ -49,7 +46,7 @@ export async function run({ page, context, evidence }) {
   });
 
   const problems = [];
-  const [{ DEFAULT_DTYPE }, { dtypePlan }] = await Promise.all([importApp("lib/model-cache.ts"), importApp("lib/tasks.ts")]);
+  const { DEFAULT_DTYPE, loadSpecFor } = await importApp("lib/browser-models/index.ts");
 
   // Short enough that some result rows start off screen, so an up-front lookup per row shows up.
   await page.setViewportSize({ width: 1280, height: 480 });
@@ -80,7 +77,7 @@ export async function run({ page, context, evidence }) {
     .catch(() => null);
   const combobox = row.getByRole("combobox");
   const dtype = (await combobox.count()) ? await combobox.inputValue() : DEFAULT_DTYPE;
-  const real = await realDownload(EXTERNAL_DATA.task, EXTERNAL_DATA.id, dtypePlan(EXTERNAL_DATA.task, dtype));
+  const real = await realDownload(loadSpecFor(EXTERNAL_DATA, dtype));
   await evidence.screenshot("external-data-row");
   evidence.note("externalData", { id: EXTERNAL_DATA.id, dtype, shown: sizeText, real: mb(real.bytes), files: real.files.map((f) => `${f.file}=${f.size}`) });
   if (!sizeText) {
@@ -104,7 +101,7 @@ export async function run({ page, context, evidence }) {
   for (const model of curated) {
     const text = cardTexts.find((t) => t.includes(model.name));
     if (!text) continue;
-    const real = await realDownload(model.task, model.id, model.plan);
+    const real = await realDownload(model.spec);
     const sizes = sizesIn(text);
     cardNotes[model.id] = { shown: sizes.map((s) => s.text), real: mb(real.bytes) };
     if (sizes.length === 0) problems.push(`the ${model.name} card shows no size; its files total ${mb(real.bytes)}`);

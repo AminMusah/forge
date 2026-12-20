@@ -1,9 +1,6 @@
 import { decodeToMono16k } from "@/lib/audio";
-import type { HfTask } from "@/lib/tasks";
-import type { Dtype } from "@/lib/model-cache";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import { WorkerError, request } from "@/lib/worker-client";
-import type { RunInput } from "@/lib/browser-model.worker";
+import { DETACHED, WorkerError, run, type LoadSpec, type RunInput } from "@/lib/browser-models";
 
 /**
  * The bridge between a generated playground (running in a sandboxed iframe) and
@@ -18,15 +15,9 @@ import type { RunInput } from "@/lib/browser-model.worker";
  * live in the parent's worker, not here.
  */
 
-export interface PlaygroundModel {
-  task: HfTask;
-  modelId: string;
-  dtype: Dtype;
-}
-
 /** Parent-side: run the model in the warm worker, resolve with the output its task's Shape promises. */
 export async function runModel(
-  model: PlaygroundModel,
+  spec: LoadSpec,
   input: RunInput,
   onProgress?: (text: string) => void
 ): Promise<unknown> {
@@ -41,23 +32,14 @@ export async function runModel(
     };
   }
 
-  const { data } = await request(
-    {
-      type: "run",
-      task: model.task,
-      modelId: model.modelId,
-      dtype: model.dtype,
-      input,
-    },
-    {
-      onProgress,
-      // The playground's own UI decides when the model runs, so these land per
-      // action rather than per stream — "last run", not a live rate.
-      onStats: (stats) =>
-        useModelPerfStore.getState().setStats(model.modelId, stats),
-    }
-  );
-  return data;
+  return run(spec, input, {
+    // A playground has no way to cancel a run yet.
+    signal: DETACHED,
+    onProgress,
+    // The playground's own UI decides when the model runs, so these land per
+    // action rather than per stream — "last run", not a live rate.
+    onStats: (stats) => useModelPerfStore.getState().setStats(spec.modelId, stats),
+  });
 }
 
 /** Message envelope on the iframe↔parent channel. `__forge` namespaces it. */
@@ -91,7 +73,7 @@ function isForgeMessage(value: unknown): value is ForgeMessage {
  */
 export function installPlaygroundBridge(
   iframe: HTMLIFrameElement,
-  model: PlaygroundModel
+  spec: LoadSpec
 ): () => void {
   const onMessage = (event: MessageEvent) => {
     if (event.source !== iframe.contentWindow) return;
@@ -104,7 +86,7 @@ export function installPlaygroundBridge(
         "*"
       );
 
-    runModel(model, input ?? {}, (text) => reply({ kind: "progress", text }))
+    runModel(spec, input ?? {}, (text) => reply({ kind: "progress", text }))
       .then((data) => reply({ kind: "result", data }))
       .catch((error: unknown) =>
         reply({

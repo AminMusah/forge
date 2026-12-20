@@ -1,5 +1,5 @@
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 let root;
 let rootURL;
@@ -10,8 +10,13 @@ export function initialize(data) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
-  if (specifier.startsWith("@/")) {
-    const base = path.join(root, specifier.slice(2));
+  const base = specifier.startsWith("@/")
+    ? path.join(root, specifier.slice(2))
+    : // The app imports its own TypeScript without extensions, as the bundler allows.
+      /^\.\.?\//.test(specifier) && context.parentURL?.startsWith(rootURL) && !path.extname(specifier)
+      ? path.resolve(path.dirname(fileURLToPath(context.parentURL)), specifier)
+      : null;
+  if (base) {
     for (const candidate of [`${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), base]) {
       try {
         return await typescriptFormat(await nextResolve(pathToFileURL(candidate).href, context));

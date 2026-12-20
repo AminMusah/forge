@@ -22,7 +22,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useCanDictate, useDictation } from "@/hooks/use-dictation";
+import { useDictation } from "@/hooks/use-dictation";
+import { useHasWebGPU } from "@/hooks/use-has-webgpu";
 import { attachAccept, extract, formatTextSize } from "@/lib/attachments";
 import type { HfTask } from "@/lib/tasks";
 import type { MessageFile } from "@/lib/types";
@@ -135,7 +136,8 @@ export function ChatInput({
     setValue((current) => (current.trim() ? `${current.trim()} ${text}` : text));
     textareaRef.current?.focus();
   });
-  const canDictate = useCanDictate();
+  // Optimistic until the probe answers, so the mic doesn't pop in after load.
+  const canDictate = useHasWebGPU() !== false;
   const isRecording = dictation.status === "recording";
 
   // Grow with the content from a single line, then scroll internally.

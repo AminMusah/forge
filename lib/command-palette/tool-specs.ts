@@ -6,7 +6,7 @@
  * in lockstep: every name here needs a handler there.
  *
  * v1 is deliberately non-destructive — each maps to a function that already
- * exists (preloadModel, useOpenModel, createEmptyChat, router.push, setTheme).
+ * exists (preload, useOpenModel, createEmptyChat, router.push, setTheme).
  */
 export interface ToolSpec {
   type: "function";
