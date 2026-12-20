@@ -13,6 +13,34 @@
       }
     ]
   },
+  "models.broken-is-quarantined": {
+    "module": "sha256:8cb197d860f127587297bacd72107c4fef05e6f28bb7472873539dddafb06918",
+    "proofs": [
+      {
+        "guard": "69f7771dddcd164dd1be1ef33750c539dbb35ce6",
+        "parent": "c0c79f3dfaddd4133c6e3af13448b767d0e280f9",
+        "redOnParent": true,
+        "failure": "the model picker still offers Runtime Trap Segmenter",
+        "greenOnHead": true,
+        "head": "645e1e8dbee1ed4883a8d25f479cf4c1e11a2b34+dirty",
+        "at": "2026-12-20"
+      }
+    ]
+  },
+  "models.persisted-catalog": {
+    "module": "sha256:d70c2c0e9eca2ba491c397b798c503a8edc734544eff4dec8fefac3c1245bd40",
+    "proofs": [
+      {
+        "guard": "69f7771dddcd164dd1be1ef33750c539dbb35ce6",
+        "parent": "c0c79f3dfaddd4133c6e3af13448b767d0e280f9",
+        "redOnParent": true,
+        "failure": "the landing card shows \"Image Segmentation SegFormer B0 (local) Segments images (an old copy) 4MB download\", not lib/models.ts's description \"Labels every pixel in a scene · runs on your GPU\"",
+        "greenOnHead": true,
+        "head": "645e1e8dbee1ed4883a8d25f479cf4c1e11a2b34",
+        "at": "2026-12-20"
+      }
+    ]
+  },
   "tasks.outputs-match-contract": {
     "module": "sha256:9222aeab06aa2f7147e06836b380ffa5423f999afd21267dc310d7b09b34ea3d",
     "proofs": [
