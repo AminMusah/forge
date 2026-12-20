@@ -33,6 +33,8 @@ Selection (default: every ci-layer check):
   --changed            checks whose files match \`git diff --name-only\` against the merge base with origin/main
   --base <ref>         compare --changed against <ref> instead
   --gpu                include the gpu layer (system Chrome with --enable-unsafe-webgpu, warm profile)
+  --hub                only checks that download from the Hugging Face Hub (hub: true). Those run only
+                       when named or selected by --changed, so a Hub outage can't fail unrelated work
 
 Browser:
   --browser system|bundled   system Chrome locally; bundled chromium when CI is set
@@ -54,6 +56,7 @@ const { values: opts, positionals: ids } = parseArgs({
     changed: { type: "boolean" },
     base: { type: "string" },
     gpu: { type: "boolean" },
+    hub: { type: "boolean" },
     browser: { type: "string" },
     headed: { type: "boolean" },
     json: { type: "string" },
@@ -74,8 +77,10 @@ const checks = await loadChecks();
 
 if (opts.map) process.exit(featureMap(checks));
 
+let hubSkipped = [];
 const selected = select(checks);
 const notRun = [{ layer: "static", reason: "run.mjs does not run it; run `pnpm check` (typecheck, lint, lint:proofs, build)" }];
+if (hubSkipped.length) notRun.push({ layer: "hub", reason: `${hubSkipped.join(", ")} download from the Hub; name them or use --changed` });
 let runnable = selected;
 if (!opts.gpu) {
   const gpuChecks = selected.filter((c) => c.layer === "gpu");
@@ -133,7 +138,12 @@ try {
 
   for (const check of runnable) {
     for (const mode of check.modes) {
-      const result = await runCheck(check, mode);
+      let result = await runCheck(check, mode);
+      // Retried only on errors: a failed assertion is a finding, a dropped Hub connection is not.
+      for (let attempt = 2; result.status === "error" && attempt <= 1 + (check.retries ?? 0); attempt++) {
+        console.log(`ERROR ${check.id} [${mode}] (${result.error?.split("\n")[0]}); attempt ${attempt}`);
+        result = { ...(await runCheck(check, mode)), attempts: attempt };
+      }
       report.checks.push(result);
       console.log(`${result.status.toUpperCase().padEnd(5)} ${check.id} [${mode}] ${result.ms}ms${result.error ? `\n      ${result.error.split("\n").join("\n      ")}` : ""}`);
     }
@@ -168,10 +178,15 @@ function select(all) {
     picked = all.filter((c) => ids.includes(c.id));
   }
   if (opts.feature) picked = picked.filter((c) => c.feature === opts.feature);
+  if (opts.hub) picked = picked.filter((c) => c.hub);
   if (opts.changed) {
     const files = changedFiles(opts.base);
     picked = checksForFiles(picked, files);
     console.log(`--changed: ${files.length} changed file(s) select ${picked.length} check(s)`);
+  } else if (!ids.length) {
+    const hub = picked.filter((c) => c.hub);
+    picked = picked.filter((c) => !c.hub);
+    if (hub.length) hubSkipped = hub.map((c) => c.id);
   }
   return picked;
 }
@@ -271,7 +286,7 @@ function featureMap(all) {
     byFeature.get(feature).map((c) => {
       const guards = c.guards.length ? c.guards.map((g) => g.slice(0, 7)).join(", ") : "none";
       const gating = c.gating ? "" : " (non-gating)";
-      return `| ${feature} | \`${c.id}\`${gating} | ${c.layer} / ${c.mode} | ${c.asserts} | ${guards} | ${c.files.map((f) => `\`${f}\``).join(", ")} |`;
+      return `| ${feature} | \`${c.id}\`${gating} | ${c.layer}${c.hub ? " + hub" : ""} / ${c.mode} | ${c.asserts} | ${guards} | ${c.files.map((f) => `\`${f}\``).join(", ")} |`;
     })
   );
   const map = [

@@ -1,0 +1,81 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import { importApp } from "./harness.mjs";
+
+const FIXTURES_DIR = path.join(import.meta.dirname, "fixtures");
+
+function dataURL(file, type) {
+  return `data:${type};base64,${fs.readFileSync(path.join(FIXTURES_DIR, file)).toString("base64")}`;
+}
+
+const image = () => ({ image: dataURL("astronaut.jpg", "image/jpeg") });
+
+/** The forge.run() input each task's fixture sends. A curated task without one fails the check until it gets one. */
+export const FIXTURE_INPUTS = {
+  "automatic-speech-recognition": () => ({ audio: dataURL("speech.wav", "audio/wav") }),
+  "object-detection": image,
+  "image-segmentation": image,
+  "background-removal": image,
+  "zero-shot-image-classification": () => ({ ...image(), labels: ["an astronaut", "a dog", "a city street"] }),
+};
+
+// Stands in for a generated UI: the check calls the same window.forge.run a generated playground does.
+const FIXTURE_PLAYGROUND = `document.body.textContent = "verify fixture playground";`;
+
+export async function curatedPlaygroundModels() {
+  const { defaultModels } = await importApp("lib/models.ts");
+  const { taskDescriptors } = await importApp("lib/playground/descriptors.ts");
+  return defaultModels
+    .filter((model) => model.runtime === "browser" && taskDescriptors[model.task])
+    .map((model) => ({ model, shape: taskDescriptors[model.task].shape }));
+}
+
+/**
+ * Seeds the stores with one playground chat per model, each holding the fixture
+ * playground as its only version, and the curated models (an older commit may not
+ * curate them). Runs before any app script, so the stores hydrate from it.
+ */
+export async function seedPlaygrounds(context, models) {
+  const { defaultModels } = await importApp("lib/models.ts");
+  const chats = models.map((model) => ({
+    id: `verify-${model.task}`,
+    title: `Verify ${model.task}`,
+    updatedAt: "2026-01-01",
+    modelId: model.id,
+    messages: [
+      { id: `verify-${model.task}-request`, role: "user", content: `Verify ${model.task}` },
+      { id: `verify-${model.task}-version`, role: "assistant", content: FIXTURE_PLAYGROUND },
+    ],
+  }));
+  await context.addInitScript(
+    ({ chats, models }) => {
+      if (window.top !== window) return;
+      localStorage.setItem("forge-chats", JSON.stringify({ state: { chats }, version: 1 }));
+      localStorage.setItem("forge-models", JSON.stringify({ state: { models, selectedModel: models[0] }, version: 1 }));
+    },
+    { chats, models: defaultModels }
+  );
+  return (model) => `/c/verify-${model.task}`;
+}
+
+/** Opens a seeded playground and returns its iframe once window.forge is ready. */
+export async function openPlayground(page, url) {
+  await page.goto(url);
+  const handle = await page.waitForSelector('iframe[title="Generated playground"]', { timeout: 120_000 });
+  const frame = await handle.contentFrame();
+  await frame.waitForFunction(() => typeof window.forge?.run === "function", null, { timeout: 60_000 });
+  return frame;
+}
+
+/** Calls forge.run(input) inside the playground iframe: iframe SDK, bridge, warm worker. */
+export function runInPlayground(frame, input) {
+  return frame.evaluate(
+    (input) =>
+      window.forge.run(input).then(
+        (output) => ({ output }),
+        (error) => ({ error: error?.message ?? String(error) })
+      ),
+    input
+  );
+}

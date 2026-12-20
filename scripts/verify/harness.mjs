@@ -2,16 +2,20 @@ import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import { register } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(import.meta.dirname, "../..");
+/** The checkout whose harness is running. prove.mjs runs it inside an older commit's
+ *  worktree and points this back here, so checks judge old app code by current contracts. */
+export const HARNESS_ROOT = path.resolve(process.env.FORGE_VERIFY_HARNESS_ROOT ?? ROOT);
 export const VERIFY_DIR = path.join(ROOT, ".verify");
 export const RUN_DIR = path.join(VERIFY_DIR, "run");
 export const RUNS_DIR = path.join(VERIFY_DIR, "runs");
-export const PROFILE_DIR = path.join(VERIFY_DIR, "chrome-profile");
+export const PROFILE_DIR = path.resolve(process.env.FORGE_VERIFY_PROFILE ?? path.join(VERIFY_DIR, "chrome-profile"));
 export const CHECKS_DIR = path.join(import.meta.dirname, "checks");
 export const LEDGER_PATH = path.join(import.meta.dirname, "proofs.json");
 export const SKILL_PATH = path.join(ROOT, ".claude", "skills", "verify-forge", "SKILL.md");
@@ -307,6 +311,20 @@ export function chromeArgs({ hostedPorts = [], gpu = false } = {}) {
   }
   if (gpu) args.push("--enable-unsafe-webgpu");
   return args;
+}
+
+let appImportsRegistered = false;
+
+/** Imports a TypeScript module from the harness checkout (e.g. "lib/output-shape.ts"), resolving "@/" like tsconfig. */
+export async function importApp(relativePath) {
+  if (!process.features.typescript) {
+    throw new Error(`Importing ${relativePath} needs Node with TypeScript type stripping (22.18 or newer); this is ${process.version}.`);
+  }
+  if (!appImportsRegistered) {
+    register("./app-imports.mjs", import.meta.url, { data: { root: HARNESS_ROOT } });
+    appImportsRegistered = true;
+  }
+  return import(pathToFileURL(path.join(HARNESS_ROOT, relativePath)).href);
 }
 
 export async function playwright() {

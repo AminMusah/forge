@@ -20,7 +20,7 @@ Forge's user surface is a web app: the landing gallery (`/`), model search (`/mo
 node scripts/verify/doctor.mjs        # pnpm verify:doctor
 ```
 
-Read-only. It checks Node (22.13 or newer), the pinned pnpm, playwright-core, system Chrome, the bundled chromium, a WebGPU adapter (it calls `navigator.gpu.requestAdapter()` on an http://localhost page with `--enable-unsafe-webgpu`), a free port from 3100, a stale production build, recorded servers, leftover proof worktrees and the Hugging Face Hub. Each `FAIL` or `warn` row prints its fix. Exit 1 means a `FAIL` row.
+Read-only. It checks Node (22.18 or newer, so checks can import `lib/*.ts`), the pinned pnpm, playwright-core, system Chrome, the bundled chromium, a WebGPU adapter (it calls `navigator.gpu.requestAdapter()` on an http://localhost page with `--enable-unsafe-webgpu`), a free port from 3100, a stale production build, recorded servers, leftover proof worktrees and the Hugging Face Hub. Each `FAIL` or `warn` row prints its fix. Exit 1 means a `FAIL` row.
 
 ## Launch
 
@@ -44,10 +44,12 @@ node scripts/verify/run.mjs home.gallery-is-curated # by id
 node scripts/verify/run.mjs --feature home          # by feature
 node scripts/verify/run.mjs --changed               # checks whose files you touched (vs the merge base with origin/main)
 node scripts/verify/run.mjs --gpu                   # add the gpu layer: system Chrome, WebGPU, warm profile
+node scripts/verify/run.mjs --hub --changed         # only Hub-downloading checks, if your diff touches their files
 node scripts/verify/run.mjs --headed --keep         # watch it; leave servers up for another run
 ```
 
-- Layers: `ci` runs anywhere, CI included (bundled chromium, no GPU). `gpu` runs only with `--gpu` on a machine whose doctor reports an adapter. It uses the persistent profile `.verify/chrome-profile`, so model weights stay cached between runs.
+- Layers: `ci` runs anywhere, CI included (bundled chromium, no GPU). `gpu` runs only with `--gpu` on a machine whose doctor reports an adapter. It uses the persistent profile `.verify/chrome-profile`, so model weights stay cached between runs. The cache is per origin, so a warm run needs the same port (the first free one from 3100). A cold run of `tasks.outputs-match-contract` downloads every curated playground model (about 650 MB) and can take tens of minutes; warm, it takes under a minute.
+- Hub checks (`hub: true`) download models from the Hugging Face Hub. A plain run skips them and says so. They run when named or selected by `--changed`, and `retries` reruns them after an error (never after a failed assertion). CI runs them only when the diff touches their `files`.
 - Local runs use system Chrome. CI, or `--browser bundled`, uses chromium from `pnpm exec playwright-core install chromium`.
 - Exit 1 when a gating check fails or errors, or the harness breaks.
 
@@ -85,6 +87,7 @@ export const guards = ["<full sha of the fix>"]; // past fixes this check must c
 export const files = ["lib/hf-search.ts", "app/models/**"]; // globs that select it for --changed
 export const asserts = "One line: what a user would observe";
 // optional: export const gating = false;  export const timeoutMs = 300_000;
+//           export const hub = true;  export const retries = 3;   // downloads from the Hub
 
 export async function run({ page, context, baseURL, mode, console, evidence, stub, fakeOpenAI }) {
   await page.goto("/models");                    // relative to baseURL
@@ -99,6 +102,8 @@ export async function run({ page, context, baseURL, mode, console, evidence, stu
 - `stub(urlOrRegExp, handler)`: `context.route`. `handler` is a route function or a `route.fulfill` object.
 - `fakeOpenAI({ tokens, delayMs })`: starts an OpenAI-compatible SSE server with open CORS and returns `{ baseURL, requests, close }`. Each request records `aborted`. It closes when the check ends.
 - Old commits must be able to run the check, so select by role and text.
+- Playground checks use `scripts/verify/playground.mjs`: `seedPlaygrounds` stores one playground chat per model whose only version is a stand-in UI, `openPlayground` waits for its iframe, and `runInPlayground` calls the iframe's `window.forge.run` (the same call generated code makes) so the input crosses the bridge into the real worker. Check output with `checkShape(descriptor.shape, output)` from `lib/output-shape.ts`. Inputs come from `scripts/verify/fixtures/` (see its README for sources).
+- A development build honours `?forge-device=wasm` on the page URL and runs models on WASM, so a `local`-mode check can run a model with no GPU. Production builds strip it.
 
 Then regenerate the map, and prove the check if it has guards.
 
@@ -108,7 +113,7 @@ Then regenerate the map, and prove the check if it has guards.
 node scripts/verify/prove.mjs home.gallery-is-curated   # pnpm verify:prove <id>
 ```
 
-For each sha in `guards`, prove checks out `<sha>^` in a worktree under the OS temp dir, copies the current `scripts/verify/` in, installs offline from that commit's lockfile, and expects the check to FAIL. Then it expects a PASS on this checkout. It records the result in the committed ledger `scripts/verify/proofs.json` with a hash of the check module, and prints a line for the commit body. Commit the check first so the ledger names a clean HEAD.
+For each sha in `guards`, prove checks out `<sha>^` in a worktree under the OS temp dir, copies the current `scripts/verify/` in, installs offline from that commit's lockfile, and expects the check to FAIL. The old app is judged by this checkout's contracts: `importApp("lib/...")` from `harness.mjs` imports TypeScript from this checkout (`FORGE_VERIFY_HARNESS_ROOT`), and gpu checks reuse this checkout's warm Chrome profile. Then it expects a PASS on this checkout. It records the result in the committed ledger `scripts/verify/proofs.json` with a hash of the check module, and prints a line for the commit body. Commit the check first so the ledger names a clean HEAD.
 
 CI runs `node scripts/verify/prove.mjs --check`. It fails when a guarded check has no proof or changed since its proof. Re-run prove for that check and commit `proofs.json`.
 
@@ -123,8 +128,10 @@ CI runs `node scripts/verify/run.mjs --map --check`, which fails when this table
 |---|---|---|---|---|---|
 | app | `app.no-hydration-errors` | ci / both | Every route loads with zero console errors, page errors or hydration warnings, under next start and next dev | none | `app/**`, `components/**`, `hooks/**`, `lib/**`, `next.config.ts`, `package.json` |
 | home | `home.gallery-is-curated` | ci / hosted | A Hub model the user opened earlier (in a v1 persisted store) never shows in the landing gallery; the cards match a fresh profile's curated set | 9d57107 | `app/page.tsx`, `app/layout.tsx`, `components/chat/chat-placeholder.tsx`, `components/hydration-gate.tsx`, `hooks/use-model-store.ts`, `lib/models.ts` |
+| playground | `playground-wasm-segformer` | ci + hub / local | With no GPU, the curated SegFormer runs on WASM through the iframe's forge.run, the bridge and the real worker, and its output matches the image-segmentation Shape | none | `lib/browser-model.worker.ts`, `lib/worker-client.ts`, `lib/output-shape.ts`, `lib/models.ts`, `lib/hf-tasks.ts`, `lib/model-cache.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json`, `pnpm-lock.yaml` |
+| playground | `tasks.outputs-match-contract` | gpu / hosted | Every curated playground model, given a committed fixture through the iframe's forge.run, the bridge and the warm WebGPU worker, returns output that matches its task's Shape | 12d5aab, 639640c | `lib/browser-model.worker.ts`, `lib/worker-client.ts`, `lib/browser-transport.ts`, `lib/audio.ts`, `lib/output-shape.ts`, `lib/models.ts`, `lib/playground/**`, `components/chat/playground-view.tsx`, `scripts/verify/playground.mjs`, `scripts/verify/fixtures/**`, `package.json` |
 
-Run one feature with `node scripts/verify/run.mjs --feature <feature>`. Features: `app`, `home`.
+Run one feature with `node scripts/verify/run.mjs --feature <feature>`. Features: `app`, `home`, `playground`.
 <!-- feature-map:end -->
 
 ## Gotchas

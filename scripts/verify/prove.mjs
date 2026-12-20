@@ -6,6 +6,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import {
+  PROFILE_DIR,
   ROOT,
   WORKTREE_ROOT,
   git,
@@ -69,9 +70,13 @@ const playwrightDir = path.dirname(fs.realpathSync(createRequire(path.join(ROOT,
 function runCheckIn(cwd, label) {
   const json = path.join(mkdirp(path.join(ROOT, ".verify", "prove")), `${check.id}.${label}.json`);
   fs.rmSync(json, { force: true });
-  const result = spawnSync(process.execPath, [path.join(cwd, "scripts/verify/run.mjs"), check.id, "--json", json], {
+  const args = [path.join(cwd, "scripts/verify/run.mjs"), check.id, "--json", json, ...(check.layer === "gpu" ? ["--gpu"] : [])];
+  const result = spawnSync(process.execPath, args, {
     cwd,
     stdio: "inherit",
+    // The worktree judges its old app by this checkout's contracts, and reuses this
+    // checkout's Chrome profile so model weights are already cached.
+    env: { ...process.env, FORGE_VERIFY_HARNESS_ROOT: ROOT, FORGE_VERIFY_PROFILE: PROFILE_DIR },
   });
   if (!fs.existsSync(json)) throw new Error(`run.mjs in ${cwd} wrote no report (exit ${result.status})`);
   const report = JSON.parse(fs.readFileSync(json, "utf8"));

@@ -79,7 +79,10 @@ export type WorkerRequest =
   // Names the request it cancels: the worker is shared by chat, dictation and
   // every playground run, so an unaddressed interrupt would cancel whichever
   // job happened to be running.
-  | { type: "interrupt"; id: string };
+  | { type: "interrupt"; id: string }
+  // Sent once, before any job, by a development build whose page asked for
+  // ?forge-device=wasm (see getWorker). Never sent in production.
+  | { type: "configure"; device: "wasm" };
 
 /** What a generic run feeds the model. run() arranges positional args from which
  *  of these are present — covering single-input, zero-shot (+labels) and QA
@@ -177,6 +180,8 @@ const interruptedIds = new Set<string>();
 
 const post = (message: WorkerResponse) => self.postMessage(message);
 
+let device: "webgpu" | "wasm" = "webgpu";
+
 /**
  * Which graphs to quantize, per task.
  *
@@ -206,7 +211,7 @@ async function load(
 
   // Fail fast: on WASM a 0.5B model runs at a few tokens/sec, which is
   // indistinguishable from a hang.
-  if (!("gpu" in navigator)) {
+  if (device === "webgpu" && !("gpu" in navigator)) {
     // Don't name browsers to switch to. Every major one ships WebGPU now, so a
     // miss means an OUT OF DATE browser — and on iOS every browser is WebKit,
     // making "try Chrome" advice that cannot possibly work there.
@@ -238,7 +243,7 @@ async function load(
   let lastPercent = -1;
 
   const options = {
-    device: "webgpu" as const,
+    device,
     // q4 by default: q4f16's fp16 accumulation degrades the KV cache on some
     // GPUs and the model degenerates into loops no matter the sampling.
     dtype: dtypeFor(task, dtype),
@@ -288,8 +293,9 @@ async function load(
       pipeline(task as "object-detection", modelId, { ...options, device });
     let pipe;
     try {
-      pipe = await create("webgpu");
+      pipe = await create(device);
     } catch (error) {
+      if (device !== "webgpu") throw error;
       // Some valid graphs can't be placed on the WebGPU provider: RT-DETR-style
       // detectors fail in ORT's partitioner ("Provider type for Cast node … is
       // not set"). Unlike chat, a one-shot vision model is fine on CPU, so retry
@@ -607,6 +613,11 @@ let queue: Promise<void> = Promise.resolve();
 
 self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
   const request = event.data;
+
+  if (request.type === "configure") {
+    device = request.device;
+    return;
+  }
 
   // Not queued: interrupting is what UNBLOCKS the running job, so it must not
   // wait behind it.

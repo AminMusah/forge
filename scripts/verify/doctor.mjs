@@ -27,8 +27,8 @@ const fail = (name, detail) => results.push({ name, status: "FAIL", detail });
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
 const [major, minor] = process.versions.node.split(".").map(Number);
-if (major > 22 || (major === 22 && minor >= 13)) ok("node", `v${process.versions.node}`);
-else fail("node", `v${process.versions.node} is older than ${pkg.engines.node}. Fix: install Node 22.13 or newer.`);
+if (major > 22 || (major === 22 && minor >= 18)) ok("node", `v${process.versions.node}`);
+else fail("node", `v${process.versions.node} can't strip TypeScript, and checks import lib/*.ts (the app needs ${pkg.engines.node}). Fix: install Node 22.18 or newer.`);
 
 const pinned = pkg.packageManager.replace(/^pnpm@/, "");
 try {

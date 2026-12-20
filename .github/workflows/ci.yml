@@ -33,6 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # --changed diffs against the merge base with the PR's base branch.
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
 
@@ -54,7 +57,14 @@ jobs:
       - run: pnpm exec playwright-core install --with-deps chromium
 
       # No GPU on this runner: the gpu layer runs locally with `pnpm verify --gpu`.
+      # Checks marked hub: true are skipped here; the next step runs them.
       - run: pnpm verify
+
+      # Hub checks download models, so a Hub outage must not fail a change that
+      # can't affect them: they run only when the diff touches a file in their
+      # `files` globs, and retry errors (each check's `retries`).
+      - name: Hub checks for the files this change touches
+        run: node scripts/verify/run.mjs --hub --changed --base "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
 
       - uses: actions/upload-artifact@v4
         if: always()

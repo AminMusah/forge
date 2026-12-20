@@ -25,10 +25,20 @@ function restartWorker(): void {
 }
 
 export function getWorker(): Worker {
-  worker ??= new Worker(
-    new URL("./browser-model.worker.ts", import.meta.url),
-    { type: "module" }
-  );
+  if (!worker) {
+    worker = new Worker(new URL("./browser-model.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    // Lets verify's CI check (playground-wasm-segformer) run a model on a
+    // runner with no GPU. Development builds only, so a production bundle has
+    // no way to move a model off WebGPU.
+    if (
+      process.env.NODE_ENV !== "production" &&
+      new URLSearchParams(window.location.search).get("forge-device") === "wasm"
+    ) {
+      worker.postMessage({ type: "configure", device: "wasm" } satisfies WorkerRequest);
+    }
+  }
   return worker;
 }
 
@@ -44,7 +54,7 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
  * request it cancels, since the worker is shared by every caller.
  */
 export type WorkerCall = DistributiveOmit<
-  Exclude<WorkerRequest, { type: "interrupt" }>,
+  Exclude<WorkerRequest, { type: "interrupt" | "configure" }>,
   "id"
 >;
 
