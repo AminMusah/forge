@@ -37,7 +37,7 @@
       }
     ],
     "sources": {
-      "lib/browser-models/worker.ts": "sha256:ef6b94bb21e423d15d2d78a5ed865db34071c92d3cad78f9473c710eec34b1f7",
+      "lib/browser-models/worker.ts": "sha256:1d16bdd48a5e8b87c57594276652175fb574ad2f1f715522ed9690db9fdf3a80",
       "lib/tasks.ts": "sha256:0e69411e62e71460810557aae53490859cc8ba2eab3eda33297865f910fe843b"
     }
   },
@@ -46,8 +46,10 @@
     "architecture": "gen-12lp"
   },
   "checks": [
-    "tasks.outputs-match-contract"
+    "models.broken-is-quarantined",
+    "tasks.outputs-match-contract",
+    "worker.recovers"
   ],
-  "head": "aace91b58a39929b7cd6ae82e26ac0af557d3385",
+  "head": "dc2ef14b5712c17ff2beeb4f9248fd99cbc968d1",
   "at": "2026-12-20"
 }
