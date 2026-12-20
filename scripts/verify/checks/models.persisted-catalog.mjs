@@ -7,8 +7,7 @@ export const id = "models.persisted-catalog";
 export const feature = "models";
 export const layer = "ci";
 export const mode = "hosted";
-export const guards = [];
-export const gating = false;
+export const guards = ["69f7771dddcd164dd1be1ef33750c539dbb35ce6"];
 export const files = [
   "hooks/use-model-store.ts",
   "lib/models.ts",
@@ -17,6 +16,7 @@ export const files = [
   "components/chat/playground-view.tsx",
   "components/hydration-gate.tsx",
   "lib/playground/share.ts",
+  "lib/persisted.ts",
 ];
 export const asserts =
   "When a v1 store holds an old copy of a curated model, the user sees today's lib/models.ts values on the landing card, in the model picker and in the dtype its playground shares, keeps the Hub model they opened, and the store is migrated to version 2";

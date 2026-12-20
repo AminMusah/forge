@@ -7,10 +7,10 @@ export const id = "models.broken-is-quarantined";
 export const feature = "models";
 export const layer = "gpu";
 export const mode = "hosted";
-export const guards = [];
-export const gating = false;
+export const guards = ["69f7771dddcd164dd1be1ef33750c539dbb35ce6"];
 export const files = [
   "hooks/use-model-store.ts",
+  "lib/forge-error.ts",
   "lib/browser-models/**",
   "lib/playground/**",
   "components/chat/chat-placeholder.tsx",
