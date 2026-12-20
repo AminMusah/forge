@@ -75,7 +75,7 @@ const checks = await loadChecks();
 if (opts.map) process.exit(featureMap(checks));
 
 const selected = select(checks);
-const notRun = [{ layer: "static", reason: "run.mjs does not run it; run `pnpm check` (typecheck, lint, build)" }];
+const notRun = [{ layer: "static", reason: "run.mjs does not run it; run `pnpm check` (typecheck, lint, lint:proofs, build)" }];
 let runnable = selected;
 if (!opts.gpu) {
   const gpuChecks = selected.filter((c) => c.layer === "gpu");
