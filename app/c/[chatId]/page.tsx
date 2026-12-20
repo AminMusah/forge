@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 
 import { TaskSurface } from "@/components/chat/task-surface";
 import { useChatStore } from "@/hooks/use-chat-store";
-import { taskForModel } from "@/hooks/use-model-store";
+import { modelById } from "@/hooks/use-model-store";
 
 export default function ChatPage() {
   const { chatId } = useParams<{ chatId: string }>();
@@ -18,6 +18,6 @@ export default function ChatPage() {
   if (!hasHydrated) return null;
 
   // Unknown chats fall through to ChatView, which owns the "not found" state.
-  const task = modelId ? taskForModel(modelId) : "text-generation";
+  const task = modelById(modelId)?.task ?? "text-generation";
   return <TaskSurface task={task} chatId={chatId} />;
 }

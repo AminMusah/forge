@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useModal } from "@/hooks/use-modal-store";
-import { taskForModel } from "@/hooks/use-model-store";
+import { modelById } from "@/hooks/use-model-store";
 
 /**
  * Recents are split by SURFACE, not per-task: a text-generation chat is the
@@ -40,7 +40,7 @@ import { taskForModel } from "@/hooks/use-model-store";
 type Surface = "chat" | "playground";
 
 const surfaceOf = (modelId: string): Surface =>
-  taskForModel(modelId) === "text-generation" ? "chat" : "playground";
+  (modelById(modelId)?.task ?? "text-generation") === "text-generation" ? "chat" : "playground";
 
 const SURFACES: { key: Surface; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: "chat", label: "Chats", icon: ChatRoundLine },

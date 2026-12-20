@@ -1,8 +1,8 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import type { PersistStorage, StorageValue } from "zustand/middleware";
 import { toast } from "sonner";
 
+import { persisted } from "@/lib/persisted";
 import type { Chat, ChatMessage, MessageFile } from "@/lib/types";
 
 // Warn once when storage fills; reset on the next successful write so a user
@@ -162,8 +162,14 @@ interface ChatStore {
   deleteChat: (id: string) => boolean;
 }
 
+/** Storage is outside the type system: anything that isn't a list of chats starts empty. */
+function parseChats(stored: unknown): { chats: Chat[] } {
+  const chats = (stored as { chats?: unknown } | null)?.chats;
+  return { chats: Array.isArray(chats) ? (chats as Chat[]) : [] };
+}
+
 export const useChatStore = create<ChatStore>()(
-  persist(
+  persisted(
     (set, get) => ({
       chats: [],
       hasHydrated: false,
@@ -290,9 +296,8 @@ export const useChatStore = create<ChatStore>()(
       name: "forge-chats",
       version: 1,
       storage: debouncedChatStorage(500, 2000),
-      // Hydration is triggered explicitly on mount so the server's empty render
-      // and the client's stored chats can't disagree.
-      skipHydration: true,
+      migrate: parseChats,
+      parse: parseChats,
       // Chats persist whole, attachments included: an attachment is only ever the
       // text we extracted, and extraction is capped (MAX_ATTACHMENT_CHARS) well
       // under what would threaten the ~5MB quota. Keeping it is what makes a

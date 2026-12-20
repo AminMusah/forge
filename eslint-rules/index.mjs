@@ -25,6 +25,12 @@ const forge = {
       message:
         "Comparing a task to a task name puts per-task behaviour where the task's other readers (worker, download size, codegen prompt, UI labels) can't see it. That is how worker output drifted from what the playground prompt promised (12d5aab: background-removal returned a bare image; 639640c: detection's 0.9 threshold hid every box). Read or add a TaskSpec field in lib/tasks.ts instead: taskSpec(task).surface, openLabel, canRun, dtypePlan, hubFilters, playground.runDefaults or playground.adaptOutput.",
     }),
+    "persist-through-schema": restricted({
+      selector:
+        'ImportDeclaration[source.value="zustand/middleware"][importKind!="type"] > ImportSpecifier[imported.name="persist"][importKind!="type"]',
+      message:
+        "Persist a store through persisted() from \"@/lib/persisted\", not zustand's persist. It requires a version, a typed partialize, a migrate for older versions and a parse for the stored JSON, and storage can only overwrite the fields partialize names. Persist only what code can't know (user choices, ids, learned facts), never a copy of data code owns: the model store persisted whole Model objects and let them win over lib/models.ts, so a returning user kept stale curated models and a broken Hub pick forever (9d57107).",
+    }),
   },
 };
 

@@ -1,10 +1,11 @@
 /// <reference lib="webworker" />
 import type { InterruptableStoppingCriteria, TextGenerationPipeline } from "@huggingface/transformers";
 
+import { ForgeError, classify } from "@/lib/forge-error";
 import { checkShape } from "@/lib/output-shape";
 import { TASKS, playgroundContract, taskSpec } from "@/lib/tasks";
 
-import type { WorkerFailureCode, WorkerRequest, WorkerResponse } from "./protocol";
+import type { WorkerRequest, WorkerResponse } from "./protocol";
 import { transformers } from "./runtime";
 import type { LoadSpec } from "./spec";
 import { webgpuAdapter } from "./webgpu";
@@ -18,40 +19,6 @@ import { webgpuAdapter } from "./webgpu";
  * seconds to compile, so loading them per chat would exhaust GPU memory. Adding
  * a task means adding its entry to lib/tasks.ts, nothing here.
  */
-
-/** A failure whose code is known where it is thrown. */
-class Failure extends Error {
-  constructor(
-    readonly code: WorkerFailureCode,
-    message: string
-  ) {
-    super(message);
-  }
-}
-
-/**
- * ONNX Runtime and WebGPU only report failures as text. These are facts about a
- * model on a given GPU, not Forge bugs. Anything unmatched stays "unknown" and
- * its text reaches the user, so a new failure is never masked.
- */
-const FAILURE_PATTERNS: [WorkerFailureCode, RegExp][] = [
-  // A valid model whose shader exceeds this GPU's per-stage storage-buffer cap.
-  ["gpu-limits", /storage\s*buffers|maxStorageBuffersPerShaderStage/i],
-  // The repo's config.json names no architecture, so transformers.js can't build it.
-  ["no-architecture", /Unsupported model type: (null|undefined)/i],
-  // A malformed ONNX export the runtime refuses to load, on any device.
-  ["bad-export", /can't create a session|invalid model|InitializeStateFromModelFileGraphProto|Subgraph output/i],
-  ["out-of-memory", /out of memory|OOM|failed to allocate/i],
-];
-
-function classify(error: unknown): WorkerFailureCode {
-  if (error instanceof Failure) return error.code;
-  // A WASM trap leaves ONNX Runtime's module corrupt, so every later load in
-  // this worker would fail the same way.
-  if (error instanceof WebAssembly.RuntimeError) return "runtime-trap";
-  const message = error instanceof Error ? error.message : String(error);
-  return FAILURE_PATTERNS.find(([, pattern]) => pattern.test(message))?.[0] ?? "unknown";
-}
 
 /**
  * Any loaded pipeline. Typed as a callable with dispose() rather than `any`, so
@@ -98,7 +65,7 @@ async function load({ task, modelId, dtype }: LoadSpec, id: string): Promise<Gen
   // Fail fast: on WASM a 0.5B model runs at a few tokens/sec, which is
   // indistinguishable from a hang.
   if (device === "webgpu" && !(await webgpuAdapter())) {
-    throw new Failure("no-webgpu", "navigator.gpu.requestAdapter() returned no adapter");
+    throw new ForgeError("no-webgpu", "navigator.gpu.requestAdapter() returned no adapter");
   }
 
   // One warm model. Swapping tasks (chat → transcribe) evicts the old one
@@ -169,7 +136,7 @@ async function load({ task, modelId, dtype }: LoadSpec, id: string): Promise<Gen
     // not set"). Unlike chat, a one-shot playground model is fine on CPU, so
     // retry there rather than calling a working model broken. Weights are cached
     // by now, so the retry doesn't download again.
-    if (!/can't create a session/i.test(String(error))) throw error;
+    if (classify(error, "ort").code !== "bad-export") throw error;
     console.warn("[browser-model] WebGPU session failed, retrying on WASM", error);
     post({ type: "progress", id, text: "WebGPU couldn't run this model — using CPU…" });
     pipe = await create("wasm");
@@ -261,7 +228,7 @@ async function run(request: Extract<WorkerRequest, { type: "run" }>) {
   const data = contract.adaptOutput ? contract.adaptOutput(raw) : raw;
   const problems = checkShape(contract.shape, data);
   if (problems.length) {
-    throw new Failure(
+    throw new ForgeError(
       "output-contract",
       `The ${spec.task} output didn't match what the playground was promised: ${problems.slice(0, 3).join("; ")}`
     );
@@ -484,13 +451,8 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
       // The copy the user sees is chosen from the code, and the patterns are
       // broad, so keep the raw trace findable.
       console.error("[browser-model]", error);
-      post({
-        type: "error",
-        id: request.id,
-        code: classify(error),
-        phase,
-        detail: error instanceof Error ? error.message : String(error),
-      });
+      const { code, detail } = classify(error, "ort");
+      post({ type: "error", id: request.id, code, phase, detail });
     }
   });
 });

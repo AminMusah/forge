@@ -1,3 +1,5 @@
+import type { FailureCode } from "@/lib/forge-error";
+
 import type { LoadSpec } from "./spec";
 
 export type WorkerRequest =
@@ -51,28 +53,14 @@ export interface RunStats {
   inferenceMs: number;
 }
 
-/**
- * Why a job failed, decided where it was thrown. User copy comes from
- * failureMessage() on the main thread. `output-contract`: a run's output broke
- * its task's Shape in lib/tasks.ts.
- */
-export type WorkerFailureCode =
-  | "output-contract"
-  | "no-webgpu"
-  | "gpu-limits"
-  | "no-architecture"
-  | "bad-export"
-  | "out-of-memory"
-  | "runtime-trap"
-  | "unknown";
-
 export type WorkerResponse =
   | { type: "progress"; id: string; text: string }
   | { type: "token"; id: string; delta: string }
   | ({ type: "stats"; id: string } & RunStats)
   | { type: "done"; id: string }
   | { type: "result"; id: string; data: unknown }
-  | { type: "error"; id: string; code: WorkerFailureCode; phase: "load" | "run"; detail: string };
+  // The main thread turns this back into a ForgeError and picks the copy.
+  | { type: "error"; id: string; code: FailureCode; phase: "load" | "run"; detail: string };
 
 export interface ChatTurn {
   role: "user" | "assistant";

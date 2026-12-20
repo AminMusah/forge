@@ -6,7 +6,7 @@ import { useTheme } from "next-themes";
 import { toast } from "sonner";
 
 import { useChatStore } from "@/hooks/use-chat-store";
-import { useModelStore } from "@/hooks/use-model-store";
+import { useCatalog, useSelectedModel } from "@/hooks/use-model-store";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { DETACHED, loadSpecFor, preload, type Dtype } from "@/lib/browser-models";
 import type { ParsedCall } from "@/lib/command-palette/parse-tool-call";
@@ -34,8 +34,8 @@ export function useToolHandlers() {
   const router = useRouter();
   const openModel = useOpenModel();
   const { setTheme } = useTheme();
-  const models = useModelStore((s) => s.models);
-  const selectedModel = useModelStore((s) => s.selectedModel);
+  const models = useCatalog();
+  const selectedModel = useSelectedModel();
   const createEmptyChat = useChatStore((s) => s.createEmptyChat);
 
   const describe = React.useCallback(

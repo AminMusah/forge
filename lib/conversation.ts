@@ -5,11 +5,7 @@ import { toast } from "sonner";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useModal } from "@/hooks/use-modal-store";
-import {
-  chatModels,
-  resolveChatModel,
-  useModelStore,
-} from "@/hooks/use-model-store";
+import { markReasoning, modelById } from "@/hooks/use-model-store";
 import { useTokenStore } from "@/hooks/use-token-store";
 import { composeWithFile } from "@/lib/attachments";
 import { loadSpecFor } from "@/lib/browser-models";
@@ -123,19 +119,27 @@ function toChatMessages(messages: UIMessage[]): ChatMessage[] {
     });
 }
 
+/** What a chat's transport would be built from right now. */
+function identityOf(chatId: string): string {
+  const modelId = useChatStore.getState().chats.find((c) => c.id === chatId)?.modelId;
+  return transportFor(modelById(modelId), useChatProviderStore.getState().baseURL, modelId).identity;
+}
+
 /**
  * The live Chat instance for a chat, created on first use and seeded from the
  * stored transcript. Module-private in spirit — only useConversation should
  * reach for it, so views never handle UIMessage or the instance itself.
+ *
+ * `identity` is the transport identity the caller is rendering with. An
+ * instance whose transport was built from another identity is replaced.
  */
-export function conversationOf(chatId: string): Chat<UIMessage> {
+export function conversationOf(chatId: string, identity: string): Chat<UIMessage> {
   const modelIdOf = () =>
     useChatStore.getState().chats.find((c) => c.id === chatId)?.modelId;
 
-  // A BYO-chat model is synthetic (derived from the chat connection), so it
-  // won't be in the persisted store — chatModels adds it, resolveChatModel
-  // matches it even when the connection has since been re-pointed.
-  const modelOf = () => resolveChatModel(chatModels(), modelIdOf());
+  // A BYO-chat model is synthetic (derived from the chat connection), and
+  // modelById matches it even when the connection has since been re-pointed.
+  const modelOf = () => modelById(modelIdOf());
 
   // conversationOf serves CHAT (text-generation) — every other task runs in a
   // generated PlaygroundView, which reaches the model through the forge bridge,
@@ -146,7 +150,7 @@ export function conversationOf(chatId: string): Chat<UIMessage> {
   const model = modelOf();
   // Chosen once, for the life of this instance. onFinish and onError close over
   // the kind rather than re-deriving it from the model flags.
-  const { kind, identity } = transportFor(
+  const { kind, identity: built } = transportFor(
     model,
     useChatProviderStore.getState().baseURL,
     modelIdOf()
@@ -216,7 +220,7 @@ export function conversationOf(chatId: string): Chat<UIMessage> {
       // model reasons — flag it so the next turn extracts it properly.
       const modelId = modelIdOf();
       if (modelId && last?.role === "assistant" && last.reasoning) {
-        useModelStore.getState().markReasoning(modelId);
+        markReasoning(modelId);
       }
 
       // Router failures that end the stream WITHOUT an error event leave no
@@ -260,7 +264,7 @@ export function conversationOf(chatId: string): Chat<UIMessage> {
     },
   });
 
-  conversations.set(chatId, { instance, identity });
+  conversations.set(chatId, { instance, identity: built });
   return instance;
 }
 
@@ -310,7 +314,7 @@ export function startConversation(
   const chatId = useChatStore.getState().createChat(text, modelId, file);
   // The instance seeds from the store, which now holds the user message; a
   // no-arg send submits exactly that — composed with the file by toUIMessages.
-  void conversationOf(chatId).sendMessage();
+  void conversationOf(chatId, identityOf(chatId)).sendMessage();
   return chatId;
 }
 
@@ -323,7 +327,7 @@ export function sendToConversation(
   // Recorded in the store for recency and search; the instance owns the stream.
   useChatStore.getState().sendMessage(chatId, text, file);
   // The store keeps what was typed; the model gets the file inlined ahead of it.
-  void conversationOf(chatId).sendMessage({
+  void conversationOf(chatId, identityOf(chatId)).sendMessage({
     text: file ? composeWithFile(text.trim(), file) : text,
   });
 }

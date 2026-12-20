@@ -14,6 +14,16 @@ export {
   type Probe,
   type ProbeRejection,
 } from "./registry";
-export { DETACHED, WorkerError, failureMessage, generate, preload, route, run, transcribe, type Run } from "./client";
-export type { ChatTurn, RouteTurn, RunInput, RunStats, WorkerFailureCode } from "./protocol";
+export {
+  DETACHED,
+  generate,
+  preload,
+  route,
+  run,
+  subscribeHealth,
+  transcribe,
+  type HealthReport,
+  type Run,
+} from "./client";
+export type { ChatTurn, RouteTurn, RunInput, RunStats } from "./protocol";
 export { hasWebGPU, webgpuAdapter, type GpuAdapter } from "./webgpu";

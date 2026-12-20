@@ -35,11 +35,10 @@ export default [
      * react-hooks v7 (bundled by eslint-config-next 16) ships a batch of new
      * rules as errors that fire on pre-existing, often-deliberate patterns —
      * mount-guard setState and the like. They stay WARNINGS until the change
-     * that removes each one's hits promotes it. exhaustive-deps is left at its
-     * default warn — it already correctly flags the deliberate `transport` memo
-     * dep in use-conversation.ts.
+     * that removes each one's hits promotes it.
      */
     rules: {
+      "react-hooks/exhaustive-deps": "error",
       "react-hooks/set-state-in-effect": "warn",
       "react-hooks/static-components": "error",
       "react-hooks/use-memo": "warn",
@@ -61,6 +60,11 @@ export default [
     // the files transformers.js reports.
     ignores: ["lib/browser-models/**", "eslint-rules/**", "scripts/verify/**"],
     rules: { "forge/no-onnx-filename": "error" },
+  },
+  {
+    // The one place zustand's persist is wrapped.
+    ignores: ["lib/persisted.ts"],
+    rules: { "forge/persist-through-schema": "error" },
   },
   {
     // Verify's catalog checks read the Hub through transformers.js in Node as an

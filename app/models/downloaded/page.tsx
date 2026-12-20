@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
-import { useModelStore } from "@/hooks/use-model-store";
+import { forgetModel, isBroken, useCatalog, useLearned } from "@/hooks/use-model-store";
 import { formatBytes, listDownloads, removeDownload } from "@/lib/browser-models";
 import { isLocalBaseURL, localProvidersAvailable } from "@/lib/connection";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
@@ -29,6 +29,8 @@ interface Entry {
    * anything cached before it was ever added to the store.
    */
   model?: Model;
+  /** It failed when it ran in this browser, so the catalog hides it everywhere else. */
+  broken?: boolean;
 }
 
 /**
@@ -39,7 +41,8 @@ interface Entry {
 export default function DownloadedPage() {
   const { onOpen } = useModal();
   const openModel = useOpenModel();
-  const models = useModelStore((s) => s.models);
+  const models = useCatalog({ includeBroken: true });
+  const learned = useLearned();
   const chatBase = useChatProviderStore((s) => s.baseURL);
   const codegenBase = useCodegenProviderStore((s) => s.baseURL);
   const refreshChat = useChatProviderStore((s) => s.refresh);
@@ -98,6 +101,11 @@ export default function DownloadedPage() {
     void refreshOllama();
   }, [refreshOllama]);
 
+  const browserRows = React.useMemo(
+    () => browser?.map((e) => ({ ...e, broken: isBroken(learned[e.id]) })) ?? null,
+    [browser, learned]
+  );
+
   const total = [...(browser ?? []), ...(ollama ?? [])].reduce(
     (sum, e) => sum + e.bytes,
     0
@@ -150,10 +158,11 @@ export default function DownloadedPage() {
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4">
         <Section
           title="Browser · WebGPU"
-          entries={browser}
+          entries={browserRows}
           empty="No models downloaded to this browser yet."
           onFree={freeBrowser}
           onUse={openModel}
+          onForget={forgetModel}
         />
 
         {localBase ? (
@@ -186,6 +195,7 @@ function Section({
   empty,
   onFree,
   onUse,
+  onForget,
 }: {
   title: string;
   entries: Entry[] | null;
@@ -193,6 +203,8 @@ function Section({
   onFree: (entry: Entry) => void;
   /** Omitted for sections whose rows aren't openable (Ollama). */
   onUse?: (model: Model) => void;
+  /** Takes a broken model out of Forge's catalog. Its files stay until freed. */
+  onForget?: (modelId: string) => void;
 }) {
   return (
     <div>
@@ -215,6 +227,11 @@ function Section({
                     {entry.sub}
                   </span>
                 )}
+                {entry.broken && (
+                  <span className="truncate text-xs text-destructive">
+                    Failed when it ran in this browser
+                  </span>
+                )}
               </div>
               <span className="shrink-0 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
                 {formatBytes(entry.bytes)}
@@ -222,7 +239,11 @@ function Section({
               {/* Already downloaded, so opening it is the cheap, obvious next
                   step — this page listed what you have without offering any way
                   to use it. */}
-              {onUse && entry.model && (
+              {entry.broken && onForget ? (
+                <Button size="sm" variant="outline" onClick={() => onForget(entry.id)}>
+                  Remove from Forge
+                </Button>
+              ) : onUse && entry.model && (
                 <Button
                   size="sm"
                   variant="outline"

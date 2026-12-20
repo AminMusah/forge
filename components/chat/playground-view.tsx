@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ChatInput } from "@/components/chat/chat-input";
 import { CodeBlock } from "@/components/chat/code-block";
 import { useChatStore } from "@/hooks/use-chat-store";
-import { useModelStore } from "@/hooks/use-model-store";
+import { modelById, selectModel, useModel } from "@/hooks/use-model-store";
 import { installPlaygroundBridge } from "@/lib/playground/bridge";
 import { CodegenError, requestPlayground } from "@/lib/playground/codegen-client";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
@@ -53,7 +53,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     (s) => s.chats.find((c) => c.id === chatId)?.messages ?? EMPTY
   );
 
-  const model = useModelStore((s) => s.models.find((m) => m.id === modelId));
+  const model = useModel(modelId);
 
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
   const compiled = React.useRef(new Map<string, string>());
@@ -96,9 +96,8 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   // Keep the model chip describing this chat.
   React.useEffect(() => {
-    const { models, setModel } = useModelStore.getState();
-    const m = models.find((x) => x.id === modelId);
-    if (m) setModel(m);
+    const m = modelById(modelId);
+    if (m) selectModel(m.id);
   }, [modelId]);
 
   /** Append turns to the chat — the store gives recency, search and persistence. */

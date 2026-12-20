@@ -1,32 +1,41 @@
-import type { ChatTurn, RouteTurn, RunInput, RunStats, WorkerFailureCode, WorkerRequest, WorkerResponse } from "./protocol";
+import { ForgeError, quarantines, type FailureCode } from "@/lib/forge-error";
+
+import type { ChatTurn, RouteTurn, RunInput, RunStats, WorkerRequest, WorkerResponse } from "./protocol";
 import type { LoadSpec } from "./spec";
 
-/** A failed worker job. `code` says why; the message is the copy to show the user. */
-export class WorkerError extends Error {
-  readonly code: WorkerFailureCode;
-  constructor(code: WorkerFailureCode, message: string) {
-    super(message);
-    this.name = "WorkerError";
-    this.code = code;
-  }
+/** What a finished job says about the model that ran it, in this browser. */
+export interface HealthReport {
+  modelId: string;
+  status: "works" | "broken";
+  code?: FailureCode;
 }
 
-/** Unknown codes pass the runtime's own text through, so a new failure is never masked. */
-const FAILURE_COPY: Partial<Record<WorkerFailureCode, string>> = {
-  // Don't name browsers to switch to. Every major one ships WebGPU now, so a
-  // miss means an out-of-date browser, and on iOS every browser is WebKit.
-  "no-webgpu":
-    "This model needs WebGPU, which this browser doesn't support. Update your browser — on iPhone or iPad that means iOS 26 or later.",
-  "gpu-limits": "This model is too complex for your GPU's WebGPU limits. Try a smaller model for this task.",
-  "no-architecture":
-    "This model's config doesn't say what architecture it is, so it can't run in the browser. Try a different model for this task.",
-  "bad-export":
-    "This model couldn't be loaded — its ONNX file looks broken (a bad export). Try a different model for this task.",
-  "out-of-memory": "Ran out of GPU memory for this model. Try a smaller model, or free up memory and reload.",
-};
+const healthListeners = new Set<(report: HealthReport) => void>();
 
-export function failureMessage(code: WorkerFailureCode, detail: string): string {
-  return FAILURE_COPY[code] ?? detail;
+/**
+ * Hears whether each model ran or broke. Failures only a real run reveals (an
+ * ONNX Runtime trap, a graph this GPU can't hold) are known here and nowhere
+ * else, so the model store learns them by subscribing once.
+ */
+export function subscribeHealth(listener: (report: HealthReport) => void): () => void {
+  healthListeners.add(listener);
+  return () => healthListeners.delete(listener);
+}
+
+/** `failure` is absent when the job succeeded. */
+function reportHealth(message: WorkerCall, failure?: FailureCode): void {
+  if (message.type === "release") return;
+  const { modelId } = message.spec;
+  let health: HealthReport;
+  if (failure === undefined) {
+    // A preload proves the model loads, not that it runs.
+    if (message.type === "preload") return;
+    health = { modelId, status: "works" };
+  } else {
+    if (!quarantines(failure)) return;
+    health = { modelId, status: "broken", code: failure };
+  }
+  for (const listener of healthListeners) listener(health);
 }
 
 /**
@@ -116,15 +125,18 @@ function request(
           break;
         case "done":
           cleanup();
+          reportHealth(message);
           resolve({ text, data: undefined });
           break;
         case "result":
           cleanup();
+          reportHealth(message);
           resolve({ text, data: msg.data });
           break;
         case "error":
           cleanup();
-          reject(new WorkerError(msg.code, failureMessage(msg.code, msg.detail)));
+          reportHealth(message, msg.code);
+          reject(new ForgeError(msg.code, msg.detail));
           // A trap corrupts ONNX Runtime for every later load, and a failed load
           // has already evicted the warm model, so there's nothing to keep.
           if (msg.code === "runtime-trap" || msg.phase === "load") restartWorker();

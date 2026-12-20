@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import { useChatModels, useModelStore } from "@/hooks/use-model-store";
+import { selectModel, useCatalog, useSelectedModel } from "@/hooks/use-model-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
 import { rebindConversation } from "@/lib/conversation";
 import type { HfTask } from "@/lib/tasks";
@@ -61,14 +61,13 @@ interface ModelChipProps {
 export function ModelChip({ task }: ModelChipProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const selectedModel = useModelStore((state) => state.selectedModel);
-  const setModel = useModelStore((state) => state.setModel);
+  const selectedModel = useSelectedModel();
   // Live perf for the active browser model, if it's generated at least once.
   const stats = useModelPerfStore((state) => state.stats[selectedModel.id]);
 
   // Includes the BYO-chat model (when a chat connection is set) alongside the
   // catalog, filtered to the open chat's task.
-  const models = useChatModels(task);
+  const models = useCatalog({ task });
   const baseURL = useChatProviderStore((state) => state.baseURL);
 
   const groups = React.useMemo(
@@ -81,7 +80,7 @@ export function ModelChip({ task }: ModelChipProps) {
   );
 
   const handleSelect = (model: Model) => {
-    setModel(model);
+    selectModel(model.id);
     const activeChatId = pathname.match(/^\/c\/([^/]+)$/)?.[1];
     if (activeChatId) rebindConversation(activeChatId, model.id);
   };

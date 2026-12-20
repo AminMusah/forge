@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { parseShareFragment } from "@/lib/playground/share";
 import { useChatStore } from "@/hooks/use-chat-store";
-import { useModelStore } from "@/hooks/use-model-store";
+import { openModel } from "@/hooks/use-model-store";
 import { taskLabel } from "@/lib/tasks";
 import type { HfTask } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
@@ -42,7 +42,7 @@ export function SharedPlayground() {
         runtime: "browser",
         dtype: payload.dtype as Model["dtype"],
       };
-      useModelStore.getState().addModel(model);
+      openModel(model);
       const title = `${taskLabel(payload.task)} playground for ${model.name}`;
       const id = useChatStore.getState().createSharedChat(title, payload.modelId, payload.code);
       router.replace(`/c/${id}`);

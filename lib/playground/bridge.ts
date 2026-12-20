@@ -1,6 +1,7 @@
 import { decodeToMono16k } from "@/lib/audio";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import { DETACHED, WorkerError, run, type LoadSpec, type RunInput } from "@/lib/browser-models";
+import { DETACHED, run, type LoadSpec, type RunInput } from "@/lib/browser-models";
+import { ForgeError, type FailureCode } from "@/lib/forge-error";
 
 /**
  * The bridge between a generated playground (running in a sandboxed iframe) and
@@ -51,7 +52,7 @@ interface ForgeMessage {
   data?: unknown;
   message?: string;
   /** Lets generated code (and verify) tell a broken output contract from a failed run. */
-  code?: WorkerError["code"];
+  code?: FailureCode;
   text?: string;
 }
 
@@ -92,7 +93,7 @@ export function installPlaygroundBridge(
         reply({
           kind: "error",
           message: error instanceof Error ? error.message : String(error),
-          code: error instanceof WorkerError ? error.code : undefined,
+          code: error instanceof ForgeError ? error.code : undefined,
         })
       );
   };

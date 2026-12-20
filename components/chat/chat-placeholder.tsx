@@ -8,31 +8,21 @@ import { ChatInput } from "@/components/chat/chat-input";
 import { Button } from "@/components/ui/button";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { useChatStore } from "@/hooks/use-chat-store";
-import { useModelStore } from "@/hooks/use-model-store";
+import { selectModel, useCatalog, useSelectedModel } from "@/hooks/use-model-store";
 import { startConversation } from "@/lib/conversation";
 import { canRun, taskLabel, taskSpec } from "@/lib/tasks";
 import { useHasWebGPU } from "@/hooks/use-has-webgpu";
 import { formatBytes } from "@/lib/browser-models";
-import { defaultModels, isGalleryModel, type GalleryModel } from "@/lib/models";
+import { isGalleryModel } from "@/lib/models";
 import { cn } from "@/lib/utils";
 import type { MessageFile, Model } from "@/lib/types";
-
-/**
- * Only the curated catalog belongs on the landing page. The model store also
- * holds every Hub model the user has ever opened, and nothing removes those, so
- * drawing the gallery from it let one broken pick become a permanent fixture of
- * the page that exists to make a good first impression. Order and size come
- * from the curated entry, because a stored copy may predate them.
- */
-const GALLERY = new Map(defaultModels.filter(isGalleryModel).map((m) => [m.id, m]));
 
 export function ChatPlaceholder() {
   const router = useRouter();
   const openModel = useOpenModel();
   const hasHydrated = useChatStore((state) => state.hasHydrated);
-  const models = useModelStore((state) => state.models);
-  const selectedModel = useModelStore((state) => state.selectedModel);
-  const setModel = useModelStore((state) => state.setModel);
+  const models = useCatalog();
+  const selectedModel = useSelectedModel();
 
   // Default view is the claim + gallery; a chat card switches to the composer
   // without leaving this page — the landing cards open the composer inline
@@ -44,16 +34,11 @@ export function ChatPlaceholder() {
   // exists to make a good one.
   const webgpu = useHasWebGPU();
 
+  // Only curated models belong on the landing page: a Hub model the user opened
+  // once is no first impression (9d57107). The catalog has already left out any
+  // model that broke in this browser.
   const demos = React.useMemo(
-    () =>
-      models
-        .flatMap((m): (Model & Pick<GalleryModel, "order" | "downloadBytes">)[] => {
-          const curated = GALLERY.get(m.id);
-          return curated && m.runtime === "browser" && canRun(m).ok
-            ? [{ ...m, order: curated.order, downloadBytes: curated.downloadBytes }]
-            : [];
-        })
-        .sort((a, b) => a.order - b.order),
+    () => models.filter(isGalleryModel).filter((m) => canRun(m).ok).sort((a, b) => a.order - b.order),
     [models]
   );
 
@@ -73,7 +58,7 @@ export function ChatPlaceholder() {
     if (taskSpec(model.task).surface === "chat") {
       // The landing cards open the composer inline instead of navigating away
       // to a new chat: select the model, then switch to the composer.
-      setModel(model);
+      selectModel(model.id);
       setComposing(true);
       return;
     }
