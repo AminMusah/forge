@@ -9,8 +9,8 @@ import { ROOT, headSha, importApp, isDirty, loadChecks, mkdirp, normalizedSource
 
 const USAGE = `Usage:
   node scripts/verify/attest.mjs
-      Run the gpu layer on this machine (system Chrome, WebGPU, warm profile). When every gpu check
-      passes, write scripts/verify/attestation.json, which is committed.
+      Run the gpu layer on this machine (system Chrome, WebGPU, warm profile). When every gating gpu
+      check passes, write scripts/verify/attestation.json, which is committed.
   node scripts/verify/attest.mjs --check
       Exit 1 when attestation.json does not match what the gpu layer would run today: the
       transformers.js version, the curated browser models and their dtypes, or the worker and
@@ -80,13 +80,14 @@ if (opts.check) {
   process.exit(0);
 }
 
-const gpuChecks = (await loadChecks()).filter((c) => c.layer === "gpu").map((c) => c.id);
+const gpuChecks = (await loadChecks()).filter((c) => c.layer === "gpu");
 const json = path.join(mkdirp(path.join(ROOT, ".verify", "attest")), "report.json");
 fs.rmSync(json, { force: true });
-spawnSync(process.execPath, [path.join(import.meta.dirname, "run.mjs"), ...gpuChecks, "--gpu", "--json", json], { cwd: ROOT, stdio: "inherit" });
+spawnSync(process.execPath, [path.join(import.meta.dirname, "run.mjs"), ...gpuChecks.map((c) => c.id), "--gpu", "--json", json], { cwd: ROOT, stdio: "inherit" });
 const report = fs.existsSync(json) ? JSON.parse(fs.readFileSync(json, "utf8")) : null;
 const passed = report?.checks.filter((c) => c.status === "pass").map((c) => c.id) ?? [];
-const missing = gpuChecks.filter((id) => !passed.includes(id));
+// A non-gating check is red until the change it waits for lands; it must not block vouching for the rest.
+const missing = gpuChecks.filter((c) => c.gating && !passed.includes(c.id)).map((c) => c.id);
 if (!report?.gpu?.adapter || missing.length) {
   console.error(`not attested: ${report?.gpu?.adapter ? `${missing.join(", ")} did not pass` : "no WebGPU adapter"}`);
   process.exit(1);

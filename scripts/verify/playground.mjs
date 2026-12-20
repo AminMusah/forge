@@ -31,23 +31,27 @@ export async function curatedPlaygroundModels() {
     .map((model) => ({ model, shape: taskSpec(model.task).playground.shape }));
 }
 
-/**
- * Seeds the stores with one playground chat per model, each holding the fixture
- * playground as its only version, and the curated models (an older commit may not
- * curate them). Runs before any app script, so the stores hydrate from it.
- */
-export async function seedPlaygrounds(context, models) {
-  const { defaultModels } = await importApp("lib/models.ts");
-  const chats = models.map((model) => ({
-    id: `verify-${model.task}`,
-    title: `Verify ${model.task}`,
+/** A playground chat whose only version is the fixture playground. The sidebar lists it as `Verify <name>`. */
+export function playgroundChat(model, name = model.task) {
+  return {
+    id: `verify-${name}`,
+    title: `Verify ${name}`,
     updatedAt: "2026-01-01",
     modelId: model.id,
     messages: [
-      { id: `verify-${model.task}-request`, role: "user", content: `Verify ${model.task}` },
-      { id: `verify-${model.task}-version`, role: "assistant", content: FIXTURE_PLAYGROUND },
+      { id: `verify-${name}-request`, role: "user", content: `Verify ${name}` },
+      { id: `verify-${name}-version`, role: "assistant", content: FIXTURE_PLAYGROUND },
     ],
-  }));
+  };
+}
+
+/**
+ * Seeds the stores with one playground chat per model and the curated models (an
+ * older commit may not curate them). Runs before any app script, so the stores hydrate from it.
+ */
+export async function seedPlaygrounds(context, models) {
+  const { defaultModels } = await importApp("lib/models.ts");
+  const chats = models.map((model) => playgroundChat(model));
   await context.addInitScript(
     ({ chats, models }) => {
       if (window.top !== window) return;
@@ -62,6 +66,11 @@ export async function seedPlaygrounds(context, models) {
 /** Opens a seeded playground and returns its iframe once window.forge is ready. */
 export async function openPlayground(page, url) {
   await page.goto(url);
+  return playgroundFrame(page);
+}
+
+/** The open playground's iframe once window.forge is ready. */
+export async function playgroundFrame(page) {
   const handle = await page.waitForSelector('iframe[title="Generated playground"]', { timeout: 120_000 });
   const frame = await handle.contentFrame();
   await frame.waitForFunction(() => typeof window.forge?.run === "function", null, { timeout: 60_000 });
