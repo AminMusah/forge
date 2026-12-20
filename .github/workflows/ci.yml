@@ -26,3 +26,37 @@ jobs:
       - run: pnpm lint
 
       - run: pnpm build
+
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm verify:test
+
+      - name: Feature map in the verify-forge skill matches the checks
+        run: node scripts/verify/run.mjs --map --check
+
+      - name: Every guarded check has a current proof
+        run: node scripts/verify/prove.mjs --check
+
+      - run: pnpm exec playwright-core install --with-deps chromium
+
+      # No GPU on this runner: the gpu layer runs locally with `pnpm verify --gpu`.
+      - run: pnpm verify
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-evidence
+          path: .verify/runs/
+          if-no-files-found: ignore
