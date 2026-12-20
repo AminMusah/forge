@@ -14,7 +14,7 @@
     ]
   },
   "tasks.outputs-match-contract": {
-    "module": "sha256:32e09dd3c36bbf50c158c68c62ad136fa049059282cb758242f800e6072cf971",
+    "module": "sha256:151393191c570863cfef59bd24ceef5651b7420be7637dd5a0661761f0fc60d9",
     "proofs": [
       {
         "guard": "12d5aab845db954998e0eed5f44bcd745d02d46d",
@@ -22,7 +22,7 @@
         "redOnParent": true,
         "failure": "Xenova/modnet (background-removal) output: expected an array, got object",
         "greenOnHead": true,
-        "head": "c5a0a7b0599d05d824f460e0bae6e8021fa94771",
+        "head": "f511ce363a43be5f681274cf28333b0c3f2650c1",
         "at": "2026-12-20"
       },
       {
@@ -31,7 +31,7 @@
         "redOnParent": true,
         "failure": "Xenova/detr-resnet-50 (object-detection) output: no box scored under 0.9, so the pipeline's 0.9 default threshold dropped what the playground's score slider should filter (639640c)",
         "greenOnHead": true,
-        "head": "c5a0a7b0599d05d824f460e0bae6e8021fa94771",
+        "head": "f511ce363a43be5f681274cf28333b0c3f2650c1",
         "at": "2026-12-20"
       }
     ]
