@@ -22,6 +22,20 @@
       }
     ]
   },
+  "api.own-failures-carry-marker": {
+    "module": "sha256:d95a29652914b7c1b353f9555bc4cefb1f972a8184de1210fa5f915ea1d131f7",
+    "proofs": [
+      {
+        "guard": "6b85c110e437f2a32f0a95465642b7927a762022",
+        "parent": "8c7d754830f14784b6a6293339c07001f9bec7b2",
+        "redOnParent": true,
+        "failure": "these failures from our own routes read as edge rejections, because they lack {forge: 1, code}",
+        "greenOnHead": true,
+        "head": "41f7cb65f413a522f76db959f92092a1d5317155",
+        "at": "2026-12-21"
+      }
+    ]
+  },
   "home.gallery-is-curated": {
     "module": "sha256:6743f9f17a41e6df6865b0dd4f6aef30c279a671956d1e058600392b7937dd7f",
     "proofs": [
