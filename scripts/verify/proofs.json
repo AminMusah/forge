@@ -36,6 +36,29 @@
       }
     ]
   },
+  "chat.stop-settles": {
+    "module": "sha256:75ee9af5b5d5528c9953b371f323f861a00d7de93a705f8d97b55d55792b8e4c",
+    "proofs": [
+      {
+        "guard": "c700494c0dd65a5628377417570bb4047742fbd3",
+        "parent": "ccf27ea2d1830d778a54b49c8308e63c099f20d4",
+        "redOnParent": true,
+        "failure": "stop while loading: the model kept generating after Stop (422 more tokens from the worker)",
+        "greenOnHead": true,
+        "head": "4a62534d3ba6f3a037ccaca24080d7f2d3c6cd35",
+        "at": "2026-12-21"
+      },
+      {
+        "guard": "d25cffa3da9fdb8399aa636037868814ad8e1dfd",
+        "parent": "ab123c2217c9ae32aa6ca60fde6cfe20aaec50f6",
+        "redOnParent": true,
+        "failure": "stopping dictation after the microphone went away left the composer transcribing",
+        "greenOnHead": true,
+        "head": "4a62534d3ba6f3a037ccaca24080d7f2d3c6cd35",
+        "at": "2026-12-21"
+      }
+    ]
+  },
   "home.gallery-is-curated": {
     "module": "sha256:6743f9f17a41e6df6865b0dd4f6aef30c279a671956d1e058600392b7937dd7f",
     "proofs": [
