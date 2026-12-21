@@ -6,8 +6,7 @@ export const id = "api.own-failures-carry-marker";
 export const feature = "api";
 export const layer = "ci";
 export const mode = "hosted";
-export const guards = [];
-export const gating = false;
+export const guards = ["6b85c110e437f2a32f0a95465642b7927a762022"];
 export const files = ["app/api/**", "lib/provider-route.ts", "lib/forge-error.ts", "lib/api/**"];
 export const asserts =
   "Every failure a Forge route answers to a bad request carries the {forge: 1, code} marker, so the client can tell it from an edge rejection";
