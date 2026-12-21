@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { importApp } from "../harness.mjs";
-import { playgroundChat } from "../playground.mjs";
+import { seedRequests } from "../playground.mjs";
 
 export const id = "api.error-envelope";
 export const feature = "api";
@@ -32,23 +32,6 @@ const EDGE_REJECTIONS = {
 };
 
 const NEVER_SHOWN = [/\[object Object\]/, /Unexpected token/i, /is not valid JSON/i, /\bfailed\b/i];
-
-/** Playground chats holding only the user's request, so opening one generates its first version. */
-async function seedRequests(context, model, names) {
-  const { defaultModels } = await importApp("lib/models.ts");
-  const chats = names.map((name) => {
-    const chat = playgroundChat(model, name);
-    return { ...chat, messages: chat.messages.filter((m) => m.role === "user") };
-  });
-  await context.addInitScript(
-    ({ chats, models }) => {
-      if (window.top !== window) return;
-      localStorage.setItem("forge-chats", JSON.stringify({ state: { chats }, version: 1 }));
-      localStorage.setItem("forge-models", JSON.stringify({ state: { models, selectedModel: models[0] }, version: 1 }));
-    },
-    { chats, models: defaultModels }
-  );
-}
 
 async function pageText(page) {
   return (await page.locator("body").innerText()).replace(/\s+/g, " ");

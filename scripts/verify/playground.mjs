@@ -63,6 +63,23 @@ export async function seedPlaygrounds(context, models) {
   return (model) => `/c/verify-${model.task}`;
 }
 
+/** Playground chats holding only the user's request, so opening one generates its first version at `/c/verify-<name>`. */
+export async function seedRequests(context, model, names) {
+  const { defaultModels } = await importApp("lib/models.ts");
+  const chats = names.map((name) => {
+    const chat = playgroundChat(model, name);
+    return { ...chat, messages: chat.messages.filter((m) => m.role === "user") };
+  });
+  await context.addInitScript(
+    ({ chats, models }) => {
+      if (window.top !== window) return;
+      localStorage.setItem("forge-chats", JSON.stringify({ state: { chats }, version: 1 }));
+      localStorage.setItem("forge-models", JSON.stringify({ state: { models, selectedModel: models[0] }, version: 1 }));
+    },
+    { chats, models: defaultModels }
+  );
+}
+
 /** Opens a seeded playground and returns its iframe once window.forge is ready. */
 export async function openPlayground(page, url) {
   await page.goto(url);
