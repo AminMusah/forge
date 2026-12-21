@@ -1,5 +1,3 @@
-import { cookies } from "next/headers";
-import { z } from "zod";
 import {
   streamText,
   convertToModelMessages,
@@ -10,7 +8,9 @@ import {
 } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 
-import { describeError } from "@/lib/hf-router";
+import { routes } from "@/lib/api/routes";
+import { serveStream } from "@/lib/api/server";
+import { classify } from "@/lib/forge-error";
 import { reasoningMiddleware, withoutReasoning } from "@/lib/reasoning";
 import {
   CHAT_COOKIE,
@@ -25,27 +25,10 @@ import { fetchGuarded } from "@/lib/connection-policy";
  * recovery) stays completely untouched. The connection defines the model; the
  * client only sends the transcript.
  */
-
-const bodySchema = z.object({
-  messages: z.array(z.unknown()).min(1),
-  /** Model is known to emit chain-of-thought before its answer. */
-  reasoning: z.boolean().optional(),
-});
-
-export async function POST(req: Request) {
-  const conn = parseConnection((await cookies()).get(CHAT_COOKIE)?.value);
-  if (!conn) {
-    return Response.json(
-      { error: "Add a chat provider to chat with your own model." },
-      { status: 401 }
-    );
-  }
-
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
-  }
-  const { messages, reasoning } = parsed.data;
+export const POST = serveStream(routes.chatByo, async ({ body, signal, cookies, fail }) => {
+  const conn = parseConnection(cookies.get(CHAT_COOKIE)?.value);
+  if (!conn) return fail("needs-provider");
+  const { messages, reasoning } = body;
 
   // Some OpenAI-compatible providers stream chain-of-thought inline, closed by
   // </think> with no opening tag. (Providers that use a native reasoning_content
@@ -66,14 +49,14 @@ export async function POST(req: Request) {
       withoutReasoning(messages as UIMessage[])
     ),
     maxRetries: 2,
-    abortSignal: req.signal,
+    abortSignal: signal,
   });
 
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
       stream: result.stream,
       sendReasoning: true,
-      onError: describeError,
+      onError: (error) => classify(error, "ai-sdk").message,
     }),
   });
-}
+});

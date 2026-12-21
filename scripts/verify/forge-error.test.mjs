@@ -37,3 +37,23 @@ test("fromWire trusts only bodies carrying Forge's marker", () => {
   assert.equal(ForgeError.fromWire("<html>blocked</html>", 403).detail, "HTTP 403");
   assert.equal(ForgeError.fromWire({ forge: 1, code: "not-a-code", detail: "x" }, 502).code, "edge-rejected");
 });
+
+test("a local server's wording becomes a next step, and an unreachable one on a hosted page says why", () => {
+  assert.equal(classify(new Error('model "llama3" not found, try pulling it first'), "local-endpoint").code, "model-not-installed");
+  // Node has no window, so the page counts as hosted: loopback is out of reach there.
+  const hosted = classify(new TypeError("Failed to fetch"), "local-endpoint");
+  assert.equal(hosted.code, "local-when-hosted");
+  assert.doesNotMatch(hosted.message, /Ollama running/);
+});
+
+test("a provider failure from the AI SDK reads its status and what the provider's body said", async () => {
+  const { APICallError } = await import("ai");
+  const failed = (statusCode, responseBody) =>
+    new APICallError({ message: "The request was rejected as invalid", url: "https://x", requestBodyValues: {}, statusCode, responseBody });
+  const spent = classify(failed(402, JSON.stringify({ error: { message: "You have exceeded your monthly credits" } })), "ai-sdk");
+  assert.equal(spent.code, "allowance-spent");
+  assert.equal(spent.message, "You have exceeded your monthly credits");
+  assert.equal(classify(failed(429, "<html>slow down</html>"), "ai-sdk").code, "rate-limited");
+  assert.equal(classify(failed(500, "<html>oops</html>"), "ai-sdk").message, "The request was rejected as invalid");
+  assert.equal(classify(new Error("socket hang up"), "ai-sdk").code, "upstream-failed");
+});

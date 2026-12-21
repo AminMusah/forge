@@ -1,4 +1,5 @@
 import { createProviderStore } from "@/hooks/use-provider-store";
+import { routes } from "@/lib/api/routes";
 
 /**
  * The user's BYO chat connection — an OpenAI-compatible endpoint for chatting
@@ -6,4 +7,4 @@ import { createProviderStore } from "@/hooks/use-provider-store";
  * a baseline). Additive: the HF-token chat path (lib/hf-router) is untouched;
  * this is a peer.
  */
-export const useChatProviderStore = createProviderStore("/api/chat-provider");
+export const useChatProviderStore = createProviderStore(routes.chatProvider);

@@ -26,7 +26,7 @@
     "verify:launch": "node scripts/verify/launch.mjs",
     "verify:cleanup": "node scripts/verify/cleanup.mjs",
     "verify:prove": "node scripts/verify/prove.mjs",
-    "verify:test": "node --test scripts/verify/harness.test.mjs scripts/verify/output-shape.test.mjs scripts/verify/browser-models.test.mjs scripts/verify/forge-error.test.mjs"
+    "verify:test": "node --test scripts/verify/harness.test.mjs scripts/verify/output-shape.test.mjs scripts/verify/browser-models.test.mjs scripts/verify/forge-error.test.mjs scripts/verify/api-client.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/huggingface": "^2.0.7",

@@ -62,6 +62,18 @@ export default [
     rules: { "forge/no-onnx-filename": "error" },
   },
   {
+    // lib/api is the HTTP boundary. Verify checks call routes raw on purpose:
+    // they test the wire itself. The share card answers an image to a
+    // crawler, not JSON to Forge's client.
+    ignores: ["lib/api/**", "scripts/verify/**", "app/p/card/route.tsx"],
+    rules: { "forge/api-via-contract": "error" },
+  },
+  {
+    // classify() is the one place error text is read.
+    ignores: ["lib/forge-error.ts", "eslint-rules/**"],
+    rules: { "forge/no-error-text-matching": "error" },
+  },
+  {
     // The one place zustand's persist is wrapped.
     ignores: ["lib/persisted.ts"],
     rules: { "forge/persist-through-schema": "error" },

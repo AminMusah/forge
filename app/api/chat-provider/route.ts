@@ -1,3 +1,4 @@
+import { routes } from "@/lib/api/routes";
 import { CHAT_COOKIE } from "@/lib/connection";
 import { providerRoute } from "@/lib/provider-route";
 
@@ -7,8 +8,4 @@ import { providerRoute } from "@/lib/provider-route";
  * a baseline). Additive: the HF-token chat path (lib/hf-router) is untouched;
  * this is a peer transport.
  */
-const handlers = providerRoute(CHAT_COOKIE);
-
-export const GET = handlers.GET;
-export const POST = handlers.POST;
-export const DELETE = handlers.DELETE;
+export const { GET, POST, DELETE } = providerRoute(CHAT_COOKIE, routes.chatProvider);

@@ -1,5 +1,8 @@
 import { create } from "zustand";
 
+import { callApi } from "@/lib/api/client";
+import type { ProviderRoutes } from "@/lib/api/routes";
+import { DETACHED } from "@/lib/browser-models";
 import {
   isLocalBaseURL,
   verifyLocalConnection,
@@ -33,33 +36,20 @@ export interface ProviderStore {
   clear: () => Promise<void>;
 }
 
-async function readError(res: Response) {
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return body?.error ?? "Something went wrong.";
-}
-
-export function createProviderStore(endpoint: string) {
+// A credential call finishes even if the panel that started it closes.
+export function createProviderStore(routes: ProviderRoutes) {
   return create<ProviderStore>((set) => ({
     hasProvider: null,
     baseURL: null,
     modelId: null,
     models: [],
     refresh: async () => {
-      try {
-        const res = await fetch(endpoint);
-        const data = (await res.json()) as {
-          hasProvider: boolean;
-          baseURL?: string;
-          modelId?: string;
-        };
-        set({
-          hasProvider: data.hasProvider,
-          baseURL: data.baseURL ?? null,
-          modelId: data.modelId ?? null,
-        });
-      } catch {
+      const r = await callApi(routes.status, undefined, { signal: DETACHED });
+      if (!r.ok || !r.value.hasProvider) {
         set({ hasProvider: false });
+        return;
       }
+      set({ hasProvider: true, baseURL: r.value.baseURL, modelId: r.value.modelId });
     },
     save: async (conn) => {
       // A hosted server can't reach the user's localhost, so verify a local
@@ -67,22 +57,17 @@ export function createProviderStore(endpoint: string) {
       if (isLocalBaseURL(conn.baseURL)) {
         await verifyLocalConnection(conn.baseURL, conn.apiKey);
       }
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(conn),
-      });
-      if (!res.ok) throw new Error(await readError(res));
-      const data = (await res.json()) as { models?: string[] };
+      const r = await callApi(routes.save, conn, { signal: DETACHED });
+      if (!r.ok) throw r.error;
       set({
         hasProvider: true,
         baseURL: conn.baseURL,
         modelId: conn.modelId,
-        models: data.models ?? [],
+        models: r.value.models,
       });
     },
     clear: async () => {
-      await fetch(endpoint, { method: "DELETE" });
+      await callApi(routes.clear, undefined, { signal: DETACHED });
       set({ hasProvider: false, baseURL: null, modelId: null, models: [] });
     },
   }));

@@ -5,6 +5,8 @@ const modelCall = "/^(streamText|generateText|streamObject|generateObject)$/";
 
 const isTask = (side) => `:matches([${side}.name="task"], [${side}.property.name="task"])`;
 const isString = (side) => `[${side}.type="Literal"][${side}.value=/./]`;
+const isErrorText = (path) =>
+  `:matches([${path}.property.name="message"], [${path}.name=/^(message|msg|errorMessage|detail)$/], [${path}.callee.name="String"])`;
 
 const forge = {
   meta: { name: "forge" },
@@ -16,7 +18,25 @@ const forge = {
         // Nested :has, because esquery drops the second `>` in `:has(> A > B)`.
         `:not(:has(> ObjectExpression:has(> Property[key.name="abortSignal"])))`,
       message:
-        "This model call has no abortSignal, so when the user presses Stop or leaves the page the generation keeps running upstream and is billed to their key (ccf27ea). Pass abortSignal in this options object: req.signal in a route handler, or the signal of the run that owns the call in the browser.",
+        "This model call has no abortSignal, so when the user presses Stop or leaves the page the generation keeps running upstream and is billed to their key (ccf27ea). Pass abortSignal in this options object: in a route, the signal that serve() or serveStream() from lib/api/server.ts hands the handler; in the browser, the signal of the run that owns the call.",
+    }),
+    "api-via-contract": restricted({
+      selector: [
+        'CallExpression[callee.name="fetch"]:matches([arguments.0.value=/^\\/api\\//], [arguments.0.quasis.0.value.raw=/^\\/api\\//])',
+        'CallExpression[callee.property.name="catch"][callee.object.callee.property.name="json"]',
+        'TSAsExpression TSTypeLiteral > TSPropertySignature[key.name="error"]',
+        "ExportNamedDeclaration > FunctionDeclaration[id.name=/^(GET|POST|PUT|PATCH|DELETE)$/]",
+      ].join(", "),
+      message:
+        "Calls to Forge's own API go through lib/api. Add or reuse the contract in lib/api/routes.ts, build the handler with serve() or serveStream() from lib/api/server.ts, and call it with callApi() or api.* from lib/api/client.ts. Hand-parsing a response can't tell our failure from an edge rejection: an edge's {error:{message}} reached the user as \"[object Object]\" and the 402 wall was lost with the status (c783e0e), and an edge's HTML 403 became a JSON parse error (38f7b9e). A hand-copied request type drifts from the route's zod schema. Our failures carry {forge: 1, code, detail} (ForgeError.toWire), and lib/api reads anything else as edge-rejected.",
+    }),
+    "no-error-text-matching": restricted({
+      selector: [
+        `CallExpression[callee.property.name=/^(test|exec)$/][callee.object.regex]${isErrorText("arguments.0")}`,
+        `CallExpression[callee.property.name=/^(match|matchAll|includes|startsWith|endsWith|search)$/]${isErrorText("callee.object")}`,
+      ].join(", "),
+      message:
+        "Don't match an error's text here. A library rewords a message and the match silently stops working, and a broad pattern mislabels what it catches: the worker's regexes read a WASM trap as a bad export, so every model after a trapping one looked broken (e016e15). Branch on ForgeError.code. When a library only reports text, add the pattern to classify(error, origin)'s table in lib/forge-error.ts (origins: ort, ai-sdk, local-endpoint) with a FailureCode for it.",
     }),
     "no-task-name-branch": restricted({
       selector:

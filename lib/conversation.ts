@@ -7,9 +7,12 @@ import { useChatStore } from "@/hooks/use-chat-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { markReasoning, modelById } from "@/hooks/use-model-store";
 import { useTokenStore } from "@/hooks/use-token-store";
+import { streamFetch } from "@/lib/api/client";
+import { routes, type RequestOf } from "@/lib/api/routes";
 import { composeWithFile } from "@/lib/attachments";
 import { loadSpecFor } from "@/lib/browser-models";
 import { BrowserTransport } from "@/lib/browser-transport";
+import { ForgeError } from "@/lib/forge-error";
 import { LocalChatTransport } from "@/lib/local-chat-transport";
 import { splitLeakedReasoning } from "@/lib/reasoning";
 import { transportFor } from "@/lib/transport-kind";
@@ -148,7 +151,7 @@ export function conversationOf(chatId: string, identity: string): Chat<UIMessage
   // model goes to /api/chat-byo (their own OpenAI-compatible provider);
   // everything else goes to /api/chat (the HF router). Downstream is identical.
   const model = modelOf();
-  // Chosen once, for the life of this instance. onFinish and onError close over
+  // Chosen once, for the life of this instance. onFinish closes over
   // the kind rather than re-deriving it from the model flags.
   const { kind, identity: built } = transportFor(
     model,
@@ -179,25 +182,33 @@ export function conversationOf(chatId: string, identity: string): Chat<UIMessage
         ? new LocalChatTransport(model?.reasoning === true)
         : kind === "byo"
           ? new DefaultChatTransport<UIMessage>({
-              api: "/api/chat-byo",
+              api: routes.chatByo.path,
+              fetch: streamFetch,
               prepareSendMessagesRequest: ({ messages, body }) => ({
-                body: { ...body, messages, reasoning: modelOf()?.reasoning },
+                body: {
+                  ...body,
+                  messages,
+                  reasoning: modelOf()?.reasoning,
+                } satisfies RequestOf<typeof routes.chatByo>,
               }),
             })
           : new DefaultChatTransport<UIMessage>({
-              api: "/api/chat",
+              api: routes.chat.path,
+              fetch: streamFetch,
               // Resolve the model at request time so a rebind WITHIN the router
               // — to another HF model — lands without rebuilding the instance.
               prepareSendMessagesRequest: ({ messages, body }) => {
                 const current = modelOf();
+                const modelId = modelIdOf();
+                if (!modelId) throw new ForgeError("invalid-request", "This chat has no model.");
                 return {
                   body: {
                     ...body,
                     messages,
-                    modelId: modelIdOf(),
+                    modelId,
                     provider: current?.provider,
                     reasoning: current?.reasoning,
-                  },
+                  } satisfies RequestOf<typeof routes.chat>,
                 };
               },
             });
@@ -206,7 +217,7 @@ export function conversationOf(chatId: string, identity: string): Chat<UIMessage
     id: chatId,
     messages: toUIMessages(stored?.messages ?? []),
     transport,
-    onFinish: () => {
+    onFinish: ({ isError }) => {
       // An instance evicted mid-stream (a rebind) still finishes its aborted
       // stream. Its transcript is stale the moment it was replaced, and its
       // empty tail is the abort rather than a router failure — so it must
@@ -225,10 +236,11 @@ export function conversationOf(chatId: string, identity: string): Chat<UIMessage
 
       // Router failures that end the stream WITHOUT an error event leave no
       // assistant text behind — an empty reply is the only symptom, and only the
-      // HF router does this. Browser and BYO transports surface real errors via
-      // onError, so gating here avoids a confusing second toast on those paths.
+      // HF router does this. Other transports, and a router request that failed
+      // outright, already reported through onError: no second toast for them.
       if (
         kind === "hf-router" &&
+        !isError &&
         (last?.role !== "assistant" || !last.content)
       ) {
         toast.error("The model returned no response", {
@@ -239,28 +251,16 @@ export function conversationOf(chatId: string, identity: string): Chat<UIMessage
       syncTranscript(chatId, messages);
     },
     onError: (error) => {
-      // Only the HF router needs a token. A browser model runs on the GPU, and
-      // a local or BYO model uses the user's own provider — none of their
-      // failures is a missing token, so don't prompt for one; just surface what
-      // went wrong.
-      if (kind !== "hf-router") {
-        toast.error("Reply failed", { description: error.message });
+      // A missing token is the one failure with an obvious next step: prompt
+      // for it, remember the turn, and resend it once the token lands. The
+      // refresh shows the panel the cookie is gone.
+      if (error instanceof ForgeError && error.code === "needs-token") {
+        awaitingToken.add(chatId);
+        void useTokenStore.getState().refresh();
+        useModal.getState().onOpen("providers");
         return;
       }
-
-      // A missing token is the one failure with an obvious next step: prompt
-      // for it, remember the turn, and resend it once the token lands.
-      void useTokenStore
-        .getState()
-        .refresh()
-        .then(() => {
-          if (useTokenStore.getState().hasToken) {
-            toast.error("Reply failed", { description: error.message });
-          } else {
-            awaitingToken.add(chatId);
-            useModal.getState().onOpen("providers");
-          }
-        });
+      toast.error("Reply failed", { description: error.message });
     },
   });
 

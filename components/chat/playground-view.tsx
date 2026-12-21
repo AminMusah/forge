@@ -11,7 +11,8 @@ import { CodeBlock } from "@/components/chat/code-block";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { modelById, selectModel, useModel } from "@/hooks/use-model-store";
 import { installPlaygroundBridge } from "@/lib/playground/bridge";
-import { CodegenError, requestPlayground } from "@/lib/playground/codegen-client";
+import { requestPlayground, type CodegenBody } from "@/lib/playground/codegen-client";
+import { ForgeError } from "@/lib/forge-error";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
@@ -140,7 +141,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   const run = React.useCallback(
     async (
-      body: Parameters<typeof requestPlayground>[0],
+      body: CodegenBody,
       userTurn: string | null,
       // The auto-generate effect passes its own controller so its cleanup can
       // abort — user-triggered runs (regenerate/modify) mint one here instead.
@@ -170,13 +171,13 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
         // Stop leaves the previous version intact — not an error.
         if (ctrl.signal.aborted) setStatus("Stopped");
         else {
-          // 402 is the one failure retrying can never clear — record which
+          // A spent allowance is the one failure retrying can never clear — record which
           // credentials it happened under so the controls can offer the fix.
           // Read from the stores rather than closing over the derived value:
           // adding it to this callback's deps would change `run`'s identity, and
           // the auto-generate effect depends on `run` — it would restart
           // generation on every token change.
-          if (e instanceof CodegenError && e.status === 402) {
+          if (e instanceof ForgeError && e.code === "allowance-spent") {
             setSpentWith(
               `${useCodegenProviderStore.getState().hasProvider}:${
                 useTokenStore.getState().hasToken

@@ -1,3 +1,4 @@
+import { routes } from "@/lib/api/routes";
 import { CODEGEN_COOKIE } from "@/lib/connection";
 import { providerRoute } from "@/lib/provider-route";
 
@@ -6,8 +7,4 @@ import { providerRoute } from "@/lib/provider-route";
  * playground UIs, on their key and their quota rather than Forge's shared
  * default.
  */
-const handlers = providerRoute(CODEGEN_COOKIE);
-
-export const GET = handlers.GET;
-export const POST = handlers.POST;
-export const DELETE = handlers.DELETE;
+export const { GET, POST, DELETE } = providerRoute(CODEGEN_COOKIE, routes.codegenProvider);

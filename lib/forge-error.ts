@@ -1,9 +1,13 @@
+import { APICallError } from "ai";
+
+import { LOCAL_ENDPOINT_WHEN_HOSTED, localProvidersAvailable } from "@/lib/connection";
+
 /**
  * Forge's one failure vocabulary. A failure gets its code where it is thrown
  * (or in classify(), when a library only reports text), and every reader
  * branches on the code: the copy the user sees, whether the worker restarts,
- * whether the model is quarantined. Matching on message text anywhere else
- * breaks the moment a library rewords one.
+ * whether the model is quarantined, which HTTP status a route answers.
+ * Matching on message text anywhere else breaks the moment a library rewords one.
  */
 export type FailureCode =
   | "no-webgpu"
@@ -16,10 +20,29 @@ export type FailureCode =
   | "output-contract"
   /** A response without Forge's marker: a CDN, firewall or proxy answered, not a Forge route. */
   | "edge-rejected"
+  /** The request never got an answer: offline, DNS, a dropped connection. */
+  | "network"
+  | "invalid-request"
+  | "needs-token"
+  | "needs-provider"
+  /** Retrying can't help until the user brings a credential: the free playgrounds or their HF credits are spent. */
+  | "allowance-spent"
+  | "rate-limited"
+  | "no-code"
+  | "upstream-failed"
+  | "token-rejected"
+  | "hf-unreachable"
+  /** The server won't fetch this base URL at all (scheme, or a private address on a hosted Forge). */
+  | "endpoint-refused"
+  /** The endpoint was fetched but didn't verify: unreachable, key rejected, or an HTTP error. */
+  | "endpoint-unverified"
+  | "local-when-hosted"
+  | "local-unreachable"
+  | "model-not-installed"
   | "unknown";
 
 interface Failure {
-  /** What the user reads. Absent: the failure's own text, so a new failure is never masked. */
+  /** What the user reads. Absent: the failure's own detail, so a new failure is never masked. */
   copy?: string;
   /** The model can't run in this browser, so it leaves the home page and the picker until the user removes it or it runs again. */
   quarantines: boolean;
@@ -56,6 +79,24 @@ const FAILURES: Record<FailureCode, Failure> = {
     copy: "The request was refused before it reached Forge. Try again in a moment.",
     quarantines: false,
   },
+  network: { copy: "Couldn't reach Forge. Check your connection and try again.", quarantines: false },
+  "invalid-request": { copy: "Forge couldn't read that request.", quarantines: false },
+  "needs-token": { copy: "Add your Hugging Face token to start chatting.", quarantines: false },
+  "needs-provider": { copy: "Add a chat provider to chat with your own model.", quarantines: false },
+  "allowance-spent": { quarantines: false },
+  "rate-limited": { quarantines: false },
+  "no-code": { copy: "The model returned no code.", quarantines: false },
+  "upstream-failed": { quarantines: false },
+  "token-rejected": { copy: "That token was rejected by Hugging Face.", quarantines: false },
+  "hf-unreachable": { copy: "Could not reach Hugging Face. Check your connection.", quarantines: false },
+  "endpoint-refused": { quarantines: false },
+  "endpoint-unverified": { quarantines: false },
+  "local-when-hosted": { copy: LOCAL_ENDPOINT_WHEN_HOSTED, quarantines: false },
+  "local-unreachable": { copy: "Couldn't reach the local server. Is Ollama running?", quarantines: false },
+  "model-not-installed": {
+    copy: "That model isn't installed on your local server. Pull it (for Ollama, `ollama pull <model id>`) or pick another from the list.",
+    quarantines: false,
+  },
   unknown: { quarantines: false },
 };
 
@@ -67,11 +108,13 @@ export function quarantines(code: FailureCode): boolean {
   return FAILURES[code].quarantines;
 }
 
+export type WireFailure = { forge: 1; code: FailureCode; detail: string };
+
 /** A failure with its code. `message` is the copy for the user; `detail` keeps the raw text for logs. */
 export class ForgeError extends Error {
   readonly code: FailureCode;
   readonly detail: string;
-  constructor(code: FailureCode, detail: string) {
+  constructor(code: FailureCode, detail = "") {
     super(failureMessage(code, detail));
     this.name = "ForgeError";
     this.code = code;
@@ -79,7 +122,7 @@ export class ForgeError extends Error {
   }
 
   /** Forge's own failures carry `forge: 1`, which no edge ever sends. */
-  toWire(): { forge: 1; code: FailureCode; detail: string } {
+  toWire(): WireFailure {
     return { forge: 1, code: this.code, detail: this.detail };
   }
 
@@ -94,7 +137,7 @@ export class ForgeError extends Error {
   }
 }
 
-function isWire(body: unknown): body is { forge: 1; code: FailureCode; detail: string } {
+function isWire(body: unknown): body is WireFailure {
   if (typeof body !== "object" || body === null) return false;
   const { forge, code, detail } = body as Record<string, unknown>;
   return forge === 1 && typeof code === "string" && code in FAILURES && typeof detail === "string";
@@ -102,8 +145,8 @@ function isWire(body: unknown): body is { forge: 1; code: FailureCode; detail: s
 
 /**
  * Libraries that only report failures as text, and what their text means.
- * These are facts about a model on a given device, not Forge bugs. Anything
- * unmatched stays "unknown" and its text reaches the user.
+ * These are facts about a model, a device or the user's own server, not Forge
+ * bugs. Anything unmatched stays "unknown" and its text reaches the user.
  */
 const PATTERNS = {
   ort: [
@@ -115,6 +158,13 @@ const PATTERNS = {
     ["bad-export", /can't create a session|invalid model|InitializeStateFromModelFileGraphProto|Subgraph output/i],
     ["out-of-memory", /out of memory|OOM|failed to allocate/i],
   ],
+  // A provider call from a route. Its status and body carry the meaning, not its text.
+  "ai-sdk": [],
+  // An OpenAI-compatible server on the user's machine (Ollama), called from the browser.
+  "local-endpoint": [
+    ["model-not-installed", /model ['"]?[^'"]+?['"]? not found|404/i],
+    ["local-unreachable", /failed to fetch|networkerror|load failed|econnrefused|fetch failed/i],
+  ],
 } satisfies Record<string, [FailureCode, RegExp][]>;
 
 export type ErrorOrigin = keyof typeof PATTERNS;
@@ -122,10 +172,35 @@ export type ErrorOrigin = keyof typeof PATTERNS;
 /** The one place error text is matched. `origin` picks whose wording to read. */
 export function classify(error: unknown, origin: ErrorOrigin): ForgeError {
   if (error instanceof ForgeError) return error;
+  if (origin === "ai-sdk") return providerFailure(error);
   const detail = error instanceof Error ? error.message : String(error);
   // A WASM trap leaves ONNX Runtime's module corrupt, so every later load in
   // the same worker would fail the same way.
   if (origin === "ort" && error instanceof WebAssembly.RuntimeError) return new ForgeError("runtime-trap", detail);
-  const match = PATTERNS[origin].find(([, pattern]) => pattern.test(detail));
-  return new ForgeError(match?.[0] ?? "unknown", detail);
+  const code = PATTERNS[origin].find(([, pattern]) => pattern.test(detail))?.[0] ?? "unknown";
+  // A hosted page can't reach loopback at all, so "is Ollama running?" would
+  // send the user off to fix something that isn't broken (6e14514).
+  if (code === "local-unreachable" && !localProvidersAvailable()) return new ForgeError("local-when-hosted", detail);
+  return new ForgeError(code, detail);
+}
+
+/**
+ * The AI SDK masks an HTTP failure behind generic text ("The request was
+ * rejected as invalid"), so the detail is what the provider's body said.
+ * lib/hf-router.ts digs the router's real status out of the HTTP 200 it hides
+ * failures in, so a 402 here is a real "no credits left".
+ */
+function providerFailure(error: unknown): ForgeError {
+  let detail = error instanceof Error ? error.message : String(error);
+  if (!APICallError.isInstance(error)) return new ForgeError("upstream-failed", detail);
+  try {
+    const body = JSON.parse(error.responseBody ?? "");
+    const said = body?.error?.message ?? body?.error ?? body?.message;
+    if (typeof said === "string" && said) detail = said;
+  } catch {
+    // Not JSON (an HTML error page): the SDK's own message is all there is.
+  }
+  if (error.statusCode === 402) return new ForgeError("allowance-spent", detail);
+  if (error.statusCode === 429) return new ForgeError("rate-limited", detail);
+  return new ForgeError("upstream-failed", detail);
 }
