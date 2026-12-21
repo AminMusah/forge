@@ -1,6 +1,6 @@
 {
   "api.error-envelope": {
-    "module": "sha256:2dbaeedb47c3642309748aab738708b6fba734956ea178bcc94da5b74b98ed01",
+    "module": "sha256:019677c7951a3c859c1fa679b34c56a0f1566b7099346b2dee09fc171e57ecc8",
     "proofs": [
       {
         "guard": "38f7b9e45622a8c4aaa0e273319233b963bcf808",
@@ -8,8 +8,8 @@
         "redOnParent": true,
         "failure": "edge-html: the playground showed /Unexpected token/i",
         "greenOnHead": true,
-        "head": "3cfc56c54519381c61693b4825675e5f89227485",
-        "at": "2026-12-20"
+        "head": "7b168c9202952376fc61183c8210549768f2ff82",
+        "at": "2026-12-21"
       },
       {
         "guard": "c783e0e84349ff2d22ec656547fc27ae1128549a",
@@ -17,8 +17,8 @@
         "redOnParent": true,
         "failure": "edge-json: the playground showed /\\[object Object\\]/",
         "greenOnHead": true,
-        "head": "3cfc56c54519381c61693b4825675e5f89227485",
-        "at": "2026-12-20"
+        "head": "7b168c9202952376fc61183c8210549768f2ff82",
+        "at": "2026-12-21"
       }
     ]
   },
