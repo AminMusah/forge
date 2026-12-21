@@ -311,7 +311,16 @@ export function chromeArgs({ hostedPorts = [], gpu = false } = {}) {
     const origins = hostedPorts.map((port) => `http://${HOSTED_HOST}:${port}`).join(",");
     args.push(`--unsafely-treat-insecure-origin-as-secure=${origins}`);
   }
-  if (gpu) args.push("--enable-unsafe-webgpu");
+  if (gpu) {
+    args.push(
+      "--enable-unsafe-webgpu",
+      // Dictation records a real capture stream fed from the speech fixture. A Web Audio
+      // stand-in stops producing samples once a WebGPU model has run in the tab (measured).
+      "--use-fake-ui-for-media-stream",
+      "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-audio-capture=${path.join(import.meta.dirname, "fixtures", "speech.wav")}`
+    );
+  }
   return args;
 }
 
