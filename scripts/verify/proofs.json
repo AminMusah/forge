@@ -50,6 +50,38 @@
       }
     ]
   },
+  "lifetime.codegen": {
+    "module": "sha256:dd863fbe92bf0fa041aaca02af8724554b1328666766f0f96764ba4cbdeb65ef",
+    "proofs": [
+      {
+        "guard": "397440b7fbcf027d4920cba97f5770b3ece44df4",
+        "parent": "99913be1cfdbac5066228522b3b93aaf1b69a601",
+        "redOnParent": true,
+        "failure": "a superseded run wrote 'Stopped' over the live generation",
+        "greenOnHead": true,
+        "head": "3a115f24e0df706ac8e044bb151fd67d160556f9",
+        "at": "2026-12-21"
+      },
+      {
+        "guard": "99913be1cfdbac5066228522b3b93aaf1b69a601",
+        "parent": "cf61568163d8a1403e995fef68771dce0998deaf",
+        "redOnParent": true,
+        "failure": "opening a new playground should leave exactly 1 codegen request in flight; 1 were sent and 0 are in flight",
+        "greenOnHead": true,
+        "head": "3a115f24e0df706ac8e044bb151fd67d160556f9",
+        "at": "2026-12-21"
+      },
+      {
+        "guard": "d0ef1bde3321a6eac733bfc0db6b4dee6846cfe7",
+        "parent": "d25cffa3da9fdb8399aa636037868814ad8e1dfd",
+        "redOnParent": true,
+        "failure": "leaving the playground mid-generation should abort its codegen request",
+        "greenOnHead": true,
+        "head": "3a115f24e0df706ac8e044bb151fd67d160556f9",
+        "at": "2026-12-21"
+      }
+    ]
+  },
   "models.broken-is-quarantined": {
     "module": "sha256:8cb197d860f127587297bacd72107c4fef05e6f28bb7472873539dddafb06918",
     "proofs": [
