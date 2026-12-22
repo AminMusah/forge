@@ -38,7 +38,8 @@ function Value({ children, count }: { children: React.ReactNode; count: React.Re
 /** Why a value isn't there. */
 const Missing = ({ children }: { children: React.ReactNode }) => <span className="text-xs text-muted-foreground">{children}</span>;
 
-const counted = (count: number, noun: "run" | "load" | "more run") => `${count.toLocaleString("en")} ${noun}${count === 1 ? "" : "s"}`;
+/** Only a benchmark ranks a model, so an ordinary use never shares its word. */
+const counted = (count: number, noun: "benchmark" | "more benchmark" | "use" | "load") => `${count.toLocaleString("en")} ${noun}${count === 1 ? "" : "s"}`;
 
 function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
   const isChat = taskSpec(task).surface === "chat";
@@ -48,28 +49,34 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
   const measured = (value: (speeds: NonNullable<Row["speeds"]>) => number | null, format: (value: number) => string) =>
     function MeasuredCell({ speeds }: Row) {
       const shown = speeds && value(speeds);
-      if (shown) return <Value count={counted(speeds.runs, "run")}>{format(shown)}</Value>;
-      return <Missing>{hasStandardRun ? `${speeds?.runs ?? 0} of ${ENOUGH_RUNS} runs` : "No standard run"}</Missing>;
+      if (shown) return <Value count={counted(speeds.runs, "benchmark")}>{format(shown)}</Value>;
+      return <Missing>{hasStandardRun ? `${speeds?.runs ?? 0} of ${ENOUGH_RUNS} benchmarks` : "No benchmark"}</Missing>;
+    };
+  /** A second number of the same benchmarks, whose count the speed already gives. */
+  const alsoMeasured = (value: (speeds: NonNullable<Row["speeds"]>) => number | null, format: (value: number) => string) =>
+    function AlsoMeasuredCell({ speeds }: Row) {
+      const shown = speeds && value(speeds);
+      return shown ? <span className="font-medium tabular-nums">{format(shown)}</span> : <Missing>Not yet</Missing>;
     };
 
   const typical: Column = {
     name: "Real use",
     note: "typical, not ranked",
     cell: ({ model: { typical } }) => {
-      if (!typical?.tries) return <Missing>No runs yet</Missing>;
-      // Past five runs, fewer than five had a speed, and "6 of 5 runs" would explain nothing.
-      if (!typical.speed) return <Missing>{typical.tries < ENOUGH_RUNS ? `${typical.tries} of ${ENOUGH_RUNS} runs` : `${typical.runs} of ${ENOUGH_RUNS} timed`}</Missing>;
-      return <Value count={counted(typical.runs, "run")}>{show(typical.speed)}</Value>;
+      if (!typical?.tries) return <Missing>No uses yet</Missing>;
+      // Past five uses, fewer than five had a speed, and "6 of 5 uses" would explain nothing.
+      if (!typical.speed) return <Missing>{typical.tries < ENOUGH_RUNS ? `${typical.tries} of ${ENOUGH_RUNS} uses` : `${typical.runs} of ${ENOUGH_RUNS} timed`}</Missing>;
+      return <Value count={counted(typical.runs, "use")}>{show(typical.speed)}</Value>;
     },
   };
   const reliability: Column = {
     name: "Works",
     note: "how often",
     cell: ({ reliability, model }) => {
-      if (!reliability) return <Missing>{model.runs > model.loads ? `${model.runs} of ${ENOUGH_LOADS} runs` : `${model.loads} of ${ENOUGH_LOADS} loads`}</Missing>;
+      if (!reliability) return <Missing>{model.runs > model.loads ? `${model.runs} of ${ENOUGH_LOADS} tries` : `${model.loads} of ${ENOUGH_LOADS} loads`}</Missing>;
       const { worked, total, of } = reliability;
       // Rounded down: 199 of 200 is not "100%".
-      return <Value count={`of ${counted(total, of === "loads" ? "load" : "run")}`}>{Math.floor((100 * worked) / total)}%</Value>;
+      return <Value count={of === "loads" ? `of ${counted(total, "load")}` : `of ${total.toLocaleString("en")} tries`}>{Math.floor((100 * worked) / total)}%</Value>;
     },
   };
 
@@ -77,8 +84,8 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
   return {
     speed: { name: "Writes", note: "tokens/s", cell: measured((s) => s.speed, rate) },
     others: [
-      { name: "Reads", note: "tokens/s", cell: measured((s) => s.prefillTokensPerSecond, rate) },
-      { name: "First token", note: "wait", cell: measured((s) => s.ttftMs, duration) },
+      { name: "Reads", note: "tokens/s", cell: alsoMeasured((s) => s.prefillTokensPerSecond, rate) },
+      { name: "First token", note: "wait", cell: alsoMeasured((s) => s.ttftMs, duration) },
       typical,
       reliability,
     ],
@@ -87,7 +94,7 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
 
 function Rank({ standing, speeds, hasStandardRun }: Row & { hasStandardRun: boolean }) {
   if (standing.kind === "too-few-runs" && hasStandardRun) {
-    return <Missing>{counted(ENOUGH_RUNS - (speeds?.runs ?? 0), "more run")} to rank</Missing>;
+    return <Missing>{counted(ENOUGH_RUNS - (speeds?.runs ?? 0), "more benchmark")} to rank</Missing>;
   }
   if (standing.kind !== "ranked") return <Missing>Not ranked</Missing>;
   const { first, last } = standing;
@@ -170,7 +177,7 @@ function ModelRows({
             </span>
           )}
         </th>
-        <td className="py-stack-sm @3xl:pr-4">{speed.cell(row)}</td>
+        <td className="py-stack-sm @3xl:pr-4 @3xl:whitespace-nowrap">{speed.cell(row)}</td>
         {others.map((column) => (
           <td key={column.name} className={`${WIDE} py-stack-sm pr-4`}>
             {column.cell(row)}
@@ -223,7 +230,7 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
             {[speed, ...others].map((column) => (
               <th key={column.name} scope="col" className={column === speed ? "w-28 pb-stack-xs font-medium @3xl:w-auto @3xl:pr-4" : `${WIDE} pr-4 pb-stack-xs font-medium`}>
                 <span className="block text-foreground">{column.name}</span>
-                <span className="block font-normal">{column.note}</span>
+                <span className="block font-normal @3xl:whitespace-nowrap">{column.note}</span>
               </th>
             ))}
             <th scope="col" className={`${WIDE} pb-stack-xs`}>
@@ -261,24 +268,25 @@ function Legend({ task, isChat, ranking, complete }: { task: HfTask; isChat: boo
       {isChat && <p>Writes is the speed of the reply, and what the rank goes by. Reads is the speed through your prompt. First token is the wait before the reply starts.</p>}
       {workloadFor(task) ? (
         <p>
-          Ranks come only from standard runs, which give every model the same input. A model needs {ENOUGH_RUNS}{" "}
-          runs to get one. Real use is the middle speed on whatever each model was given, so it isn&apos;t ranked. It
-          leaves out the first run after a model loads, which is always slow. Yours is
+          Ranks come only from Benchmark on my device, which gives every model the same input. A model needs{" "}
+          {ENOUGH_RUNS} benchmarks to get one, and each browser can share one a day per model. Using a model never changes
+          its rank: that counts as real use, the middle speed on whatever each model was given. Real use leaves out the
+          first use after a model loads, which is always slow. Yours is
           your last benchmark of that model, kept in this browser only.
         </p>
       ) : (
-        <p>No one input works for every model of this task, so it has no standard run and nothing here is ranked.</p>
+        <p>No one input works for every model of this task, so it has no benchmark and nothing here is ranked.</p>
       )}
       <p>A rank like 1–3 means too close to call: speeds within 25% of each other aren&apos;t put in order, because repeats on one laptop differed by up to that much.</p>
-      <p>The small numbers count runs or loads. Several can come from the same computer, so treat a low count as a hint.</p>
+      <p>The small numbers count benchmarks, uses or loads. Several can come from the same computer, so treat a low count as a hint.</p>
       <p>
-        Works is the share of loads that succeeded, or of runs when those fail more often. It takes {ENOUGH_LOADS}{" "}
-        loads or runs to show. Low reliability means the counts don&apos;t yet show that the model works at least 80% of the time. Those models are listed last,
+        Works is the share of loads that succeeded, or of tries (uses and benchmarks) when those fail more often. It takes{" "}
+        {ENOUGH_LOADS} loads or tries to show. Low reliability means the counts don&apos;t yet show that the model works at least 80% of the time. Those models are listed last,
         without a rank.
       </p>
       <p>
         Every number is from transformers.js {transformers}
-        {workload && ` and the ${workload} standard run`}.{outdated > 0 && ` ${outdated === 1 ? "One result" : `${outdated} results`} from older versions ${outdated === 1 ? "is" : "are"} left out.`}
+        {workload && ` and the ${workload} benchmark`}.{outdated > 0 && ` ${outdated === 1 ? "One result" : `${outdated} results`} from older versions ${outdated === 1 ? "is" : "are"} left out.`}
         {!complete && " This group has more results than fit here, so the least measured are left out."}
       </p>
     </section>

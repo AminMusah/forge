@@ -114,13 +114,13 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     await page.goto(board);
     // The store keeps a speed to within 2%, so 90 reads 89.
     const start = [
-      ["1", "org/clearly-fastest", "60 6 runs"],
-      ["2–3 2 to 3", QWEN, "20 7 runs"],
-      ["2–3 2 to 3", "org/near-tie", "23 5 runs"],
-      ["4", "org/firefox-only", "5.1 5 runs"],
-      ["1 more run to rank", "org/four-runs", "4 of 5 runs"],
-      ["5 more runs to rank", "org/old-workload", "0 of 5 runs"],
-      ["Not ranked", "org/breaks", "89 6 runs"],
+      ["1", "org/clearly-fastest", "60 6 benchmarks"],
+      ["2–3 2 to 3", QWEN, "20 7 benchmarks"],
+      ["2–3 2 to 3", "org/near-tie", "23 5 benchmarks"],
+      ["4", "org/firefox-only", "5.1 5 benchmarks"],
+      ["1 more benchmark to rank", "org/four-runs", "4 of 5 benchmarks"],
+      ["5 more benchmarks to rank", "org/old-workload", "0 of 5 benchmarks"],
+      ["Not ranked", "org/breaks", "89 6 benchmarks"],
     ];
     await until(rows, start, "the visitor's own group, ranked");
     const asked = store.state.asked.filter(({ path }) => path.endsWith("forGroup"));
@@ -130,9 +130,9 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     assert.match(await rowOf("org/breaks").innerText(), /Low reliability/);
     assert.match(await rowOf("org/breaks").innerText(), /56% of 25 loads/);
     assert.equal(await table.getByText("Low reliability").count(), 1, "a reliable or unknown model is flagged");
-    assert.match(await rowOf("org/four-runs").innerText(), /1 of 5 runs\s+5 of 20 runs/, "the first reply after a load is missing from real use");
+    assert.match(await rowOf("org/four-runs").innerText(), /1 of 5 uses\s+5 of 20 tries/, "the first reply after a load is missing from real use");
     assert.match(await rowOf(QWEN).innerText(), /q4 · WebGPU · 756MB download/);
-    assert.match(await rowOf(QWEN).innerText(), /30\d 8 runs/, "real use is missing");
+    assert.match(await rowOf(QWEN).innerText(), /30\d 8 uses/, "real use is missing");
     assert.match(await rowOf(QWEN).innerText(), /100% of 30 loads/);
     assert.match(await rowOf(QWEN).innerText(), /Yours: 17 tokens\/s/, "the visitor's own result is missing");
     assert.equal(await table.getByText("Yours:").count(), 1, "a result from another transformers.js is shown as comparable");
@@ -140,30 +140,31 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     assert.ok(await table.getByRole("columnheader", { name: "Real use typical, not ranked" }).isVisible(), "real-use speed looks ranked");
     const words = await page.locator("body").innerText();
     assert.match(words, /speeds within 25% of each other aren't put in order/);
-    assert.match(words, /transformers\.js 4\.2\.0 and the chat-v1 standard run\. One result from older versions is left out\./);
-    assert.match(words, /needs 5 runs to get one/);
+    assert.match(words, /transformers\.js 4\.2\.0 and the chat-v1 benchmark\. One result from older versions is left out\./);
+    assert.match(words, /needs 5 benchmarks to get one/);
+    assert.match(words, /Using a model never changes its rank/);
     assert.ok(!/\d+ (people|users|visitors|devices)/.test(words), "a count of runs is called something else");
 
     await store.write(standardChat("org/four-runs", 200, 1));
-    await until(async () => (await rows())[0], ["1", "org/four-runs", "203 5 runs"], "a fifth run didn't show without a reload");
+    await until(async () => (await rows())[0], ["1", "org/four-runs", "203 5 benchmarks"], "a fifth run didn't show without a reload");
 
     await pick("Browser", "Firefox");
-    await until(rows, [["1", "org/firefox-only", "5.1 5 runs"]], "the browser filter");
+    await until(rows, [["1", "org/firefox-only", "5.1 5 benchmarks"]], "the browser filter");
     await pick("System", "macOS");
-    await page.getByRole("heading", { name: "No runs match these filters" }).waitFor();
+    await page.getByRole("heading", { name: "No results match these filters" }).waitFor();
     await page.getByRole("button", { name: "Clear filters" }).click();
     await until(async () => (await rows()).length, start.length, "clearing the filters");
     await pick("System", "Linux");
-    await until(rows, [["1", "org/firefox-only", "5.1 5 runs"]], "the system filter");
+    await until(rows, [["1", "org/firefox-only", "5.1 5 benchmarks"]], "the system filter");
     await pick("System", "All systems");
 
     await pick("GPU group", "apple metal-3 GPUs");
-    await until(rows, [["1", "org/on-apple", "79 5 runs"]], "another group with data");
+    await until(rows, [["1", "org/on-apple", "79 5 benchmarks"]], "another group with data");
     assert.equal(await table.getByText("Yours:").count(), 0, "the visitor's result is shown for a GPU it wasn't measured on");
     await pick("Task", "Image Segmentation");
     await page.getByRole("heading", { name: "No Image Segmentation results on apple metal-3 GPUs yet" }).waitFor();
     await page.getByRole("button", { name: "Show my GPU group" }).click();
-    await until(rows, [["1", "Xenova/segformer-b0-finetuned-ade-512-512", "41 ms 5 runs"], ["2", "org/slower-segmenter", "1.5 s 5 runs"]], "a playground task ranks the shortest time first");
+    await until(rows, [["1", "Xenova/segformer-b0-finetuned-ade-512-512", "41 ms 5 benchmarks"], ["2", "org/slower-segmenter", "1.5 s 5 benchmarks"]], "a playground task ranks the shortest time first");
 
     await page.getByRole("button", { name: "Task:" }).focus();
     await page.keyboard.press("Enter");
