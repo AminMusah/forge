@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { importApp } from "../harness.mjs";
 import { captioningRepoFiles, stubHubRepo } from "../trap.mjs";
-import { recordWorker, workerTraffic } from "../worker-traffic.mjs";
+import { endedJob, recordWorker, workerTraffic } from "../worker-traffic.mjs";
 
 export const id = "chat.silence-is-not-a-failed-model";
 export const feature = "chat";
@@ -23,6 +23,8 @@ export const files = [
 export const asserts =
   "Dictating with nobody speaking tells the user no speech was heard and what to try, and the job ends as no-speech rather than as a failure of the model";
 export const timeoutMs = 5 * 60_000;
+
+const WAIT = { timeout: 120_000 };
 
 /** A GPU the microphone button can find, though every model runs on the CPU, and a microphone that hums. */
 function machine() {
@@ -53,13 +55,17 @@ export async function run({ page, context, evidence, stub }) {
     modelId: model.id,
     messages: [],
   });
+  // next dev compiles the worker when the first job needs it, and the Fast Refresh that follows drops a recording.
   await page.goto("/c/verify-dictation?forge-device=wasm");
+  await page.getByRole("button", { name: "Voice input" }).click();
+  await endedJob(page, 0, WAIT);
+  await page.reload();
 
   await page.getByRole("button", { name: "Voice input" }).click();
   await page.getByRole("button", { name: "Stop recording" }).waitFor();
   await page.waitForTimeout(1_500);
   await page.getByRole("button", { name: "Stop recording" }).click();
-  await page.waitForFunction(() => window.__verifyWorker.jobs().some((job) => job.type === "transcribe" && job.endedAt), null, { timeout: 120_000 });
+  await page.waitForFunction(() => window.__verifyWorker.jobs().some((job) => job.type === "transcribe" && job.endedAt), null, WAIT);
   const { answers } = (await workerTraffic(page)).find(({ request }) => request.type === "transcribe");
   const ending = answers.at(-1);
   const toast = await page.locator("[data-sonner-toast]").first().innerText();
