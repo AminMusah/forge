@@ -2,10 +2,8 @@ import { create } from "zustand";
 
 import { callApi } from "@/lib/api/client";
 import type { ProviderRoutes } from "@/lib/api/routes";
-import {
-  isLocalBaseURL,
-  verifyLocalConnection,
-} from "@/lib/connection";
+import { isLocalBaseURL } from "@/lib/connection";
+import { verifyLocalConnection } from "@/lib/deployment/client";
 import { DETACHED } from "@/lib/lifetime";
 
 /**

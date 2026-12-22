@@ -52,7 +52,7 @@ Three optional connections, each stored in an httpOnly cookie:
 
 No accounts, no database, and nothing you type is collected. The hosted site counts page views with
 Vercel Web Analytics, which is cookieless. A local Ollama works only when you run Forge on your own
-machine.
+machine with `pnpm dev`.
 
 ## Deploying
 

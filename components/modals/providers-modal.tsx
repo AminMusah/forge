@@ -21,9 +21,8 @@ import { retryPendingConversations } from "@/lib/conversation";
 import {
   PROVIDER_PRESETS,
   isLocalBaseURL,
-  listLocalModels,
-  localProvidersAvailable,
 } from "@/lib/connection";
+import { listLocalModels, useLocalEndpoints } from "@/lib/deployment/client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -40,12 +39,7 @@ export function ProvidersModal() {
   const chat = useChatProviderStore();
   const codegen = useCodegenProviderStore();
 
-  // Resolved after mount, not during render: localProvidersAvailable() reads
-  // window, so an SSR'd `false` and a client `true` would be a hydration
-  // mismatch. Starting false also fails safe — we hide a working provider for a
-  // frame rather than advertising a broken one.
-  const [allowLocal, setAllowLocal] = React.useState(false);
-  React.useEffect(() => setAllowLocal(localProvidersAvailable()), []);
+  const allowLocal = useLocalEndpoints();
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
@@ -73,7 +67,7 @@ export function ProvidersModal() {
             blurb={
               allowLocal
                 ? "Chat against your own OpenAI-compatible model — a local Ollama, or a proprietary model as a baseline. Or just pick a Hugging Face model above."
-                : "Chat against your own OpenAI-compatible model, or just pick a Hugging Face model above. Local providers like Ollama only work when you run Forge on your own machine."
+                : "Chat against your own OpenAI-compatible model, or just pick a Hugging Face model above. Local providers like Ollama only work when you run Forge on your own machine with pnpm dev."
             }
             allowLocal={allowLocal}
             hasProvider={chat.hasProvider}
@@ -187,7 +181,7 @@ interface ConnectionSectionProps {
   title: string;
   purpose: string;
   blurb: string;
-  /** False on a hosted deploy, where a localhost endpoint is unreachable. */
+  /** Whether to offer localhost endpoints: useLocalEndpoints(). */
   allowLocal: boolean;
   hasProvider: boolean | null;
   storedBaseURL: string | null;

@@ -10,7 +10,8 @@ import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { forgetModel, isBroken, useCatalog, useLearned } from "@/hooks/use-model-store";
 import { formatBytes, listDownloads, removeDownload } from "@/lib/browser-models";
-import { isLocalBaseURL, localProvidersAvailable } from "@/lib/connection";
+import { isLocalBaseURL } from "@/lib/connection";
+import { useLocalEndpoints } from "@/lib/deployment/client";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { openLabel } from "@/lib/tasks";
@@ -51,16 +52,14 @@ export default function DownloadedPage() {
   const [browser, setBrowser] = React.useState<Entry[] | null>(null);
   const [ollama, setOllama] = React.useState<Entry[] | null>(null);
 
-  // Resolved after mount to keep SSR and hydration in agreement — see
-  // localProvidersAvailable. False on a deploy, where Ollama is unreachable and
-  // Providers doesn't offer it, so the whole section would be a dead end.
-  const [allowLocal, setAllowLocal] = React.useState(false);
-  React.useEffect(() => setAllowLocal(localProvidersAvailable()), []);
+  const allowLocal = useLocalEndpoints();
 
-  // The Ollama endpoint rides whichever configured connection is local.
+  // The Ollama endpoint rides whichever configured connection is local. The
+  // stored one can be out of reach: localhost cookies are shared across ports,
+  // so `next start` sees what `next dev` saved.
   const localBase = React.useMemo(
-    () => [chatBase, codegenBase].find((b) => b && isLocalBaseURL(b)) ?? null,
-    [chatBase, codegenBase]
+    () => (allowLocal && [chatBase, codegenBase].find((b) => b && isLocalBaseURL(b))) || null,
+    [allowLocal, chatBase, codegenBase]
   );
 
   // The connection cookies are httpOnly, so ask the server what's set.

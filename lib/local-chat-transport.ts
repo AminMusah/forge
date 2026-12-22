@@ -10,7 +10,7 @@ import {
 } from "ai";
 
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import { classify } from "@/lib/forge-error";
+import { localFailure } from "@/lib/deployment/client";
 import { reasoningMiddleware, withoutReasoning } from "@/lib/reasoning";
 
 /**
@@ -59,7 +59,7 @@ export class LocalChatTransport implements ChatTransport<UIMessage> {
     return toUIMessageStream({
       stream: result.stream,
       sendReasoning: true,
-      onError: (error) => classify(error, "local-endpoint").message,
+      onError: (error) => localFailure(error).message,
     });
   }
 

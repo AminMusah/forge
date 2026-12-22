@@ -38,12 +38,9 @@ test("fromWire trusts only bodies carrying Forge's marker", () => {
   assert.equal(ForgeError.fromWire({ forge: 1, code: "not-a-code", detail: "x" }, 502).code, "edge-rejected");
 });
 
-test("a local server's wording becomes a next step, and an unreachable one on a hosted page says why", () => {
+test("a local server's wording becomes a next step", () => {
   assert.equal(classify(new Error('model "llama3" not found, try pulling it first'), "local-endpoint").code, "model-not-installed");
-  // Node has no window, so the page counts as hosted: loopback is out of reach there.
-  const hosted = classify(new TypeError("Failed to fetch"), "local-endpoint");
-  assert.equal(hosted.code, "local-when-hosted");
-  assert.doesNotMatch(hosted.message, /Ollama running/);
+  assert.match(classify(new TypeError("Failed to fetch"), "local-endpoint").message, /Ollama running/);
 });
 
 test("a provider failure from the AI SDK reads its status and what the provider's body said", async () => {

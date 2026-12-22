@@ -1,7 +1,5 @@
 import { APICallError } from "ai";
 
-import { LOCAL_ENDPOINT_WHEN_HOSTED, localProvidersAvailable } from "@/lib/connection";
-
 /**
  * Forge's one failure vocabulary. A failure gets its code where it is thrown
  * (or in classify(), when a library only reports text), and every reader
@@ -91,7 +89,11 @@ const FAILURES: Record<FailureCode, Failure> = {
   "hf-unreachable": { copy: "Could not reach Hugging Face. Check your connection.", quarantines: false },
   "endpoint-refused": { quarantines: false },
   "endpoint-unverified": { quarantines: false },
-  "local-when-hosted": { copy: LOCAL_ENDPOINT_WHEN_HOSTED, quarantines: false },
+  // Never mentions OLLAMA_ORIGINS: the user can't act on that advice here.
+  "local-when-hosted": {
+    copy: "A localhost endpoint isn't reachable from a hosted Forge — run a browser model, or bring a cloud provider.",
+    quarantines: false,
+  },
   "local-unreachable": { copy: "Couldn't reach the local server. Is Ollama running?", quarantines: false },
   "model-not-installed": {
     copy: "That model isn't installed on your local server. Pull it (for Ollama, `ollama pull <model id>`) or pick another from the list.",
@@ -178,9 +180,6 @@ export function classify(error: unknown, origin: ErrorOrigin): ForgeError {
   // the same worker would fail the same way.
   if (origin === "ort" && error instanceof WebAssembly.RuntimeError) return new ForgeError("runtime-trap", detail);
   const code = PATTERNS[origin].find(([, pattern]) => pattern.test(detail))?.[0] ?? "unknown";
-  // A hosted page can't reach loopback at all, so "is Ollama running?" would
-  // send the user off to fix something that isn't broken (6e14514).
-  if (code === "local-unreachable" && !localProvidersAvailable()) return new ForgeError("local-when-hosted", detail);
   return new ForgeError(code, detail);
 }
 

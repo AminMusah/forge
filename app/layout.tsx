@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Raleway } from "next/font/google";
 import "./globals.css";
+import { policy } from "@/lib/deployment/server";
 import { cn } from "@/lib/utils";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { ModalProvider } from "@/components/modals/modal-provider";
@@ -40,6 +41,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      {...policy.pageAttributes}
       suppressHydrationWarning
       className={cn(
         "h-full",

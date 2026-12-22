@@ -2,7 +2,8 @@ import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { api } from "@/lib/api/client";
 import type { RequestOf, routes } from "@/lib/api/routes";
 import { playgroundContract } from "@/lib/tasks";
-import { ForgeError, classify } from "@/lib/forge-error";
+import { localFailure } from "@/lib/deployment/client";
+import { ForgeError } from "@/lib/forge-error";
 import {
   buildCodegenPrompt,
   extractCode,
@@ -86,7 +87,7 @@ async function requestLocal(
   } catch (error) {
     // Let a stop surface as-is so the caller can tell "stopped" from "failed".
     if (signal.aborted) throw error;
-    throw classify(error, "local-endpoint");
+    throw localFailure(error);
   }
   const code = extractCode(text);
   if (!code) throw new ForgeError("no-code");
