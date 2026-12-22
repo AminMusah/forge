@@ -12,7 +12,6 @@ export const files = [
   "app/models/downloaded/**",
   "app/layout.tsx",
   "lib/connection.ts",
-  "lib/connection-policy.ts",
   "lib/deployment/**",
   "scripts/verify/providers.mjs",
 ];

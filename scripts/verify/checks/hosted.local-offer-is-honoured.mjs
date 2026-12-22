@@ -14,7 +14,6 @@ export const files = [
   "app/layout.tsx",
   "hooks/use-provider-store.ts",
   "lib/connection.ts",
-  "lib/connection-policy.ts",
   "lib/deployment/**",
   "lib/provider-route.ts",
   "scripts/verify/providers.mjs",

@@ -77,8 +77,8 @@ export default [
     rules: { "forge/no-raw-abort-controller": "error" },
   },
   {
-    // lib/deployment owns the answer, and lib/connection-policy.ts is its address guard.
-    ignores: ["lib/deployment/**", "lib/connection-policy.ts"],
+    // lib/deployment owns the answer.
+    ignores: ["lib/deployment/**"],
     rules: { "forge/no-env-branching": "error", "forge/endpoint-via-policy": "error" },
   },
   {

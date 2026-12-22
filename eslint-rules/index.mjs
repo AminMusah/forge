@@ -78,8 +78,8 @@ const forge = {
     }),
     "endpoint-via-policy": restricted({
       selector: [
-        "ImportDeclaration[source.value=/^(@ai-sdk\\/openai-compatible|@\\/lib\\/connection-policy)$/]",
-        "ImportExpression[source.value=/^(@ai-sdk\\/openai-compatible|@\\/lib\\/connection-policy)$/]",
+        'ImportDeclaration[source.value="@ai-sdk/openai-compatible"]',
+        'ImportExpression[source.value="@ai-sdk/openai-compatible"]',
       ].join(", "),
       message:
         "Reach a user's endpoint through lib/deployment. A model built with createOpenAICompatible directly skips the address guard and the redirect refusal, which is how chat and codegen kept calling unchecked addresses after the save route was guarded (9bb56d0). On the server, use policy.endpointModel(connection, name), policy.fetchEndpoint and policy.assertReachable from \"@/lib/deployment/server\". In the browser, use localModel(baseURL, modelId) from \"@/lib/deployment/client\".",
