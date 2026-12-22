@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 
 import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
+import { convexToJson } from "convex/values";
 
 import { HARNESS_ROOT, HOSTED_HOST, ROOT, build, buildState, findPort, importApp, killTree } from "./harness.mjs";
 
@@ -60,6 +61,91 @@ export async function standIns({ hub }) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const stored = () => t.run(async (ctx) => ({ runs: await ctx.db.query("runs").collect(), summaries: await ctx.db.query("summaries").collect() }));
   return { url: `http://127.0.0.1:${server.address().port}`, seen, outage, stored, close: () => server.close() };
+}
+
+/** Convex's timestamps travel as base64 of 8 little-endian bytes. */
+const timestamp = (n) => {
+  const bytes = Buffer.alloc(8);
+  bytes.writeBigUInt64LE(BigInt(n));
+  return bytes.toString("base64");
+};
+
+/**
+ * A Convex deployment for the pages of `context` that subscribe to `url`. It
+ * speaks the client's sync protocol and answers with the app's own functions,
+ * run in memory. `write` stores records as /api/runs does and updates every open
+ * page. `state.failing` makes queries throw, and `down()` drops the connection
+ * and refuses new ones until `up()`.
+ */
+export async function liveStore(context, url) {
+  const { t } = await convexInMemory();
+  const state = { failing: false, connections: 0, asked: [] };
+  const open = new Set();
+  let refusing = false;
+
+  await context.routeWebSocket(new RegExp(`^${url.replace("https:", "wss:").replaceAll(".", "\\.")}/api/[^/]+/sync$`), (socket) => {
+    if (refusing) return void socket.close({ code: 1001 });
+    state.connections++;
+    const queries = new Map();
+    let version = { querySet: 0, identity: 0, ts: timestamp(0) };
+    let clock = 0;
+    const connection = { socket, send: Promise.resolve() };
+    const answer = async (querySet, ids) => {
+      const modifications = await Promise.all(
+        ids.map(async (queryId) => {
+          const { path, args } = queries.get(queryId);
+          const common = { queryId, logLines: [], journal: null };
+          try {
+            if (state.failing) throw new Error("the store is failing");
+            return { type: "QueryUpdated", ...common, value: convexToJson(await t.query(makeFunctionReference(path), args)) };
+          } catch (error) {
+            return { type: "QueryFailed", ...common, errorMessage: String(error), errorData: null };
+          }
+        })
+      );
+      const endVersion = { ...version, querySet, ts: timestamp(++clock) };
+      socket.send(JSON.stringify({ type: "Transition", startVersion: version, endVersion, modifications }));
+      version = endVersion;
+    };
+    // One at a time: each transition starts at the version the last one ended at.
+    const queue = (work) => (connection.send = connection.send.then(work));
+    connection.refresh = () => queue(() => answer(version.querySet, [...queries.keys()]));
+    socket.onMessage((message) => {
+      const { type, newVersion, modifications } = JSON.parse(message);
+      if (type !== "ModifyQuerySet") return;
+      queue(() => {
+        const added = [];
+        for (const change of modifications) {
+          if (change.type === "Remove") queries.delete(change.queryId);
+          else {
+            queries.set(change.queryId, { path: change.udfPath, args: change.args[0] });
+            state.asked.push({ path: change.udfPath, args: change.args[0] });
+            added.push(change.queryId);
+          }
+        }
+        return answer(newVersion, added);
+      });
+    });
+    socket.onClose(() => open.delete(connection));
+    open.add(connection);
+  });
+
+  const refresh = () => Promise.all([...open].map((connection) => connection.refresh()));
+  return {
+    state,
+    open: () => open.size,
+    refresh,
+    async write(records) {
+      for (const record of records) await t.mutation(makeFunctionReference("runs:add"), { secret: SECRET, record });
+      await refresh();
+    },
+    down() {
+      refusing = true;
+      for (const { socket } of open) socket.close({ code: 1001 });
+      open.clear();
+    },
+    up: () => (refusing = false),
+  };
 }
 
 /** The checkout's production build on its own port, with this environment and its Hub requests sent to `hubURL`. */

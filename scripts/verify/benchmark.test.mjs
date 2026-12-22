@@ -216,7 +216,27 @@ test("nothing the public can call returns a raw record or the time it arrived", 
   const { modules } = await convexInMemory();
   const exported = await Promise.all(Object.keys(modules).filter((file) => !file.includes("_generated")).map(async (file) => Object.entries(await modules[file]())));
   const callable = exported.flat().filter(([, value]) => value?.isPublic).map(([name]) => name);
-  assert.deepEqual(callable.sort(), ["add", "forGroup"], "a new public function needs its own look at what it returns");
+  assert.deepEqual(callable.sort(), ["add", "forGroup", "groups"], "a new public function needs its own look at what it returns");
+});
+
+test("the GPU groups of a task are listed once each, however many runs they have, and never more than 200", async () => {
+  const t = await store();
+  const groupsOf = (task) => t.query(api.leaderboard.groups, { task });
+  assert.deepEqual(await groupsOf("image-segmentation"), { complete: true, groups: [] });
+  const apple = { vendor: "apple", architecture: "metal-3" };
+  const unnamed = { vendor: null, architecture: null };
+  for (const gpu of [INTEL, apple, unnamed]) for (const modelId of ["org/a", "org/b"]) for (let i = 0; i < 2; i++) await write(t, playgroundRun({ gpu, modelId }));
+  await write(t, playgroundRun({ gpu: null, device: "wasm" }));
+  await write(t, chatRun({ gpu: { vendor: "amd", architecture: "rdna-3" } }));
+  assert.deepEqual(await groupsOf("image-segmentation"), { complete: true, groups: [unnamed, apple, INTEL, null] });
+  assert.deepEqual((await groupsOf("text-generation")).groups, [{ vendor: "amd", architecture: "rdna-3" }]);
+
+  await t.run(async (ctx) => {
+    const { _id, _creationTime, ...summary } = await ctx.db.query("summaries").first();
+    for (let i = 0; i < 205; i++) await ctx.db.insert("summaries", { ...summary, key: `${i}`, task: "translation", gpuGroup: `v${i}/a` });
+  });
+  const crowded = await groupsOf("translation");
+  assert.deepEqual([crowded.complete, crowded.groups.length], [false, 200]);
 });
 
 test("one read of a crowded group is bounded, keeps the best-measured models and says it left some out", async () => {

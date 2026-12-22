@@ -12,6 +12,7 @@ const ROUTES = [
   "/",
   "/models",
   "/models/downloaded",
+  "/benchmark",
   "/c/verify-unknown-chat",
   "/p?task=object-detection&model=Xenova/detr-resnet-50",
 ];
