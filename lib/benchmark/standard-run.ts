@@ -1,5 +1,5 @@
 import { decodeToMono16k } from "@/lib/audio";
-import { share } from "@/lib/benchmark/share-runs";
+import { shareBenchmark, type Sharing } from "@/lib/benchmark/share-runs";
 import { workloadFor, type StandardWork } from "@/lib/benchmark/workloads";
 import {
   generate,
@@ -49,8 +49,7 @@ export interface BenchmarkResult {
   measured: Measured;
   device: JobReport["spec"]["device"];
   gpu: GpuAdapter | null;
-  /** Whether the community benchmark has the record. */
-  shared: Promise<boolean>;
+  sharing: Promise<Sharing>;
 }
 
 type WorkedStats = NonNullable<Extract<JobReport["outcome"], { result: "worked" }>["stats"]>;
@@ -169,10 +168,10 @@ export async function runBenchmark(
 
     const measured = medianRun(runs);
     const report: JobReport = { ...(last as unknown as JobReport), outcome: { result: "worked", stats: { ...measured, load } } };
-    return { measured: measured as Measured, device: report.spec.device, gpu, shared: share(report) };
+    return { measured: measured as Measured, device: report.spec.device, gpu, sharing: shareBenchmark(report) };
   } catch (error) {
     const report = last as JobReport | null;
-    if (!signal.aborted && report?.outcome.result === "failed") void share(report);
+    if (!signal.aborted && report?.outcome.result === "failed") void shareBenchmark(report);
     throw error;
   } finally {
     unsubscribe();

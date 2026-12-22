@@ -39,7 +39,7 @@ export const files = [
   "package.json",
 ];
 export const asserts =
-  "After a model's first load its benchmark is offered once and starts only when asked; a whole playground benchmark sends one standard record, the median of its five measured runs, and the person's next run is recorded as use; cancelling it, leaving the tab during a run or starting another job sends nothing for it; a model that fails sends one failure; with sharing off, under Global Privacy Control or without a store it shows its result and sends nothing. It fits 390 px in both themes and works from the keyboard";
+  "After a model's first load its benchmark is offered once and starts only when asked; a whole playground benchmark sends one standard record, the median of its five measured runs, and the person's next run is recorded as use; cancelling it, leaving the tab during a run or starting another job sends nothing for it; a second benchmark of a model within 24 hours says so and sends nothing, a failure included; a model that fails sends one failure, which doesn't stop a later result; with sharing off, under Global Privacy Control or without a store it shows its result and sends nothing. It fits 390 px in both themes and works from the keyboard";
 export const timeoutMs = 8 * 60_000;
 
 const GRAPH = "onnx/model_quantized.onnx";
@@ -113,6 +113,13 @@ export async function run({ page: home, context, evidence, stub }) {
       settled: () => dialog.getByRole("button", { name: "Done" }).waitFor({ timeout: 60_000 }),
     };
   };
+  /** Another tab writing the store, as the browser would tell this one: what was shared, that many hours ago. */
+  const sharedHoursAgo = (hours, ending = "worked", model = CHANNEL_MODEL) =>
+    home.evaluate(
+      ([ending, id, at]) =>
+        localStorage.setItem("forge-run-sharing", JSON.stringify({ state: { answer: "on", benchmarks: { [ending]: { [id]: at } } }, version: 1 })),
+      [ending, model.id, Date.now() - hours * 60 * 60_000]
+    );
   const sentBy = async (tab, act) => {
     const before = sent.length;
     await act();
@@ -171,10 +178,29 @@ export async function run({ page: home, context, evidence, stub }) {
   assert.equal(await first.offer.count(), 0, "the offer stays after it was taken");
   assert.deepEqual((await sentBy(first.tab, first.use)).map((r) => r.origin), [{ kind: "use" }], "a person's run after a benchmark");
 
+  const repeated = await sentBy(first.tab, async () => {
+    await first.openFromMenu();
+    await first.says(/already shared a benchmark of this model in the last 24 hours, so/, "the plan promises to share a second one");
+    await first.start();
+    await first.settled();
+    await first.says("Not shared, because this browser already shared a benchmark of this model in the last 24 hours.", "a second benchmark in a day");
+    await evidence.screenshot("shared-today", first.tab);
+    await first.dialog.getByRole("button", { name: "Done" }).click();
+  });
+  assert.deepEqual(repeated, [], "one browser sent two benchmarks of a model in a day");
+  assert.equal(await home.evaluate((id) => typeof JSON.parse(localStorage.getItem("forge-run-sharing")).state.benchmarks.worked[id], CHANNEL_MODEL.id), "number", "a reload would forget what was shared");
+  await sharedHoursAgo(23);
+  await first.openFromMenu();
+  await first.says(/already shared a benchmark/, "23 hours later");
+  await first.dialog.getByRole("button", { name: "Not now" }).click();
+  // From here on only what each case does can keep a record back.
+  await sharedHoursAgo(25);
+
   await first.tab.evaluate(() => (window.__slowMs = 700));
   /** Starts from the menu and returns once a measured run is under way. */
   const midRun = async (visitor) => {
     await visitor.openFromMenu();
+    await visitor.says(/^The result is shared with/, "the day's limit would hide what this case tests");
     await visitor.start();
     await visitor.status.filter({ hasText: "Measured run 2 of 5" }).waitFor({ timeout: 30_000 });
   };
@@ -227,9 +253,16 @@ export async function run({ page: home, context, evidence, stub }) {
     await failing.settled();
   });
   assert.deepEqual(failure.map((r) => [r.origin, r.outcome]), [[STANDARD, { result: "failed", phase: "run", code: "unknown" }]], "a model that fails its benchmark is one failure");
+  const failedAgain = await sentBy(failing.tab, async () => {
+    await failing.dialog.getByRole("button", { name: "Try again" }).click();
+    await failing.dialog.getByRole("button", { name: "Cancel" }).waitFor();
+    await failing.settled();
+  });
+  assert.deepEqual(failedAgain, [], "one browser sent the same failure twice in a day");
   await failing.tab.close();
 
   const loading = await visit(HELD_MODEL);
+  await sharedHoursAgo(1, "failed", HELD_MODEL);
   const away = await sentBy(loading.tab, async () => {
     await loading.openFromMenu();
     await loading.start();

@@ -75,7 +75,9 @@ browser, the browser sends one record:
 
 **Benchmark on my device**, in the model menu, runs a model on fixed input: one warm-up, then three
 replies of 128 tokens for a chat model or five runs for a playground model. It sends one record with
-the medians, or one failure if the model fails, and nothing if you cancel it. With sharing off it
+the medians, or one failure if the model fails, and nothing if you cancel it. Each browser shares at
+most one result and one failure per model in 24 hours, so that one person can't fill a ranking. It
+remembers that in its local storage and doesn't send it. With sharing off, or after that one, it
 still shows you the result.
 
 A record never holds your prompts, the model's output, your files, the text of an error or any

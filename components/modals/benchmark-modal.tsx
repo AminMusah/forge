@@ -8,9 +8,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { closeBenchmarkOffer } from "@/hooks/use-benchmark-offer-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import { useRunSharing } from "@/hooks/use-run-sharing-store";
+import { useBenchmarkSharedToday, useRunSharing } from "@/hooks/use-run-sharing-store";
 import { duration, rate } from "@/lib/benchmark/format";
 import { gpuName } from "@/lib/benchmark/gpu-group";
+import type { Sharing } from "@/lib/benchmark/share-runs";
 import { BenchmarkInterrupted, runBenchmark, type BenchmarkResult, type Interruption, type Step } from "@/lib/benchmark/standard-run";
 import { estimateMs, workloadFor, type StandardWork } from "@/lib/benchmark/workloads";
 import { useLatestRun } from "@/lib/lifetime";
@@ -136,6 +137,7 @@ function inWords(ms: number): string {
 function Plan({ model, work }: { model: Model; work: StandardWork }) {
   const perf = useModelPerfStore((s) => s.stats[model.id]);
   const status = useRunSharing();
+  const sharedToday = useBenchmarkSharedToday(model.id);
   const estimate = estimateMs(work, perf);
 
   return (
@@ -151,9 +153,11 @@ function Plan({ model, work }: { model: Model; work: StandardWork }) {
         Keep this tab in front until it is done.
       </p>
       <p className="text-muted-foreground">
-        {status === "on" || status === "unanswered"
-          ? "The result is shared with the community benchmark: the model, its speed, your GPU family, browser engine and operating system family. No identifier."
-          : "The result is not shared. It stays on this device."}
+        {status !== "on" && status !== "unanswered"
+          ? "The result is not shared. It stays on this device."
+          : sharedToday
+            ? "This browser already shared a benchmark of this model in the last 24 hours, so this result stays on this device."
+            : "The result is shared with the community benchmark: the model, its speed, your GPU family, browser engine and operating system family. No identifier."}
       </p>
     </Stack>
   );
@@ -196,7 +200,7 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
 
 const speed = (perSecond: number | null) => (perSecond === null ? "Not measured" : `${rate(perSecond)} tokens per second`);
 
-function Result({ result: { measured, device, gpu, shared }, work }: { result: BenchmarkResult; work: StandardWork }) {
+function Result({ result: { measured, device, gpu, sharing }, work }: { result: BenchmarkResult; work: StandardWork }) {
   const rows =
     measured.kind === "inference"
       ? [["One run", duration(measured.inferenceMs)]]
@@ -223,16 +227,18 @@ function Result({ result: { measured, device, gpu, shared }, work }: { result: B
       </dl>
       <p role="status" className="text-muted-foreground">
         <React.Suspense fallback="Sharing the result…">
-          <Shared shared={shared} />
+          <SharingLine sharing={sharing} />
         </React.Suspense>
       </p>
     </Stack>
   );
 }
 
-function Shared({ shared }: { shared: Promise<boolean> }) {
+function SharingLine({ sharing }: { sharing: Promise<Sharing> }) {
   const status = useRunSharing();
-  if (React.use(shared)) return "Shared with the community benchmark.";
+  const outcome = React.use(sharing);
+  if (outcome === "shared") return "Shared with the community benchmark.";
+  if (outcome === "shared-today") return "Not shared, because this browser already shared a benchmark of this model in the last 24 hours.";
   if (status === "off") return "Not shared, because sharing is turned off.";
   if (status === "refused-by-browser") return "Not shared, because your browser sends the Global Privacy Control signal.";
   if (status === "unavailable") return "Not shared. It stays on this device.";

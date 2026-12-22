@@ -1,4 +1,4 @@
-import { maySendRuns } from "@/hooks/use-run-sharing-store";
+import { markBenchmarkShared, maySendRuns, mayShareBenchmark } from "@/hooks/use-run-sharing-store";
 import { api } from "@/lib/api/client";
 import { subscribeJobs, webgpuAdapter, type JobReport } from "@/lib/browser-models";
 import { runRecord, type RunRecord } from "@/lib/browser-models/run-record";
@@ -39,6 +39,18 @@ export async function share(report: JobReport): Promise<boolean> {
   });
   lastPost = posted;
   return posted;
+}
+
+export type Sharing = "shared" | "shared-today" | "not-shared";
+
+/** Sends the record of a whole benchmark, unless this browser shared one of the model in the last day. */
+export async function shareBenchmark(report: JobReport): Promise<Sharing> {
+  const { modelId } = report.spec;
+  const ending = report.outcome.result === "failed" ? "failed" : "worked";
+  if (maySendRuns() && !mayShareBenchmark(modelId, ending)) return "shared-today";
+  if (!(await share(report))) return "not-shared";
+  markBenchmarkShared(modelId, ending);
+  return "shared";
 }
 
 /** Starts sending a record of every job of real use that ends. Returns the way to stop. A standard run sends its own, once. */

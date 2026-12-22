@@ -90,6 +90,11 @@ export async function run({ page, context, evidence, stub }) {
   assert.ok(said.includes(`${record.gpu.vendor} ${record.gpu.architecture}`), "the result doesn't name the device group");
 
   await dialog.getByRole("button", { name: "Close" }).first().click();
+  // Forget the day's one shared benchmark, so that only Cancel can keep the next record back.
+  await page.evaluate(() => {
+    localStorage.setItem("forge-run-sharing", JSON.stringify({ state: { answer: "on" }, version: 1 }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "forge-run-sharing" }));
+  });
   await start();
   await page.waitForFunction(() => window.__verifyWorker.jobs()[6]?.texts > 3, null, WAIT);
   await dialog.getByRole("button", { name: "Cancel" }).click();
