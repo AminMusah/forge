@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { test } from "node:test";
 
-import { convexTest } from "convex-test";
-
-import { HARNESS_ROOT, importApp } from "./harness.mjs";
+import { SECRET, convexInMemory } from "./benchmark-server.mjs";
+import { importApp } from "./harness.mjs";
 import { chatRun, playgroundRun } from "./run-record.mjs";
 
 const { runRecordSchema } = await importApp("lib/browser-models/run-record.ts");
@@ -13,18 +10,6 @@ const { implausible } = await importApp("lib/benchmark/plausible.ts");
 const { FAILURE_CODES } = await importApp("lib/forge-error.ts");
 const { tallyOf, mergeTallies, medianOf, countOf } = await importApp("convex/summary.ts");
 const { api } = await importApp("convex/_generated/api.ts");
-const { default: schema } = await importApp("convex/schema.ts");
-
-const SECRET = "a-secret-only-the-server-and-convex-know";
-process.env.BENCHMARK_WRITE_SECRET = SECRET;
-
-const modules = Object.fromEntries(
-  fs
-    .readdirSync(path.join(HARNESS_ROOT, "convex"), { recursive: true })
-    .filter((file) => file.endsWith(".ts"))
-    .map((file) => file.replaceAll("\\", "/"))
-    .map((file) => [`./${file}`, () => importApp(`convex/${file}`)])
-);
 
 const failed = (phase, code = "unknown") => ({ outcome: { result: "failed", phase, code } });
 const standard = (workload) => ({ origin: { kind: "standard", workload } });
@@ -128,14 +113,14 @@ test("each kind of record adds what it says about the model, and nothing else", 
   assert.deepEqual(counts(chatRun({ ...standard("chat-v1"), work: { newTokens: 128 } })), [0, 0, 1, 0, 1, 1]);
 });
 
-const store = () => convexTest(schema, modules);
+const store = async () => (await convexInMemory()).t;
 const write = (t, record) => t.mutation(api.runs.add, { secret: SECRET, record });
 const everything = (t) => t.run(async (ctx) => ({ runs: await ctx.db.query("runs").collect(), summaries: await ctx.db.query("summaries").collect() }));
 const INTEL = { vendor: "intel", architecture: "gen-12lp" };
 const board = (t, filters = {}) => t.query(api.leaderboard.forGroup, { task: "image-segmentation", gpu: INTEL, ...filters });
 
 test("Convex stores nothing without the secret", async () => {
-  const t = store();
+  const t = await store();
   await assert.rejects(t.mutation(api.runs.add, { secret: "guess", record: chatRun() }), { data: "forbidden" });
   await assert.rejects(t.mutation(api.runs.add, { record: chatRun() }));
   delete process.env.BENCHMARK_WRITE_SECRET;
@@ -148,7 +133,7 @@ test("Convex stores nothing without the secret", async () => {
 });
 
 test("a stored run is the record and its day; a stopped one leaves no summary", async () => {
-  const t = store();
+  const t = await store();
   const stopped = playgroundRun({ outcome: { result: "stopped" } });
   await write(t, stopped);
   const { runs, summaries } = await everything(t);
@@ -159,7 +144,7 @@ test("a stored run is the record and its day; a stopped one leaves no summary", 
 });
 
 test("runs add up per model, quantization, device, GPU group, browser, OS, library and workload", async () => {
-  const t = store();
+  const t = await store();
   const apart = [
     {},
     { modelId: "Xenova/other" },
@@ -180,7 +165,7 @@ test("runs add up per model, quantization, device, GPU group, browser, OS, libra
 });
 
 test("the leaderboard adds browsers and systems up, and keeps CPU runs, real use and standard runs apart", async () => {
-  const t = store();
+  const t = await store();
   for (const inferenceMs of [20, 21, 22]) await write(t, playgroundRun({ ...standard("playground-v1"), work: { inferenceMs } }));
   for (const inferenceMs of [30, 31]) await write(t, playgroundRun({ ...standard("playground-v1"), engine: "gecko", work: { inferenceMs } }));
   for (let i = 0; i < 5; i++) await write(t, playgroundRun({ work: { inferenceMs: 100 } }));
@@ -201,7 +186,7 @@ test("the leaderboard adds browsers and systems up, and keeps CPU runs, real use
 });
 
 test("the public reads counts at once, and speeds and failures only once enough runs back them", async () => {
-  const t = store();
+  const t = await store();
   const read = async () => (await board(t)).models[0];
   for (let i = 0; i < 4; i++) await write(t, playgroundRun({ ...standard("playground-v1") }));
   assert.deepEqual([(await read()).standard[0].runs, (await read()).standard[0].speed], [4, null]);
@@ -215,18 +200,19 @@ test("the public reads counts at once, and speeds and failures only once enough 
 });
 
 test("nothing the public can call returns a raw record or the time it arrived", async () => {
-  const t = store();
+  const t = await store();
   for (let i = 0; i < 25; i++) await write(t, playgroundRun());
   const answer = JSON.stringify(await board(t));
   for (const key of ["_creationTime", "_id", "day", "record", "engine", "os", "bucket"]) assert.ok(!answer.includes(`"${key}"`), key);
 
+  const { modules } = await convexInMemory();
   const exported = await Promise.all(Object.keys(modules).filter((file) => !file.includes("_generated")).map(async (file) => Object.entries(await modules[file]())));
   const callable = exported.flat().filter(([, value]) => value?.isPublic).map(([name]) => name);
   assert.deepEqual(callable.sort(), ["add", "forGroup"], "a new public function needs its own look at what it returns");
 });
 
 test("one read of a crowded group is bounded, keeps the best-measured models and says it left some out", async () => {
-  const t = store();
+  const t = await store();
   await t.run(async (ctx) => {
     const [seed] = [playgroundRun()];
     const empty = { loads: 0, loadFailures: 0, runFailures: 0, speed: [], ttftMs: [], prefillTokensPerSecond: [] };

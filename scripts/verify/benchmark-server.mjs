@@ -1,0 +1,89 @@
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { convexTest } from "convex-test";
+import { makeFunctionReference } from "convex/server";
+
+import { HARNESS_ROOT, HOSTED_HOST, ROOT, findPort, importApp, killTree } from "./harness.mjs";
+
+export const SECRET = "verify-only-secret-verify-only-secret";
+
+/** The app's own Convex functions and schema, run in memory by convex-test. */
+export async function convexInMemory() {
+  process.env.BENCHMARK_WRITE_SECRET = SECRET;
+  const modules = Object.fromEntries(
+    fs
+      .readdirSync(path.join(HARNESS_ROOT, "convex"), { recursive: true })
+      .map((file) => file.replaceAll("\\", "/"))
+      .filter((file) => file.endsWith(".ts"))
+      .map((file) => [`./${file}`, () => importApp(`convex/${file}`)])
+  );
+  const { default: schema } = await importApp("convex/schema.ts");
+  return { t: convexTest(schema, modules), modules };
+}
+
+const bodyOf = async (req) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  return body;
+};
+
+/**
+ * Convex's HTTP API and the Hub's, on one local server that keeps every request
+ * it gets. `hub(modelId)` returns the status and body the Hub answers with.
+ */
+export async function standIns({ hub }) {
+  const { t } = await convexInMemory();
+  const seen = { hub: [], convex: [] };
+  const outage = { convex: false };
+  const server = http.createServer(async (req, res) => {
+    const request = { url: req.url, headers: req.headers, body: await bodyOf(req) };
+    const answer = (status, body) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (req.url.startsWith("/api/models/")) {
+      seen.hub.push(request);
+      const { status, body } = hub(decodeURIComponent(new URL(req.url, "http://hub").pathname.slice("/api/models/".length)));
+      return answer(status, body);
+    }
+    seen.convex.push(request);
+    // What Convex says when a call's arguments don't fit: it quotes them.
+    if (outage.convex) return answer(560, { status: "error", errorMessage: `ArgumentValidationError. Object: ${request.body}` });
+    const { path, args } = JSON.parse(request.body);
+    try {
+      answer(200, { status: "success", value: await t.mutation(makeFunctionReference(path), args[0]), logLines: [] });
+    } catch (error) {
+      answer(560, { status: "error", errorMessage: String(error), errorData: error.data });
+    }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const stored = () => t.run(async (ctx) => ({ runs: await ctx.db.query("runs").collect(), summaries: await ctx.db.query("summaries").collect() }));
+  return { url: `http://127.0.0.1:${server.address().port}`, seen, outage, stored, close: () => server.close() };
+}
+
+/** The checkout's production build on its own port, with this environment and its Hub requests sent to `hubURL`. */
+export async function startBuild({ env, hubURL }) {
+  const port = await findPort();
+  let log = "";
+  const preload = pathToFileURL(path.join(import.meta.dirname, "reroute-hub.mjs")).href;
+  const child = spawn(process.execPath, ["--import", preload, path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(port)], {
+    cwd: ROOT,
+    detached: process.platform !== "win32",
+    windowsHide: true,
+    env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", FORGE_VERIFY_HUB: hubURL, ...env },
+  });
+  child.stdout.on("data", (chunk) => (log += chunk));
+  child.stderr.on("data", (chunk) => (log += chunk));
+  const stop = () => killTree(child.pid);
+  for (const deadline = Date.now() + 60_000; ; ) {
+    const up = await fetch(`http://127.0.0.1:${port}/`).then((res) => res.ok, () => false);
+    if (up) break;
+    if (child.exitCode !== null || Date.now() > deadline) {
+      stop();
+      throw new Error(`next start didn't answer on port ${port}:\n${log}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return { baseURL: `http://${HOSTED_HOST}:${port}`, log: () => log, stop };
+}

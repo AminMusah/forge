@@ -56,7 +56,7 @@ machine.
 
 ## Deploying
 
-Both variables in `.env.example` are optional and off by default. `/api/codegen` has no
+Every variable in `.env.example` is optional and off by default. `/api/codegen` has no
 authentication, so rate-limit it at your edge before turning on free codegen publicly.
 
 ## How it's built
