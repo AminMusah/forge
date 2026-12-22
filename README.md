@@ -71,6 +71,12 @@ browser, the browser sends one record:
   took to run, its speed, whether that was its first run, and how many tokens it read and wrote.
 - Whether it ran on the GPU or the CPU, the GPU's vendor and architecture, the browser engine and the
   operating system family.
+- Whether it was ordinary use or a benchmark you started.
+
+**Benchmark on my device**, in the model menu, runs a model on fixed input: one warm-up, then three
+replies of 128 tokens for a chat model or five runs for a playground model. It sends one record with
+the medians, or one failure if the model fails, and nothing if you cancel it. With sharing off it
+still shows you the result.
 
 A record never holds your prompts, the model's output, your files, the text of an error or any
 identifier, and a model that isn't public is never recorded. The server asks Hugging Face whether

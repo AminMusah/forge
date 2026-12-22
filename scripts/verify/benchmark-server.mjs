@@ -89,3 +89,17 @@ export async function startBuild({ env, hubURL }) {
   }
   return { baseURL: `http://${HOSTED_HOST}:${port}`, log: () => log, stop };
 }
+
+/** Marks pages as coming from a server with a store. The harness's own servers have none; benchmark.asks-only-with-a-store covers one that does. */
+export async function pretendStore(context) {
+  const { RUN_STORE_ATTRIBUTE } = await importApp("lib/benchmark/page-attribute.ts");
+  await context.addInitScript((attribute) => {
+    if (window.top !== window) return;
+    const mark = () => document.documentElement?.setAttribute(attribute, "");
+    mark();
+    new MutationObserver((_, observer) => {
+      mark();
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  }, RUN_STORE_ATTRIBUTE);
+}

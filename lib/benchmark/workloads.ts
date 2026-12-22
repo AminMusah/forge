@@ -106,9 +106,9 @@ export function workloadFor(task: HfTask): StandardWork | null {
 export const canBenchmark = (model: Model) => model.runtime === "browser" && workloadFor(model.task) !== null;
 
 /** What a whole standard run took on an Intel gen-12lp laptop, load excluded. */
-const MEASURED_MS = { "chat-v1": 70_000, "playground-v1": 10_000 };
+const MEASURED_MS = { "chat-v1": 50_000, "playground-v1": 9_000 };
 /** A chat run is its reply and its prompt. On that laptop the two took this many times the reply alone. */
-const CHAT_RUN_PER_REPLY = 1.5;
+const CHAT_RUN_PER_REPLY = 1.55;
 
 /** Roughly how long it takes, from the model's last speed on this device when there is one. */
 export function estimateMs(

@@ -240,9 +240,9 @@ async function runCheck(check, mode) {
     baseURL,
     console: consoleEntries,
     evidence: {
-      async screenshot(name) {
+      async screenshot(name, target = page) {
         const file = `${label}.${name}.png`;
-        await page.screenshot({ path: path.join(runDir, file), fullPage: true });
+        await target.screenshot({ path: path.join(runDir, file), fullPage: true });
         screenshots.push(file);
         return file;
       },

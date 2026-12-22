@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { SECRET, standIns, startBuild } from "../benchmark-server.mjs";
+import { SECRET, pretendStore, standIns, startBuild } from "../benchmark-server.mjs";
 import { importApp } from "../harness.mjs";
 import { FIXTURE_INPUTS, openPlayground, playgroundChat, runInPlayground } from "../playground.mjs";
 import { expectedKeys, keysOf } from "../run-record.mjs";
@@ -51,7 +51,6 @@ const QUIET_MS = 1_000;
 
 export async function run({ page: home, context, evidence, stub, console: consoleEntries }) {
   const { runRecordSchema } = await importApp("lib/browser-models/run-record.ts");
-  const { RUN_STORE_ATTRIBUTE } = await importApp("lib/benchmark/page-attribute.ts");
   const { defaultModels } = await importApp("lib/models.ts");
   const files = channelRepoFiles({ labels: Object.fromEntries([0, 1, 2].map((i) => [i, `${MARKERS.output}${i}`])) });
   await stubHubRepo(stub, CHANNEL_MODEL.id, files);
@@ -76,16 +75,7 @@ export async function run({ page: home, context, evidence, stub, console: consol
     const answer = await answerWith(route.request()).catch(() => "dropped");
     return answer === "dropped" ? route.abort() : route.fulfill(answer);
   });
-  // The dev server has no store of its own; benchmark.asks-only-with-a-store covers the server that has one.
-  await context.addInitScript((attribute) => {
-    if (window.top !== window) return;
-    const mark = () => document.documentElement?.setAttribute(attribute, "");
-    mark();
-    new MutationObserver((_, observer) => {
-      mark();
-      observer.disconnect();
-    }).observe(document, { childList: true });
-  }, RUN_STORE_ATTRIBUTE);
+  await pretendStore(context);
 
   await seedOpenedModel(home, CHANNEL_MODEL, { models: [...defaultModels, SLOW_MODEL, CUT_MODEL], chats: CHATS });
 
