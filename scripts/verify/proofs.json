@@ -87,8 +87,22 @@
       }
     ]
   },
+  "hosted.local-offer-is-honoured": {
+    "module": "sha256:cd5847c67aac6bbddbbf2faf4c4ac2d395e4ce2a7a730e92ced6d1a8f8c92cf7",
+    "proofs": [
+      {
+        "guard": "27465e980ca058cdc685ccb8b7d2224e566cf0a2",
+        "parent": "685f3749edbfe96889fcfe7c49b042e792eb9472",
+        "redOnParent": true,
+        "failure": "Providers offers Ollama, but Forge refuses a localhost endpoint (\"Connection rejected A localhost endpoint isn't reachable from a hosted Forge — run a browser model, or bring a cloud provider.\")",
+        "greenOnHead": true,
+        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "hosted.no-ollama": {
-    "module": "sha256:8c7f1053512a3d81e668cc7298b9afa007ddf30cce5b83c28af6da683416c954",
+    "module": "sha256:9959ac68601506d8f1830a0a4c3e9453bf198b1bbe68a914b8f31e7c09249418",
     "proofs": [
       {
         "guard": "1d3e3364a85c9eaf3610d42c84f24d6ecb875c57",
@@ -96,7 +110,7 @@
         "redOnParent": true,
         "failure": "the Downloaded page has an Ollama section on a deploy: Browser · WebGPU, Ollama",
         "greenOnHead": true,
-        "head": "9d3846240f15dac83ac36cbe7f05a7efe6b1e8b0",
+        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
         "at": "2026-12-22"
       },
       {
@@ -105,13 +119,13 @@
         "redOnParent": true,
         "failure": "Chat provider offers Ollama on a deploy: Groq, Hugging Face, OpenRouter, OpenAI, Google Gemini, Anthropic, Local (Ollama)",
         "greenOnHead": true,
-        "head": "9d3846240f15dac83ac36cbe7f05a7efe6b1e8b0",
+        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
         "at": "2026-12-22"
       }
     ]
   },
   "hosted.policy": {
-    "module": "sha256:f0eb38629d60394237f319af9cfe37182a389c366c5524bed6fd80fb3963958f",
+    "module": "sha256:6e98687666f7966b12094fea2393639c02731de9da27a565c29224869d99ba9a",
     "proofs": [
       {
         "guard": "9bb56d02cebbed3b7a881231578063565575b810",
@@ -119,7 +133,7 @@
         "redOnParent": true,
         "failure": "the production server fetched private addresses: 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions",
         "greenOnHead": true,
-        "head": "9d3846240f15dac83ac36cbe7f05a7efe6b1e8b0+dirty",
+        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
         "at": "2026-12-22"
       },
       {
@@ -128,7 +142,7 @@
         "redOnParent": true,
         "failure": "the production server fetched private addresses: 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions",
         "greenOnHead": true,
-        "head": "9d3846240f15dac83ac36cbe7f05a7efe6b1e8b0+dirty",
+        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
         "at": "2026-12-22"
       }
     ]
@@ -180,7 +194,7 @@
     ]
   },
   "models.load-progress": {
-    "module": "sha256:94bd8d584855d82e015fbf4c207a73dad5813deb98a23f3cd86538a0c7c7dd55",
+    "module": "sha256:04a84b18664841e009d1adbaaebec8dbe5d1e8bba2125a39021ab73881d30e9e",
     "proofs": [
       {
         "guard": "61e46500bdad36e046eccec578872727bb8473aa",
@@ -188,7 +202,7 @@
         "redOnParent": true,
         "failure": "the download reads 100% while its two big files, 10 of 10 MB, have not started",
         "greenOnHead": true,
-        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1",
+        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
         "at": "2026-12-22"
       }
     ]
