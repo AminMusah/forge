@@ -87,6 +87,52 @@
       }
     ]
   },
+  "hosted.no-ollama": {
+    "module": "sha256:8c7f1053512a3d81e668cc7298b9afa007ddf30cce5b83c28af6da683416c954",
+    "proofs": [
+      {
+        "guard": "1d3e3364a85c9eaf3610d42c84f24d6ecb875c57",
+        "parent": "aa43822ef6e7fc7d7ba5d89a2a833b64c8930ead",
+        "redOnParent": true,
+        "failure": "the Downloaded page has an Ollama section on a deploy: Browser · WebGPU, Ollama",
+        "greenOnHead": true,
+        "head": "9d3846240f15dac83ac36cbe7f05a7efe6b1e8b0",
+        "at": "2026-12-22"
+      },
+      {
+        "guard": "82f6b470050b1c30366f053d2a759977343bdd4e",
+        "parent": "0db2249626060791c552b8e8bca0fb1784b0f6d5",
+        "redOnParent": true,
+        "failure": "Chat provider offers Ollama on a deploy: Groq, Hugging Face, OpenRouter, OpenAI, Google Gemini, Anthropic, Local (Ollama)",
+        "greenOnHead": true,
+        "head": "9d3846240f15dac83ac36cbe7f05a7efe6b1e8b0",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "hosted.policy": {
+    "module": "sha256:f0eb38629d60394237f319af9cfe37182a389c366c5524bed6fd80fb3963958f",
+    "proofs": [
+      {
+        "guard": "9bb56d02cebbed3b7a881231578063565575b810",
+        "parent": "50a59c60d5fb57cc017a600661e60892975cd35c",
+        "redOnParent": true,
+        "failure": "the production server fetched private addresses: 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions",
+        "greenOnHead": true,
+        "head": "9d3846240f15dac83ac36cbe7f05a7efe6b1e8b0+dirty",
+        "at": "2026-12-22"
+      },
+      {
+        "guard": "f154210ac340e8a5dc4878b5c0154f062608eaf2",
+        "parent": "da14604ff580f2b62de2c4c262c0f00c0f6fe6de",
+        "redOnParent": true,
+        "failure": "the production server fetched private addresses: 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions",
+        "greenOnHead": true,
+        "head": "9d3846240f15dac83ac36cbe7f05a7efe6b1e8b0+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "lifetime.codegen": {
     "module": "sha256:678385da5745f399f38bb9de4ceb0cb484f8b0923a9311c367684045763f43de",
     "proofs": [
