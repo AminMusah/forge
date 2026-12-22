@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import type { InterruptableStoppingCriteria, TextGenerationPipeline } from "@huggingface/transformers";
+import type { InterruptableStoppingCriteria, ProgressInfo, TextGenerationPipeline } from "@huggingface/transformers";
 
 import { ForgeError, classify } from "@/lib/forge-error";
 import { checkShape } from "@/lib/output-shape";
@@ -80,41 +80,24 @@ async function load({ task, modelId, dtype }: LoadSpec, id: string): Promise<Gen
 
   post({ type: "progress", id, text: "Loading model…" });
 
-  // The callback fires per file and per chunk, and files download in parallel
-  // (an encoder-decoder ships two graphs, a large model external-data chunks),
-  // so track them as ONE total rather than each file's own percentage, which
-  // lurches backwards when the next file starts.
-  const received = new Map<string, number>();
-  const expected = new Map<string, number>();
-  const sum = (sizes: Map<string, number>) =>
-    [...sizes.values()].reduce((bytes, size) => bytes + size, 0);
   let lastPercent = -1;
 
   const options = {
     device,
     dtype,
-    progress_callback: (event: unknown) => {
-      const p = event as {
-        status?: string;
-        progress?: number;
-        file?: string;
-        loaded?: number;
-        total?: number;
-      };
-
-      if (p.status === "ready") {
+    progress_callback: (event: ProgressInfo) => {
+      if (event.status === "ready") {
         post({ type: "progress", id, text: "Preparing model (WebGPU)…" });
         return;
       }
-      if (p.status !== "progress" || !p.file) return;
-      if (typeof p.loaded !== "number" || !p.total) return;
-
-      received.set(p.file, p.loaded);
-      expected.set(p.file, p.total);
-
-      const percent = Math.floor((sum(received) / sum(expected)) * 100);
-      // Monotonic: a file that joins late dilutes the ratio, and a percentage
-      // that walks backwards reads as a bug.
+      // The library sizes every file before it downloads any, so this total is
+      // complete from the first event. Summing the per-file events instead counts
+      // only files that have started, and the small ones finish before the weights
+      // do: that sum reads 100% for the whole download.
+      if (event.status !== "progress_total") return;
+      const percent = Math.floor(event.progress);
+      // Monotonic: a file the library couldn't size joins late and dilutes the
+      // ratio, and a percentage that walks backwards reads as a bug.
       if (percent <= lastPercent) return;
       lastPercent = percent;
       post({ type: "progress", id, text: `Downloading weights… ${percent}%` });
