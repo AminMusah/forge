@@ -31,6 +31,8 @@ export const asserts =
 
 const MARKER = "zebra-quartz-7f3a";
 const ADDRESS = "203.0.113.77";
+/** A cloud's metadata service, in the shape of a Hub id. */
+const METADATA = "169.254.169.254/latest";
 
 export async function run({ context, evidence }) {
   const { ForgeError } = await importApp("lib/forge-error.ts");
@@ -89,6 +91,7 @@ export async function run({ context, evidence }) {
       "not JSON": ["{", "invalid-request"],
       "an impossible speed": [chatRun({ modelId: repo("public"), work: { decodeTokensPerSecond: 9_999 } }), "run-refused"],
       "a private model": [chatRun({ modelId: repo("private") }), "run-refused"],
+      "an address for a model": [chatRun({ modelId: METADATA }), "run-refused"],
       "another task's model": [chatRun({ modelId: repo("translator") }), "run-refused"],
       "a model the Hub won't describe now": [chatRun({ modelId: repo("unchecked") }), "hf-unreachable"],
     };
@@ -98,6 +101,7 @@ export async function run({ context, evidence }) {
       assert.equal(answer.code, code, name);
     }
     assert.equal((await backend.stored()).runs.length, 2, "a refused record was stored");
+    assert.ok(backend.seen.hub.some(({ url }) => decodeURIComponent(url).startsWith(`/api/models/${METADATA}`)), "a model named like an address was looked up anywhere but on the Hub");
 
     assert.equal((await send(chatRun({ modelId: repo("OLD-NAME") }))).status, 200);
     assert.equal((await send(playgroundRun({ modelId: "Xenova/modnet", task: "background-removal", dtype: "q4" }))).status, 200, "a curated model Forge runs for another task than the Hub's");

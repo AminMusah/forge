@@ -11,7 +11,7 @@ export const files = ["app/api/**", "lib/provider-route.ts", "lib/forge-error.ts
 export const asserts =
   "Every failure a Forge route answers to a bad request carries the {forge: 1, code} marker, so the client can tell it from an edge rejection";
 
-const ROUTES = ["/api/codegen", "/api/chat", "/api/chat-byo", "/api/chat-provider", "/api/codegen-provider", "/api/token"];
+const ROUTES = ["/api/codegen", "/api/chat", "/api/chat-byo", "/api/chat-provider", "/api/codegen-provider", "/api/token", "/api/runs"];
 const BAD_BODIES = { "not JSON": "{not json", "empty object": "{}", "wrong types": JSON.stringify({ task: 7, token: 7, baseURL: 7, messages: "x" }) };
 
 export async function run({ page, evidence }) {
