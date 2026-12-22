@@ -123,8 +123,13 @@ export async function stubHubRepo(stub, modelId, files, { hold = [], delayMs = {
   return { requested: (file) => gates[file].requested, release: (file) => gates[file].release() };
 }
 
-/** The same repo with a graph that runs: each colour channel is one class's score, so every pixel gets a label. */
-export function workingRepoFiles() {
+/**
+ * A stubbed Hub model that runs: each colour channel is one class's score, so every pixel gets a label.
+ * It has its own id because the gpu layer's warm profile caches both models' files by URL.
+ */
+export const CHANNEL_MODEL = { ...TRAP_MODEL, id: "verify-fixtures/segformer-channels", name: "Channel Segmenter", description: "A Hub model the user opened" };
+
+export function channelRepoFiles() {
   const files = trapRepoFiles();
   const labels = { 0: "red", 1: "green", 2: "blue" };
   const graph = [
@@ -140,21 +145,32 @@ export function workingRepoFiles() {
 export const stubTrapRepo = (stub) => stubHubRepo(stub, TRAP_MODEL.id, trapRepoFiles());
 
 export const TRAP_CHAT = playgroundChat(TRAP_MODEL, "trap");
+export const CHANNEL_CHAT = playgroundChat(CHANNEL_MODEL, "channels");
 
 /**
- * Writes v1 stores once: the curated models plus the trap model as one the user
- * opened, and the trap playground plus `chats`. Unlike seedPlaygrounds it does not
- * rewrite them on the next full load, so what the app learns from the trap survives a reload.
+ * Writes v1 stores once: the curated models plus `opened`, one the user opened,
+ * and the playground chats. Unlike seedPlaygrounds it does not
+ * rewrite them on the next full load, so what the app learns from a run survives a reload.
  */
-export async function seedTrapStores(page, { models, chats = [] }) {
+export async function seedOpenedModel(page, opened, { models, chats }) {
   await page.goto("/");
   await page.evaluate(
     ({ models, chats }) => {
       localStorage.setItem("forge-models", JSON.stringify({ state: { models, selectedModel: models[0] }, version: 1 }));
       localStorage.setItem("forge-chats", JSON.stringify({ state: { chats }, version: 1 }));
     },
-    { models: [...models, TRAP_MODEL], chats: [TRAP_CHAT, ...chats] }
+    { models: [...models, opened], chats }
   );
+}
+
+export const seedTrapStores = (page, { models, chats = [] }) => seedOpenedModel(page, TRAP_MODEL, { models, chats: [TRAP_CHAT, ...chats] });
+
+/** Drops a Hub repo's files, or one of them, from the browser's model cache. */
+export function uncache(page, modelId, file = "") {
+  return page.evaluate(async (prefix) => {
+    const cache = await caches.open("transformers-cache");
+    for (const request of await cache.keys()) if (request.url.startsWith(prefix)) await cache.delete(request);
+  }, `https://huggingface.co/${modelId}/resolve/main/${file}`);
 }
 
 /** Runs the trap model in its playground and returns the error forge.run rejected with. */

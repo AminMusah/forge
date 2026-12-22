@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { importApp } from "../harness.mjs";
 import { FIXTURE_INPUTS, openPlayground, runInPlayground } from "../playground.mjs";
-import { TRAP_CHAT, TRAP_MODEL, seedTrapStores, stubHubRepo, workingRepoFiles } from "../trap.mjs";
+import { CHANNEL_CHAT, CHANNEL_MODEL, channelRepoFiles, seedOpenedModel, stubHubRepo, uncache } from "../trap.mjs";
 import { endedJob, recordWorker } from "../worker-traffic.mjs";
 
 export const id = "models.load-is-measured";
@@ -30,20 +30,20 @@ const DELAY_MS = 1_500;
 const WAIT = { timeout: 120_000 };
 
 export async function run({ page, context, evidence, stub }) {
-  await stubHubRepo(stub, TRAP_MODEL.id, workingRepoFiles(), { delayMs: { [GRAPH]: DELAY_MS } });
+  await stubHubRepo(stub, CHANNEL_MODEL.id, channelRepoFiles(), { delayMs: { [GRAPH]: DELAY_MS } });
   const { defaultModels } = await importApp("lib/models.ts");
   await recordWorker(context);
-  await seedTrapStores(page, { models: defaultModels });
+  await seedOpenedModel(page, CHANNEL_MODEL, { models: defaultModels, chats: [CHANNEL_CHAT] });
 
-  const open = () => openPlayground(page, `/c/${TRAP_CHAT.id}?forge-device=wasm`);
+  const open = () => openPlayground(page, `/c/${CHANNEL_CHAT.id}?forge-device=wasm`);
   const segment = async (frame, label) => {
-    const { error } = await runInPlayground(frame, FIXTURE_INPUTS[TRAP_MODEL.task]());
+    const { error } = await runInPlayground(frame, FIXTURE_INPUTS[CHANNEL_MODEL.task]());
     assert.equal(error, undefined, `${label}: forge.run rejected: ${error}`);
     const job = await endedJob(page, -1, WAIT);
     const seenMs = job.endedAt - job.sentAt;
     evidence.note(label, { ...job.stats, seenMs });
     assert.equal(job.stats.device, "wasm", `${label}: the model ran on WASM`);
-    assert.equal(job.stats.dtype, TRAP_MODEL.dtype, `${label}: dtype`);
+    assert.equal(job.stats.dtype, CHANNEL_MODEL.dtype, `${label}: dtype`);
     assert.equal(job.stats.firstRun, job.stats.load.source !== "memory", `${label}: firstRun`);
     const { load, inferenceMs } = job.stats;
     assert.ok(inferenceMs > 0, `${label}: no inference time`);
@@ -74,10 +74,7 @@ export async function run({ page, context, evidence, stub }) {
   assert.equal(cached.load.source, "cache");
   splits(cached, "from the cache");
 
-  await page.evaluate(async (file) => {
-    const cache = await caches.open("transformers-cache");
-    for (const request of await cache.keys()) if (request.url.endsWith(file)) await cache.delete(request);
-  }, `${TRAP_MODEL.id}/resolve/main/${GRAPH}`);
+  await uncache(page, CHANNEL_MODEL.id, GRAPH);
   frame = await open();
   const second = await segment(frame, "second download");
   assert.equal(second.load.source, "download", "the graph was missing from the cache");

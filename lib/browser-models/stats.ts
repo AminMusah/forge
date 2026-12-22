@@ -8,7 +8,11 @@ import type { DtypePlan } from "./spec";
  */
 export type RunStats = {
   load: LoadStats;
-  /** Where the model's sessions run. "wasm" means the CPU, whether asked for or after WebGPU refused the graph. */
+  /**
+   * What the model's sessions were created on. "wasm" means the CPU, whether
+   * asked for or after WebGPU refused the graph. ONNX Runtime can still place
+   * operators WebGPU lacks on the CPU inside a "webgpu" session, and doesn't say so.
+   */
   device: Device;
   /** The quantization that ran: one for every graph, or one per graph. */
   dtype: DtypePlan;
