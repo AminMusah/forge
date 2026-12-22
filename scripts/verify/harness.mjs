@@ -34,6 +34,14 @@ export const HOSTED_HOST = "forge.test";
  *  play a public endpoint, and see a request that should never have been made. */
 export const PUBLIC_ADDRESS = "203.0.113.10";
 export const METADATA_ADDRESS = "169.254.169.254";
+/** METADATA_ADDRESS carried inside an IPv6 address, spelled the way `new URL()` spells it. */
+export const METADATA_IN_IPV6 = {
+  "IPv4-mapped": "::ffff:a9fe:a9fe",
+  "IPv4-compatible": "::a9fe:a9fe",
+  NAT64: "64:ff9b::a9fe:a9fe",
+  "local-use NAT64": "64:ff9b:1::a9fe:a9fe",
+  "6to4": "2002:a9fe:a9fe::",
+};
 
 // A worktree nested inside this checkout makes Next infer the OUTER checkout as
 // the workspace root (two lockfiles), so an old commit could build against this
@@ -266,7 +274,7 @@ export async function launchServer(mode, { port } = {}) {
     detached: true,
     stdio: ["ignore", out, out],
     windowsHide: true,
-    env: { ...serverEnv(), ...(hosted && { FORGE_VERIFY_REROUTE: `${PUBLIC_ADDRESS},${METADATA_ADDRESS}` }) },
+    env: { ...serverEnv(), ...(hosted && { FORGE_VERIFY_REROUTE: [PUBLIC_ADDRESS, METADATA_ADDRESS, ...Object.values(METADATA_IN_IPV6)].join() }) },
   });
   child.unref();
   fs.closeSync(out);

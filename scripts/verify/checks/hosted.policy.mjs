@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 
-import { METADATA_ADDRESS, PUBLIC_ADDRESS, importApp } from "../harness.mjs";
+import { METADATA_ADDRESS, METADATA_IN_IPV6, PUBLIC_ADDRESS, importApp } from "../harness.mjs";
 
 export const id = "hosted.policy";
 export const feature = "hosted";
 export const layer = "ci";
 export const mode = "hosted";
-export const guards = ["f154210ac340e8a5dc4878b5c0154f062608eaf2", "9bb56d02cebbed3b7a881231578063565575b810"];
+export const guards = [
+  "f154210ac340e8a5dc4878b5c0154f062608eaf2",
+  "9bb56d02cebbed3b7a881231578063565575b810",
+  "5d44f132934edf5a85f527cd0ff6913c90fc51a7",
+];
 export const files = [
   "app/api/**",
   "lib/api/**",
@@ -19,7 +23,7 @@ export const files = [
   "lib/playground/codegen-provider.ts",
 ];
 export const asserts =
-  "A production server never fetches a private address for a user's endpoint: not when saving it, not through a redirect, not from a stored connection. It refuses localhost with local-when-hosted and 169.254.169.254 with endpoint-refused, and marks the credential cookie Secure and HttpOnly";
+  "A production server never fetches a private address for a user's endpoint: not when saving it, not through a redirect, not from a stored connection, and not when an IPv6 address carries it. It refuses localhost with local-when-hosted and 169.254.169.254 with endpoint-refused, and marks the credential cookie Secure and HttpOnly";
 
 const PROVIDERS = {
   "/api/chat-provider": {
@@ -79,6 +83,10 @@ export async function run({ baseURL, evidence }) {
         { route, what: "localhost", code: "local-when-hosted", ...(await save(route, at("localhost"))) }
       );
 
+      for (const [kind, address] of Object.entries(METADATA_IN_IPV6)) {
+        answers.push({ route, what: `the metadata address as ${kind} IPv6`, code: "endpoint-refused", ...(await save(route, at(`[${address}]`))) });
+      }
+
       const saved = await save(route, at(PUBLIC_ADDRESS));
       if (saved.status !== 200 || saved.cookies.length !== 1) {
         throw new Error(`control: ${route} did not save a public endpoint: HTTP ${saved.status} ${saved.text.slice(0, 200)}`);
@@ -91,7 +99,9 @@ export async function run({ baseURL, evidence }) {
       if (!fake.requests.slice(before).some((r) => r.host === PUBLIC_ADDRESS)) {
         throw new Error(`control: ${use} never called the stored public endpoint, so its redirect was not tested`);
       }
-      await post(use, body, stored.replace(PUBLIC_ADDRESS, METADATA_ADDRESS));
+      for (const host of [METADATA_ADDRESS, `[${METADATA_IN_IPV6["IPv4-mapped"]}]`]) {
+        await post(use, body, stored.replace(PUBLIC_ADDRESS, encodeURIComponent(host)));
+      }
     }
 
     for (const { route, what, status, text } of answers) evidence.note(`${route}: ${what}`, `HTTP ${status} ${text.slice(0, 200)}`);
