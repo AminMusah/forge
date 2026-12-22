@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+import { BenchmarkOffer } from "@/components/benchmark/benchmark-offer";
 import { MessageList } from "@/components/chat/message-list";
 import { ChatInput } from "@/components/chat/chat-input";
 import { useChatStore } from "@/hooks/use-chat-store";
@@ -62,6 +63,7 @@ export function ChatView({ chatId }: ChatViewProps) {
         )}
       </div>
       <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+        <BenchmarkOffer modelId={modelId} />
         <ChatInput
           onSend={send}
           autoFocus

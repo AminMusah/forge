@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ThinkingOrb } from "thinking-orbs";
 
 import { Button } from "@/components/ui/button";
+import { BenchmarkOffer } from "@/components/benchmark/benchmark-offer";
 import { ChatInput } from "@/components/chat/chat-input";
 import { CodeBlock } from "@/components/chat/code-block";
 import { useChatStore } from "@/hooks/use-chat-store";
@@ -404,6 +405,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
       </div>
 
       <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+        <BenchmarkOffer modelId={modelId} />
         {/* The same composer chat uses — its model chip (with live tok/s), voice
             input and grow-with-content textarea, rather than a bare one-liner.
             Attachments stay off: a modify instruction has nothing to attach to. */}

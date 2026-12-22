@@ -7,6 +7,12 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
  */
 export const DETACHED: AbortSignal = new AbortController().signal;
 
+/** `parent`, for work that can also find its own reason to stop. */
+export function stoppable(parent: AbortSignal): { signal: AbortSignal; stop(reason: unknown): void } {
+  const own = new AbortController();
+  return { signal: AbortSignal.any([parent, own.signal]), stop: (reason) => own.abort(reason) };
+}
+
 export interface RunHandlers<T> {
   onResult?(value: T): void;
   onError?(error: unknown): void;

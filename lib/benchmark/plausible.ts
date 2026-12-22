@@ -1,4 +1,5 @@
 import { isJobFailure } from "@/lib/benchmark/failures";
+import { CHAT_PROMPT_TOKENS, CHAT_V1, type Workload } from "@/lib/benchmark/workloads";
 import { DTYPES, TRANSFORMERS_VERSION, type RunRecord } from "@/lib/browser-models/run-record";
 import { dtypePlan, taskSpec } from "@/lib/tasks";
 
@@ -33,21 +34,17 @@ const LIMITS = {
 /** The parts are sums and differences of the same clock readings, so only rounding separates them. */
 const ROUNDING_MS = 1;
 
-/** A standard chat run's fixed work. Its prompt is one text, which tokenizers split differently. */
-const STANDARD_CHAT = { newTokens: 128, minPromptTokens: 256, maxPromptTokens: 1_024 };
-
 type Worked = Extract<RunRecord["outcome"], { result: "worked" }>;
 type Generation = Extract<Worked["work"], { kind: "generation" }>;
 
 const within = (value: number, min: number, max: number) => value >= min && value <= max;
 const sameDtype = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function loadProblem({ load, work }: Worked): string | null {
+function loadProblem({ load }: Worked): string | null {
   if (load.source === "memory") return null;
   if (load.ms > (load.source === "download" ? LIMITS.downloadMs : LIMITS.cachedLoadMs)) return "the load took too long";
   if (load.phases && Math.abs(load.phases.filesMs + load.phases.sessionMs - load.ms) > ROUNDING_MS) return "the load's parts don't add up";
   if (load.phases && load.phases.sessionMs > LIMITS.cachedLoadMs) return "the sessions took too long";
-  if (work.kind !== "load" && !work.firstRun) return "a run right after its load is the model's first";
   return null;
 }
 
@@ -66,12 +63,14 @@ function generationProblem({ promptTokens, newTokens, ttftMs, prefillTokensPerSe
   return null;
 }
 
-function standardProblem(workload: "chat-v1" | "playground-v1", surface: string | null, { work }: Partial<Worked>): string | null {
+function standardProblem(workload: Workload, surface: string | null, { work }: Partial<Worked>): string | null {
   if (surface !== (workload === "chat-v1" ? "chat" : "playground")) return "the workload is for another kind of task";
-  if (work?.kind !== "generation") return null;
-  const { newTokens, minPromptTokens, maxPromptTokens } = STANDARD_CHAT;
-  if (work.newTokens !== newTokens) return `a standard reply is exactly ${newTokens} tokens`;
-  if (!within(work.promptTokens, minPromptTokens, maxPromptTokens)) return "that isn't the standard prompt's length";
+  if (!work) return null;
+  if (work.kind === "load") return "a standard run measures more than a load";
+  if (work.firstRun) return "a standard run leaves its warm-up out";
+  if (work.kind !== "generation") return null;
+  if (work.newTokens !== CHAT_V1.newTokens) return `a standard reply is exactly ${CHAT_V1.newTokens} tokens`;
+  if (!within(work.promptTokens, CHAT_PROMPT_TOKENS.min, CHAT_PROMPT_TOKENS.max)) return "that isn't the standard prompt's length";
   if (work.decodeTokensPerSecond === null || work.prefillTokensPerSecond === null) return "a standard reply has both speeds";
   return null;
 }
@@ -98,7 +97,8 @@ export function implausible(record: RunRecord): string | null {
   }
 
   if (device === "webgpu" && !gpu) return "a WebGPU run has an adapter";
-  const { work } = outcome;
+  const { load, work } = outcome;
+  if (origin.kind === "use" && load.source !== "memory" && work.kind !== "load" && !work.firstRun) return "a run right after its load is the model's first";
   if (work.kind !== "load" && (work.kind === "generation") !== (surface === "chat")) return "that isn't what the task measures";
   if (work.kind === "inference" && !within(work.inferenceMs, LIMITS.minRunMs, LIMITS.runMs)) return "the inference time is out of range";
   return loadProblem(outcome) ?? (work.kind === "generation" ? generationProblem(work) : null);

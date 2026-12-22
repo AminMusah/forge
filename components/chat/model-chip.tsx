@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Box, Check, ChevronExpandY, Sparkles } from "reicon-react";
+import { Box, Check, ChevronExpandY, Gauge3, Sparkles } from "reicon-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,8 +15,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
+import { useHasWebGPU } from "@/hooks/use-has-webgpu";
+import { useModal } from "@/hooks/use-modal-store";
 import { selectModel, useCatalog, useSelectedModel } from "@/hooks/use-model-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
+import { canBenchmark } from "@/lib/benchmark/workloads";
 import { rebindConversation } from "@/lib/conversation";
 import type { HfTask } from "@/lib/tasks";
 import { selectTransport } from "@/lib/transport-kind";
@@ -62,6 +65,8 @@ export function ModelChip({ task }: ModelChipProps) {
   const router = useRouter();
   const pathname = usePathname();
   const selectedModel = useSelectedModel();
+  const { onOpen } = useModal();
+  const benchmarkable = useHasWebGPU() !== false && canBenchmark(selectedModel);
   // Live perf for the active browser model, if it's generated at least once.
   const { loadMs, decodeTokensPerSecond } = useModelPerfStore((state) => state.stats[selectedModel.id]) ?? {};
   const perf = [
@@ -134,6 +139,12 @@ export function ModelChip({ task }: ModelChipProps) {
           </React.Fragment>
         ))}
         <DropdownMenuSeparator />
+        {benchmarkable && (
+          <DropdownMenuItem onClick={() => onOpen("benchmark", { model: selectedModel })}>
+            <Gauge3 className="text-muted-foreground" />
+            <span>Benchmark on my device</span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={() => router.push("/models")}>
           <Box className="text-muted-foreground" />
           <span>Browse models…</span>

@@ -3,6 +3,7 @@ import { DETACHED } from "@/lib/lifetime";
 import { taskSpec } from "@/lib/tasks";
 
 import type { ChatTurn, ModelJob, ReleaseJob, RouteTurn, RunInput, WorkerRequest, WorkerResponse } from "./protocol";
+import type { RunRecord } from "./run-record";
 import type { LoadSpec } from "./spec";
 import type { FailedLoad, RunStats } from "./stats";
 
@@ -16,6 +17,8 @@ export interface JobReport {
    * at all: the command palette loads whatever id the user types.
    */
   isPublic: boolean;
+  /** A person using Forge, or one step of a standard run, whose owner records the whole. */
+  origin: RunRecord["origin"];
   outcome:
     /** `stats` is null when the model produced nothing to measure. */
     | { result: "worked"; stats: RunStats | null }
@@ -35,13 +38,15 @@ export function subscribeJobs(listener: (report: JobReport) => void): () => void
   return () => jobListeners.delete(listener);
 }
 
-const publicModels = new Set<string>();
+const useListeners = new Set<() => void>();
 
-function reportJob(job: WorkerCall, outcome: JobReport["outcome"]): void {
-  if (job.type === "release") return;
-  const { spec } = job;
-  for (const listener of jobListeners) listener({ spec, isPublic: publicModels.has(spec.modelId), outcome });
+/** Hears each time the app hands the worker anything but a step of a standard run, just before it does. */
+export function subscribeUse(listener: () => void): () => void {
+  useListeners.add(listener);
+  return () => useListeners.delete(listener);
 }
+
+const publicModels = new Set<string>();
 
 /** One worker, one warm model — see worker.ts. */
 let worker: Worker | null = null;
@@ -111,6 +116,10 @@ export interface Run {
   onProgress?(text: string): void;
   /** Called once, when the job succeeded. */
   onStats?(stats: RunStats): void;
+  /** Real use when absent. */
+  origin?: RunRecord["origin"];
+  /** What subscribeJobs() listeners hear about this job, for the one that ran it. */
+  onEnd?(report: JobReport): void;
 }
 
 /**
@@ -121,9 +130,10 @@ export interface Run {
  */
 function request(
   message: WorkerCall,
-  { signal, onProgress, onStats, onToken }: Run & { onToken?(delta: string): void }
+  { signal, onProgress, onStats, onToken, origin = { kind: "use" }, onEnd }: Run & { onToken?(delta: string): void }
 ): Promise<{ text: string; data: unknown }> {
   if (signal.aborted) return Promise.reject(signal.reason);
+  if (origin.kind === "use") for (const listener of useListeners) listener();
   const id = crypto.randomUUID();
   // Reassigned if the worker restarts while this request waits in its queue.
   let worker = getWorker();
@@ -134,6 +144,12 @@ function request(
     let text = "";
     let stats: RunStats | null = null;
     const finished = (): JobReport["outcome"] => (signal.aborted ? { result: "stopped" } : { result: "worked", stats });
+    const report = (outcome: JobReport["outcome"]) => {
+      if (sent.type === "release") return;
+      const ended = { spec: sent.spec, isPublic: publicModels.has(sent.spec.modelId), origin, outcome };
+      onEnd?.(ended);
+      for (const listener of jobListeners) listener(ended);
+    };
 
     const onMessage = (event: MessageEvent<WorkerResponse>) => {
       const msg = event.data;
@@ -159,12 +175,12 @@ function request(
           break;
         case "done":
           cleanup();
-          reportJob(sent, finished());
+          report(finished());
           resolve({ text, data: undefined });
           break;
         case "result":
           cleanup();
-          reportJob(sent, finished());
+          report(finished());
           resolve({ text, data: msg.data });
           break;
         case "error":
@@ -174,13 +190,13 @@ function request(
             // A stopped job has left the queue, and its model may still run on the CPU.
             if (signal.aborted) {
               cleanup();
-              reportJob(sent, finished());
+              report(finished());
             }
             restartWorker();
             break;
           }
           cleanup();
-          reportJob(sent, { result: "failed", phase: msg.phase, code: msg.code });
+          report({ result: "failed", phase: msg.phase, code: msg.code });
           reject(new ForgeError(msg.code, msg.detail));
           if (!msg.reusable) restartWorker();
           break;

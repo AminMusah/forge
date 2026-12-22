@@ -7,7 +7,8 @@ export type ModalType =
   | "renameChat"
   | "deleteChat"
   | "providers"
-  | "removeModel";
+  | "removeModel"
+  | "benchmark";
 
 export interface ModalData {
   chat?: Chat;

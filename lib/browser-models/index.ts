@@ -20,6 +20,7 @@ export {
   route,
   run,
   subscribeJobs,
+  subscribeUse,
   transcribe,
   type JobReport,
   type Run,

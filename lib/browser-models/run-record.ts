@@ -85,7 +85,12 @@ export const runRecordSchema = z.strictObject({
   gpu: z.strictObject({ vendor: slug.nullable(), architecture: slug.nullable() }).nullable(),
   engine: z.enum(["blink", "gecko", "webkit", "other"]),
   os: z.enum(["windows", "macos", "linux", "android", "ios", "chromeos", "other"]),
-  /** "use" is a person using Forge. A standard run does fixed work, named by its workload, so its speeds compare. */
+  /**
+   * "use" is a person using Forge, one record per job. A standard run does fixed
+   * work, named by its workload, so its speeds compare. It leaves one record for
+   * all its jobs: `load` is how it got the model, and `work` the median of its
+   * measured runs.
+   */
   origin: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("use") }),
     z.strictObject({ kind: z.literal("standard"), workload: z.enum(["chat-v1", "playground-v1"]) }),

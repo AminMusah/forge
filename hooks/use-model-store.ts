@@ -30,6 +30,8 @@ export interface Learned {
   reasoning?: true;
   /** How the model's last run in this browser ended. */
   health?: { status: "works" | "broken"; code?: FailureCode; at: string };
+  /** The benchmark was offered here once, after the model's first load. */
+  benchmarkOffered?: true;
 }
 
 interface PersistedModels {
@@ -68,9 +70,10 @@ function parseOpened(stored: unknown): OpenedModel | null {
 }
 
 function parseLearned(stored: unknown): Learned {
-  const l = (stored ?? {}) as { reasoning?: unknown; health?: { status?: unknown; code?: unknown; at?: unknown } };
+  const l = (stored ?? {}) as { reasoning?: unknown; benchmarkOffered?: unknown; health?: { status?: unknown; code?: unknown; at?: unknown } };
   const learned: Learned = {};
   if (l.reasoning === true) learned.reasoning = true;
+  if (l.benchmarkOffered === true) learned.benchmarkOffered = true;
   const h = l.health;
   if ((h?.status === "works" || h?.status === "broken") && typeof h.at === "string") {
     learned.health = { status: h.status, at: h.at, ...(typeof h.code === "string" ? { code: h.code as FailureCode } : {}) };
@@ -162,6 +165,12 @@ export function forgetModel(modelId: string): void {
 export function markReasoning(modelId: string): void {
   if (useModelStore.getState().learned[modelId]?.reasoning) return;
   learn(modelId, (l) => ({ ...l, reasoning: true }));
+}
+
+export const benchmarkWasOffered = (modelId: string) => useModelStore.getState().learned[modelId]?.benchmarkOffered === true;
+
+export function markBenchmarkOffered(modelId: string): void {
+  if (!benchmarkWasOffered(modelId)) learn(modelId, (l) => ({ ...l, benchmarkOffered: true }));
 }
 
 export function isBroken(learned: Learned | undefined): boolean {
