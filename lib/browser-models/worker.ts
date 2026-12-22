@@ -172,7 +172,7 @@ async function transcribe(request: Job<"transcribe">) {
   const inferenceMs = performance.now() - inferStart;
 
   const transcript = adaptOutput(output).text;
-  if (!transcript) throw new Error("No speech was found in that audio.");
+  if (!transcript) throw new ForgeError("no-speech");
   post({ type: "stats", id, stats: stats({ kind: "inference", inferenceMs }) });
 
   // One shot, not a stream — Whisper yields the whole transcript at once. The

@@ -19,9 +19,9 @@ test("a WASM trap is a runtime-trap whatever it says", () => {
 });
 
 test("an unmatched failure stays unknown and shows its own text", () => {
-  const failure = classify("No speech was found in that audio.", "ort");
+  const failure = classify("Something ONNX Runtime never said before.", "ort");
   assert.equal(failure.code, "unknown");
-  assert.equal(failure.message, "No speech was found in that audio.");
+  assert.equal(failure.message, "Something ONNX Runtime never said before.");
 });
 
 test("a ForgeError passes through classify unchanged", () => {

@@ -74,7 +74,7 @@ test("a record no browser can produce is refused, whatever the schema says", () 
 
 test("a model's own failures are plausible, a route's are not", () => {
   const accepted = FAILURE_CODES.filter((code) => implausible(chatRun(failed("run", code))) === null);
-  assert.deepEqual(accepted, ["no-webgpu", "gpu-limits", "no-architecture", "bad-export", "out-of-memory", "runtime-trap", "output-contract", "network", "unknown"]);
+  assert.deepEqual(accepted, ["no-webgpu", "gpu-limits", "no-architecture", "bad-export", "out-of-memory", "runtime-trap", "output-contract", "no-speech", "network", "unknown"]);
 });
 
 test("a median is within 2% of the true one, in any order and however the runs are split", () => {

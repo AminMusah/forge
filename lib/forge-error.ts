@@ -18,6 +18,8 @@ export type FailureCode =
   | "runtime-trap"
   /** A run's output broke its task's Shape in lib/tasks.ts. */
   | "output-contract"
+  /** Transcription ran and heard nobody speak. */
+  | "no-speech"
   /** A response without Forge's marker: a CDN, firewall or proxy answered, not a Forge route. */
   | "edge-rejected"
   /** The request never got an answer: offline, DNS, a dropped connection. */
@@ -77,6 +79,10 @@ const FAILURES: Record<FailureCode, Failure> = {
   "runtime-trap": { quarantines: true },
   // The task's adapter, not the model, is what broke the contract.
   "output-contract": { quarantines: false },
+  "no-speech": {
+    copy: "No speech was heard in that audio. Check your microphone, or try a clearer recording.",
+    quarantines: false,
+  },
   "edge-rejected": {
     copy: "The request was refused before it reached Forge. Try again in a moment.",
     quarantines: false,
