@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { pretendStore } from "../benchmark-server.mjs";
+import { movableClock, pretendStore, skipMinute } from "../benchmark-server.mjs";
 import { content, openFromSidebar, seedChats, send } from "../budgets.mjs";
 import { importApp } from "../harness.mjs";
 import { pretendWebGPU } from "../layout.mjs";
@@ -61,6 +61,7 @@ export async function run({ page, context, evidence, stub }) {
   await pretendWebGPU(context);
   await pretendStore(context);
   await standInModel(context);
+  await context.addInitScript(movableClock);
   await seedChats(context, [chat]);
   await context.addInitScript((opened) => {
     if (window.top !== window) return;
@@ -79,6 +80,7 @@ export async function run({ page, context, evidence, stub }) {
   let jobs = 0;
   /** Acts, then returns [model, result] of each record that left because of it, and checks that each belongs to a job of its own. */
   const recordsOf = async (what, act) => {
+    await skipMinute(page);
     const before = sent.length;
     await act();
     await page.waitForTimeout(QUIET_MS);

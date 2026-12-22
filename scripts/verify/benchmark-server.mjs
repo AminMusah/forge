@@ -189,3 +189,11 @@ export async function pretendStore(context) {
     }).observe(document, { childList: true });
   }, RUN_STORE_ATTRIBUTE);
 }
+
+/** An init script: a page whose clock skipMinute() can move. A tab sends only so many records of real use a minute. */
+export const movableClock = () => {
+  const now = performance.now.bind(performance);
+  window.__skipped = 0;
+  performance.now = () => now() + window.__skipped;
+};
+export const skipMinute = (page) => page.evaluate(() => void (window.__skipped += 60_000));

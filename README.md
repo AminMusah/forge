@@ -73,6 +73,9 @@ browser, the browser sends one record:
   operating system family.
 - Whether it was ordinary use or a benchmark you started.
 
+A tab sends at most six records of ordinary use a minute and drops the rest, so a playground on a live
+camera doesn't send one per frame.
+
 **Benchmark on my device**, in the model menu, runs a model on fixed input: one warm-up, then three
 replies of 128 tokens for a chat model or five runs for a playground model. It sends one record with
 the medians, or one failure if the model fails, and nothing if you cancel it. Each browser shares at
