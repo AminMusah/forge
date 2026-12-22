@@ -1,5 +1,6 @@
 import { noOnnxFilename } from "./no-onnx-filename.mjs";
 import { restricted } from "./restricted.mjs";
+import { rhythmTokens } from "./rhythm-tokens.mjs";
 import { stableStoreSelector } from "./stable-store-selector.mjs";
 
 const modelCall = "/^(streamText|generateText|streamObject|generateObject)$/";
@@ -23,6 +24,7 @@ const forge = {
   meta: { name: "forge" },
   rules: {
     "no-onnx-filename": noOnnxFilename,
+    "rhythm-tokens": rhythmTokens,
     "stable-store-selector": stableStoreSelector,
     "forward-abort-signal": restricted({
       selector:

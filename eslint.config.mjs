@@ -96,6 +96,14 @@ export default [
     rules: { "forge/stable-store-selector": "error" },
   },
   {
+    // Where Forge's own classes are written. lib holds the prompt and page of
+    // generated playgrounds, which don't have Forge's tokens. A dialog that
+    // doesn't fit the screen is no spacing fault: dialogs.content-reachable
+    // covers those.
+    files: ["app/**", "components/**", "hooks/**"],
+    rules: { "forge/rhythm-tokens": "error" },
+  },
+  {
     // Verify's catalog checks read the Hub through transformers.js in Node as an
     // oracle the app's own code can't bend.
     ignores: ["lib/browser-models/**", "scripts/verify/**"],
