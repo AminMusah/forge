@@ -37,16 +37,16 @@
     ]
   },
   "chat.stop-settles": {
-    "module": "sha256:75ee9af5b5d5528c9953b371f323f861a00d7de93a705f8d97b55d55792b8e4c",
+    "module": "sha256:b246d4adec79245667327b69f15a501c3cb38724eb2c29733bfbeb560b32886a",
     "proofs": [
       {
         "guard": "c700494c0dd65a5628377417570bb4047742fbd3",
         "parent": "ccf27ea2d1830d778a54b49c8308e63c099f20d4",
         "redOnParent": true,
-        "failure": "stop while loading: the model kept generating after Stop (422 more tokens from the worker)",
+        "failure": "stop while loading: the model kept generating after Stop (433 more tokens from the worker)",
         "greenOnHead": true,
-        "head": "4a62534d3ba6f3a037ccaca24080d7f2d3c6cd35",
-        "at": "2026-12-21"
+        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "at": "2026-12-22"
       },
       {
         "guard": "d25cffa3da9fdb8399aa636037868814ad8e1dfd",
@@ -54,8 +54,22 @@
         "redOnParent": true,
         "failure": "stopping dictation after the microphone went away left the composer transcribing",
         "greenOnHead": true,
-        "head": "4a62534d3ba6f3a037ccaca24080d7f2d3c6cd35",
-        "at": "2026-12-21"
+        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "chat.stop-while-loading": {
+    "module": "sha256:9f2d00ed8d07a509ebebb61cc4689e295fbd1247240122be93258aed16bd5457",
+    "proofs": [
+      {
+        "guard": "a9c461faf04b947224214f47057465373562d2eb",
+        "parent": "4f17bde968dafb710dfd104678d5a0debaa6fc23",
+        "redOnParent": true,
+        "failure": "stop while onnx-community/Qwen2.5-0.5B-Instruct loads: the composer still offered Stop 2000 ms after it was pressed",
+        "greenOnHead": true,
+        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "at": "2026-12-22"
       }
     ]
   },
@@ -74,7 +88,7 @@
     ]
   },
   "lifetime.codegen": {
-    "module": "sha256:dd863fbe92bf0fa041aaca02af8724554b1328666766f0f96764ba4cbdeb65ef",
+    "module": "sha256:678385da5745f399f38bb9de4ceb0cb484f8b0923a9311c367684045763f43de",
     "proofs": [
       {
         "guard": "397440b7fbcf027d4920cba97f5770b3ece44df4",
@@ -82,8 +96,8 @@
         "redOnParent": true,
         "failure": "a superseded run wrote 'Stopped' over the live generation",
         "greenOnHead": true,
-        "head": "3a115f24e0df706ac8e044bb151fd67d160556f9",
-        "at": "2026-12-21"
+        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "at": "2026-12-22"
       },
       {
         "guard": "99913be1cfdbac5066228522b3b93aaf1b69a601",
@@ -91,8 +105,8 @@
         "redOnParent": true,
         "failure": "opening a new playground should leave exactly 1 codegen request in flight; 1 were sent and 0 are in flight",
         "greenOnHead": true,
-        "head": "3a115f24e0df706ac8e044bb151fd67d160556f9",
-        "at": "2026-12-21"
+        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "at": "2026-12-22"
       },
       {
         "guard": "d0ef1bde3321a6eac733bfc0db6b4dee6846cfe7",
@@ -100,8 +114,8 @@
         "redOnParent": true,
         "failure": "leaving the playground mid-generation should abort its codegen request",
         "greenOnHead": true,
-        "head": "3a115f24e0df706ac8e044bb151fd67d160556f9",
-        "at": "2026-12-21"
+        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "at": "2026-12-22"
       }
     ]
   },
@@ -116,6 +130,20 @@
         "greenOnHead": true,
         "head": "645e1e8dbee1ed4883a8d25f479cf4c1e11a2b34+dirty",
         "at": "2026-12-20"
+      }
+    ]
+  },
+  "models.load-progress": {
+    "module": "sha256:94bd8d584855d82e015fbf4c207a73dad5813deb98a23f3cd86538a0c7c7dd55",
+    "proofs": [
+      {
+        "guard": "61e46500bdad36e046eccec578872727bb8473aa",
+        "parent": "a9c461faf04b947224214f47057465373562d2eb",
+        "redOnParent": true,
+        "failure": "the download reads 100% while its two big files, 10 of 10 MB, have not started",
+        "greenOnHead": true,
+        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1",
+        "at": "2026-12-22"
       }
     ]
   },
