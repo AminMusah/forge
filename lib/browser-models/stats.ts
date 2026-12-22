@@ -12,11 +12,18 @@ export type RunStats = {
   device: Device;
   /** The quantization that ran: one for every graph, or one per graph. */
   dtype: DtypePlan;
-} & Work;
+} & (
+  | { kind: "load" }
+  | ((GenerationStats | InferenceStats) & {
+      /** The first run since the model loaded. WebGPU compiles its shaders then, so it is slower than the model's own speed. */
+      firstRun: boolean;
+    })
+);
+
+/** What a job did once it had its model. */
+export type Work = { kind: "load" } | GenerationStats | InferenceStats;
 
 export type Device = "webgpu" | "wasm";
-
-export type Work = GenerationStats | InferenceStats | { kind: "load" };
 
 /** How the job got its model. */
 export type LoadStats =
@@ -31,9 +38,9 @@ export type LoadStats =
        * The two parts of `ms`, split when the last file is in memory: getting the
        * files (network or cache, and writing new ones to the cache), then creating
        * the sessions. A model with several graphs creates some sessions while others
-       * still arrive, and that counts as files. WebGPU compiles most shaders on the
-       * first run, not here. Null when the parts can't be told apart: ONNX Runtime
-       * itself was downloaded during the load, or WebGPU failed and WASM retried.
+       * still arrive, and that counts as files. Null when the parts can't be told
+       * apart: ONNX Runtime itself was downloaded during the load, or WebGPU failed
+       * and WASM retried.
        */
       phases: { filesMs: number; sessionMs: number } | null;
     };

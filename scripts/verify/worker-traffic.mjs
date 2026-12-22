@@ -15,6 +15,7 @@ function record() {
         if (data.type === "token") {
           job.firstTextAt ??= at;
           job.text += data.delta;
+          job.texts++;
         }
         if (data.type === "stats") job.stats = data.stats ?? data;
         if (data.type === "error") job.error = data.detail;
@@ -22,7 +23,7 @@ function record() {
       });
     }
     postMessage(message, ...rest) {
-      if (message?.spec) jobs.set(message.id, { type: message.type, spec: message.spec, sentAt: performance.now(), text: "" });
+      if (message?.spec) jobs.set(message.id, { type: message.type, spec: message.spec, sentAt: performance.now(), text: "", texts: 0 });
       super.postMessage(message, ...rest);
     }
   };

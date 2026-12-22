@@ -44,6 +44,7 @@ export async function run({ page, context, evidence, stub }) {
     evidence.note(label, { ...job.stats, seenMs });
     assert.equal(job.stats.device, "wasm", `${label}: the model ran on WASM`);
     assert.equal(job.stats.dtype, TRAP_MODEL.dtype, `${label}: dtype`);
+    assert.equal(job.stats.firstRun, job.stats.load.source !== "memory", `${label}: firstRun`);
     const { load, inferenceMs } = job.stats;
     assert.ok(inferenceMs > 0, `${label}: no inference time`);
     assert.ok(inferenceMs + (load.ms ?? 0) <= seenMs, `${label}: the run says it took longer than the page waited for it (${seenMs} ms)`);

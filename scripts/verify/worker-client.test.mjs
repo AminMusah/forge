@@ -51,7 +51,7 @@ function reply() {
   return { owner, heard, job, worker, id: worker.jobs().at(-1).id };
 }
 
-const stats = { load: { source: "memory" }, device: "webgpu", dtype: "q4", kind: "inference", inferenceMs: 1 };
+const stats = { load: { source: "memory" }, device: "webgpu", dtype: "q4", kind: "inference", firstRun: false, inferenceMs: 1 };
 
 test("stop during a load settles the caller at once, tells the worker, and drops its late messages", SETTLES, async () => {
   const health = [];

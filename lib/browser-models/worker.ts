@@ -40,6 +40,7 @@ interface Loaded {
   modelId: string;
   pipe: GenericPipe;
   device: Device;
+  hasRun: boolean;
 }
 
 let loaded: Loaded | null = null;
@@ -66,8 +67,17 @@ interface Ready {
   stats(work: Work): RunStats;
 }
 
-function ready({ pipe, device }: Loaded, { dtype }: LoadSpec, load: LoadStats): Ready {
-  return { pipe, stats: (work) => ({ load, device, dtype, ...work }) };
+function ready(model: Loaded, { dtype }: LoadSpec, load: LoadStats): Ready {
+  const { pipe, device } = model;
+  return {
+    pipe,
+    stats(work) {
+      if (work.kind === "load") return { load, device, dtype, ...work };
+      const firstRun = !model.hasRun;
+      model.hasRun = true;
+      return { load, device, dtype, firstRun, ...work };
+    },
+  };
 }
 
 async function load(spec: LoadSpec, id: string): Promise<Ready> {
@@ -156,7 +166,7 @@ async function load(spec: LoadSpec, id: string): Promise<Ready> {
     env.fetch = libraryFetch;
   }
   const loadStats = meter.stats();
-  loaded = { key, modelId, pipe: pipe as unknown as GenericPipe, device: usedDevice };
+  loaded = { key, modelId, pipe: pipe as unknown as GenericPipe, device: usedDevice, hasRun: false };
   phase = "run";
   return ready(loaded, spec, loadStats);
 }
