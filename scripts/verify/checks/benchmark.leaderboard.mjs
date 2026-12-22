@@ -175,6 +175,7 @@ export async function run({ page, context, baseURL, evidence, stub }) {
         await table.waitFor();
         await page.waitForTimeout(300);
         assert.deepEqual(await sidewaysScroll(), [], `${view}: something scrolls sideways`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, `${view}: the document scrolls behind the page`);
         await evidence.screenshot(`table-${view}-${theme}`);
       }
     }

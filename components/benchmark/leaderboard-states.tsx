@@ -58,7 +58,7 @@ export function Failed({ onRetry }: { onRetry: () => void }) {
         </Button>
       }
     >
-      The benchmark store answered with an error. Nothing is wrong with your browser or your models.
+      The benchmark store answered with an error. Your own models still work.
     </Message>
   );
 }

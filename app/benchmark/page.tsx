@@ -8,7 +8,8 @@ export default async function BenchmarkPage({ searchParams }: { searchParams: Pr
   const url = leaderboardUrl();
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
+    // `relative` keeps the table's screen-reader text inside the scrolling area. Without it the whole document grows and scrolls too.
+    <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
       <div>
         <h1 className="text-lg font-semibold">Benchmark</h1>
         <p className="text-sm text-muted-foreground">
