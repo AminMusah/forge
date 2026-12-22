@@ -45,7 +45,7 @@
         "redOnParent": true,
         "failure": "the chat shows the file's contents as if the user had typed them",
         "greenOnHead": true,
-        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -71,9 +71,9 @@
         "guard": "c700494c0dd65a5628377417570bb4047742fbd3",
         "parent": "ccf27ea2d1830d778a54b49c8308e63c099f20d4",
         "redOnParent": true,
-        "failure": "stop while loading: the model kept generating after Stop (433 more tokens from the worker)",
+        "failure": "stop while loading: the model kept generating after Stop (431 more tokens from the worker)",
         "greenOnHead": true,
-        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       },
       {
@@ -82,7 +82,7 @@
         "redOnParent": true,
         "failure": "stopping dictation after the microphone went away left the composer transcribing",
         "greenOnHead": true,
-        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -96,7 +96,7 @@
         "redOnParent": true,
         "failure": "stop while onnx-community/Qwen2.5-0.5B-Instruct loads: the composer still offered Stop 2000 ms after it was pressed",
         "greenOnHead": true,
-        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -110,7 +110,7 @@
         "redOnParent": true,
         "failure": "the new model had sent its first words, but the chat showed none of them",
         "greenOnHead": true,
-        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -138,7 +138,7 @@
         "redOnParent": true,
         "failure": "Search chats at 390x480: input \"Search chats...\": its top edge stays 24px outside the screen",
         "greenOnHead": true,
-        "head": "4f1d6e9a958b0513fc63dfbd75300a122cb48387+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -166,7 +166,7 @@
         "redOnParent": true,
         "failure": "Providers offers Ollama, but Forge refuses a localhost endpoint (\"Connection rejected A localhost endpoint isn't reachable from a hosted Forge — run a browser model, or bring a cloud provider.\")",
         "greenOnHead": true,
-        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -180,7 +180,7 @@
         "redOnParent": true,
         "failure": "the Downloaded page has an Ollama section on a deploy: Browser · WebGPU, Ollama",
         "greenOnHead": true,
-        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       },
       {
@@ -189,7 +189,7 @@
         "redOnParent": true,
         "failure": "Chat provider offers Ollama on a deploy: Groq, Hugging Face, OpenRouter, OpenAI, Google Gemini, Anthropic, Local (Ollama)",
         "greenOnHead": true,
-        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -203,7 +203,7 @@
         "redOnParent": true,
         "failure": "the production server fetched private addresses: [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, [::ffff:a9fe:a9fe]/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, [::ffff:a9fe:a9fe]/v1/chat/completions",
         "greenOnHead": true,
-        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       },
       {
@@ -212,7 +212,7 @@
         "redOnParent": true,
         "failure": "the production server fetched private addresses: 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions",
         "greenOnHead": true,
-        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       },
       {
@@ -221,7 +221,7 @@
         "redOnParent": true,
         "failure": "the production server fetched private addresses: 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions, 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions",
         "greenOnHead": true,
-        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -235,7 +235,7 @@
         "redOnParent": true,
         "failure": "a superseded run wrote 'Stopped' over the live generation",
         "greenOnHead": true,
-        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       },
       {
@@ -244,7 +244,7 @@
         "redOnParent": true,
         "failure": "opening a new playground should leave exactly 1 codegen request in flight; 1 were sent and 0 are in flight",
         "greenOnHead": true,
-        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       },
       {
@@ -253,7 +253,7 @@
         "redOnParent": true,
         "failure": "leaving the playground mid-generation should abort its codegen request",
         "greenOnHead": true,
-        "head": "510bca5117a11dc8c677e088dc438477d65ed3f1+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -267,8 +267,8 @@
         "redOnParent": true,
         "failure": "the model picker still offers Runtime Trap Segmenter",
         "greenOnHead": true,
-        "head": "645e1e8dbee1ed4883a8d25f479cf4c1e11a2b34+dirty",
-        "at": "2026-12-20"
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
       }
     ]
   },
@@ -281,7 +281,7 @@
         "redOnParent": true,
         "failure": "the download reads 100% while its two big files, 10 of 10 MB, have not started",
         "greenOnHead": true,
-        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -307,9 +307,9 @@
         "guard": "6401e46005376ccbd643dbf44b8da3e3011e1843",
         "parent": "2abcc8d208631351bd5661afd179482ac125edff",
         "redOnParent": true,
-        "failure": "the finished code block was thrown away and rebuilt 200 times while the reply rendered 573 times",
+        "failure": "the finished code block was thrown away and rebuilt 200 times while the reply rendered 515 times",
         "greenOnHead": true,
-        "head": "772fd282f3f3d623ff9edc0ce8615c18da5d3aad+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -337,7 +337,7 @@
         "redOnParent": true,
         "failure": "typing re-read the whole model cache 1 time(s)",
         "greenOnHead": true,
-        "head": "2a52697cfbf6044475d4325ba041ff9364e3e231+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -349,9 +349,9 @@
         "guard": "82a1469fbca6867539cbf5d3af11bef929ea5f01",
         "parent": "a6ae352286a76c103482b879f41b14aae9e9deb4",
         "redOnParent": true,
-        "failure": "the sidebar's recent chats rendered 201 times while the reply rendered 587 times; the budget is 3",
+        "failure": "the sidebar's recent chats rendered 201 times while the reply rendered 569 times; the budget is 3",
         "greenOnHead": true,
-        "head": "2a52697cfbf6044475d4325ba041ff9364e3e231+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -365,7 +365,7 @@
         "redOnParent": true,
         "failure": "sizes were looked up for 20 models with 5 rows on screen",
         "greenOnHead": true,
-        "head": "772fd282f3f3d623ff9edc0ce8615c18da5d3aad+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
@@ -379,7 +379,7 @@
         "redOnParent": true,
         "failure": "4 places set vertical spacing off the scale (8, 12, 16, 24, 32, 40 px):",
         "greenOnHead": true,
-        "head": "4f1d6e9a958b0513fc63dfbd75300a122cb48387+dirty",
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
         "at": "2026-12-22"
       }
     ]
