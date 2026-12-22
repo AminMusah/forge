@@ -1,11 +1,12 @@
 /// <reference lib="webworker" />
-import type { InterruptableStoppingCriteria, ProgressInfo, TextGenerationPipeline } from "@huggingface/transformers";
+import type { InterruptableStoppingCriteria, ProgressInfo, Tensor, TextGenerationPipeline } from "@huggingface/transformers";
 
 import { ForgeError, classify } from "@/lib/forge-error";
 import { checkShape } from "@/lib/output-shape";
 import { TASKS, playgroundContract } from "@/lib/tasks";
 
 import type { ModelJob, ReleaseJob, WorkerRequest, WorkerResponse } from "./protocol";
+import { forget, readInPieces } from "./prompt-pieces";
 import { transformers } from "./runtime";
 import type { LoadSpec } from "./spec";
 import { generationMeter, loadMeter, type LoadStats, type RunStats, type Work } from "./stats";
@@ -320,8 +321,17 @@ async function generate(request: Job<"generate">) {
         : // The penalty is spelled out because a model's own generation_config can set one.
           { min_new_tokens: exactNewTokens, max_new_tokens: exactNewTokens, do_sample: false, repetition_penalty: 1 };
 
-    // The pipeline applies the tokenizer's own chat template to the messages.
-    await model(messages, { ...decoding, streamer, stopping_criteria: stopper });
+    // What the pipeline does with messages, done here because a long prompt needs its tokens first.
+    const prompt = model.tokenizer.apply_chat_template(messages, { add_generation_prompt: true, return_dict: true, truncation: true }) as { input_ids: Tensor };
+    meter.promptReady(prompt.input_ids.dims[1]);
+    const past = await readInPieces(model.model, prompt, () => stopper.interrupted);
+    try {
+      if (!stopper.interrupted) {
+        await model.model.generate({ ...prompt, ...decoding, ...(past && { past_key_values: past }), streamer, stopping_criteria: stopper });
+      }
+    } finally {
+      await forget(past);
+    }
 
     const work = meter.stats();
     if (work) post({ type: "stats", id, stats: stats(work) });
