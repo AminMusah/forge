@@ -2,7 +2,7 @@ import type { Infer, ObjectType } from "convex/values";
 
 import { countsAgainstModel } from "@/lib/benchmark/failures";
 import { gpuGroup } from "@/lib/benchmark/gpu-group";
-import { ENOUGH_LOADS, ENOUGH_RUNS } from "@/lib/benchmark/ranking";
+import { ENOUGH_LOADS, ENOUGH_USES } from "@/lib/benchmark/ranking";
 import { dtypeKey, type RunRecord } from "@/lib/browser-models/run-record";
 
 import type { tallyFields, Workload } from "./schema";
@@ -93,8 +93,6 @@ export function groupKey(group: ReturnType<typeof groupOf>): string {
   return JSON.stringify([group.modelId, group.task, dtypeKey(group.dtype), group.device, group.gpuGroup, group.engine, group.os, group.transformers, group.workload]);
 }
 
-const whenEnough = (sketch: Sketch) => (countOf(sketch) >= ENOUGH_RUNS ? medianOf(sketch) : null);
-
 /** What the public may read of a tally. */
 export function published(tally: Tally) {
   return {
@@ -105,12 +103,18 @@ export function published(tally: Tally) {
   };
 }
 
-/** Its `runs` are the ones the medians came from. */
+/** Median speed in real use, whatever the prompt or input. Shown as typical, never ranked. `tries` has the runs without a speed too, like the first after a load. */
+export function publishedUse({ runs: tries, speed }: Tally) {
+  const runs = countOf(speed);
+  return { tries, runs, speed: runs >= ENOUGH_USES ? medianOf(speed) : null };
+}
+
+/** Of standard runs, from the first one on: how many there are is always beside them. `runs` are the ones the medians came from. */
 export function publishedSpeeds(tally: Tally) {
   return {
     runs: countOf(tally.speed),
-    speed: whenEnough(tally.speed),
-    ttftMs: whenEnough(tally.ttftMs),
-    prefillTokensPerSecond: whenEnough(tally.prefillTokensPerSecond),
+    speed: medianOf(tally.speed),
+    ttftMs: medianOf(tally.ttftMs),
+    prefillTokensPerSecond: medianOf(tally.prefillTokensPerSecond),
   };
 }

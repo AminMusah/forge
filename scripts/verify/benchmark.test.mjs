@@ -190,17 +190,21 @@ test("the leaderboard adds browsers and systems up, and keeps CPU runs, real use
   near(gpu.typical.speed, 100);
 
   const [firefox] = (await board(t, { engine: "gecko" })).models;
-  assert.deepEqual([firefox.standard[0].runs, firefox.standard[0].speed], [2, null]);
+  assert.equal(firefox.standard[0].runs, 2);
+  near(firefox.standard[0].speed, 30.5);
   assert.deepEqual((await board(t, { gpu: null })).models, []);
 });
 
-test("the public reads counts at once, and speeds and failures only once enough runs back them", async () => {
+test("the public reads counts and benchmark speeds at once, and typical speeds and failures only once enough runs back them", async () => {
   const t = await store();
   const read = async () => (await board(t)).models[0];
-  for (let i = 0; i < 4; i++) await write(t, playgroundRun({ ...standard("playground-v1") }));
-  assert.deepEqual([(await read()).standard[0].runs, (await read()).standard[0].speed], [4, null]);
-  await write(t, playgroundRun({ ...standard("playground-v1") }));
-  assert.equal(typeof (await read()).standard[0].speed, "number");
+  await write(t, playgroundRun({ ...standard("playground-v1"), work: { inferenceMs: 40 } }));
+  assert.equal((await read()).standard[0].runs, 1);
+  near((await read()).standard[0].speed, 40);
+  for (let i = 0; i < 4; i++) await write(t, playgroundRun());
+  assert.deepEqual((await read()).typical, { tries: 4, runs: 4, speed: null });
+  await write(t, playgroundRun());
+  assert.equal(typeof (await read()).typical.speed, "number");
 
   for (let i = 0; i < 19; i++) await write(t, playgroundRun(i % 4 ? { load: { source: "cache", ms: 900, phases: null }, work: { firstRun: true } } : failed("load")));
   assert.deepEqual([(await read()).loads, (await read()).loadFailures], [19, null]);

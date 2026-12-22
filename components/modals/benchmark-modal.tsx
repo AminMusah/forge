@@ -106,7 +106,7 @@ function Benchmark({ model, onClose }: { model: Model; onClose: () => void }) {
             Cancel
           </Button>
         ) : view.at === "result" ? (
-          // No "Run again" here: a ranking takes five records, and one person shouldn't be led to supply them.
+          // No "Run again" here: a rank should come from more than one person, so nobody is led to supply it alone.
           <Button onClick={onClose}>Done</Button>
         ) : (
           <>

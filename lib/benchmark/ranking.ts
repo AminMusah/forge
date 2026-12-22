@@ -2,8 +2,14 @@ import type { FunctionReturnType } from "convex/server";
 
 import type { api } from "@/convex/_generated/api";
 
-/** Fewer say more about one machine than about the model, so the store publishes no speed or failure count below them. */
-export const ENOUGH_RUNS = 5;
+/**
+ * Benchmarks a model needs for a rank. Two is low on purpose, so that a model
+ * gets one soon: the speed is then their mean, and one odd computer moves it.
+ */
+export const ENOUGH_TO_RANK = 2;
+/** Uses behind a typical speed. More than a rank takes, because every use has another prompt. The store publishes no typical speed below it. */
+export const ENOUGH_USES = 5;
+/** Loads or runs behind a failure count. The store publishes none below it. */
 export const ENOUGH_LOADS = 20;
 
 /**
@@ -106,9 +112,14 @@ export function rankModels({ models }: Pick<Board, "models">, better: "higher" |
 
   const unreliable: Row[] = measured.filter(isUnreliable).map((row) => ({ ...row, standing: { kind: "unreliable" } }));
   const reliable = measured.filter((row) => !isUnreliable(row));
-  const unranked: Row[] = reliable.filter(({ speeds }) => !speeds?.speed).map((row) => ({ ...row, standing: { kind: "too-few-runs" } }));
+  /** The speed it competes with. The first benchmark's is shown, but doesn't compete. */
+  const rankedSpeed = ({ speeds }: (typeof measured)[number]) => (speeds && speeds.runs >= ENOUGH_TO_RANK ? speeds.speed : null);
+  const unranked: Row[] = reliable.filter((row) => !rankedSpeed(row)).map((row) => ({ ...row, standing: { kind: "too-few-runs" } }));
 
-  const contenders = reliable.flatMap((row) => (row.speeds?.speed ? [{ row, speed: row.speeds.speed }] : []));
+  const contenders = reliable.flatMap((row) => {
+    const speed = rankedSpeed(row);
+    return speed ? [{ row, speed }] : [];
+  });
   const clearlyFaster = (a: number, b: number) => (better === "higher" ? a / b : b / a) > TOO_CLOSE;
   const ranked = contenders.map(({ row, speed }) => {
     const first = 1 + contenders.filter((other) => clearlyFaster(other.speed, speed)).length;
