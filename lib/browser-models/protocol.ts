@@ -54,6 +54,9 @@ export interface RunInput {
 export type WorkerResponse =
   | { type: "progress"; id: string; text: string }
   | { type: "token"; id: string; delta: string }
+  // The Hub, or the browser's cache of it, gave the worker a file of this job's
+  // model. The worker asks without credentials, so the model is public.
+  | { type: "served"; id: string }
   | { type: "stats"; id: string; stats: RunStats }
   | { type: "done"; id: string }
   | { type: "result"; id: string; data: unknown }

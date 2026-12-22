@@ -1,4 +1,4 @@
-import { ForgeError, quarantines, type FailureCode } from "@/lib/forge-error";
+import { ForgeError, type FailureCode } from "@/lib/forge-error";
 import { DETACHED } from "@/lib/lifetime";
 import { taskSpec } from "@/lib/tasks";
 
@@ -6,39 +6,41 @@ import type { ChatTurn, ModelJob, ReleaseJob, RouteTurn, RunInput, WorkerRequest
 import type { LoadSpec } from "./spec";
 import type { FailedLoad, RunStats } from "./stats";
 
-/** What a finished job says about the model that ran it, in this browser. */
-export interface HealthReport {
-  modelId: string;
-  status: "works" | "broken";
-  code?: FailureCode;
+/** How one job on a model ended. */
+export interface JobReport {
+  /** As the worker last got it, so `device` is where the job ran or failed. */
+  spec: LoadSpec;
+  /**
+   * The Hub, or the browser's cache of it, served the model to a request that
+   * carried no credentials. Without that, the id may be private, or not a model
+   * at all: the command palette loads whatever id the user types.
+   */
+  isPublic: boolean;
+  outcome:
+    /** `stats` is null when the model produced nothing to measure. */
+    | { result: "worked"; stats: RunStats | null }
+    | { result: "failed"; phase: "load" | "run"; code: FailureCode }
+    /** Stopped by its owner, and the worker is done with it. */
+    | { result: "stopped" };
 }
 
-const healthListeners = new Set<(report: HealthReport) => void>();
+const jobListeners = new Set<(report: JobReport) => void>();
 
 /**
- * Hears whether each model ran or broke. Failures only a real run reveals (an
- * ONNX Runtime trap, a graph this GPU can't hold) are known here and nowhere
- * else, so the model store learns them by subscribing once.
+ * Hears how every job on a model ended, once each. A job that never ran (stopped
+ * in the queue of a worker that was replaced) is not reported.
  */
-export function subscribeHealth(listener: (report: HealthReport) => void): () => void {
-  healthListeners.add(listener);
-  return () => healthListeners.delete(listener);
+export function subscribeJobs(listener: (report: JobReport) => void): () => void {
+  jobListeners.add(listener);
+  return () => jobListeners.delete(listener);
 }
 
-/** `failure` is absent when the job succeeded. */
-function reportHealth(message: WorkerCall, failure?: FailureCode): void {
-  if (message.type === "release") return;
-  const { modelId } = message.spec;
-  let health: HealthReport;
-  if (failure === undefined) {
-    // A preload proves the model loads, not that it runs.
-    if (message.type === "preload") return;
-    health = { modelId, status: "works" };
-  } else {
-    if (!quarantines(failure)) return;
-    health = { modelId, status: "broken", code: failure };
-  }
-  for (const listener of healthListeners) listener(health);
+const publicModels = new Set<string>();
+
+function reportJob(job: WorkerCall, outcome: JobReport["outcome"]): void {
+  if (job.type === "release") return;
+  const { spec } = job;
+  for (const listener of jobListeners) listener({ spec, isPublic: publicModels.has(spec.modelId), outcome });
 }
 
 /** One worker, one warm model — see worker.ts. */
@@ -130,10 +132,16 @@ function request(
 
   return new Promise((resolve, reject) => {
     let text = "";
+    let stats: RunStats | null = null;
+    const finished = (): JobReport["outcome"] => (signal.aborted ? { result: "stopped" } : { result: "worked", stats });
 
     const onMessage = (event: MessageEvent<WorkerResponse>) => {
       const msg = event.data;
       if (msg.id !== id) return;
+      if (msg.type === "served") {
+        if (sent.type !== "release") publicModels.add(sent.spec.modelId);
+        return;
+      }
       const ended = msg.type === "done" || msg.type === "result" || msg.type === "error";
       if (signal.aborted && !ended) return;
 
@@ -146,16 +154,17 @@ function request(
           onToken?.(msg.delta);
           break;
         case "stats":
-          onStats?.(msg.stats);
+          stats = msg.stats;
+          onStats?.(stats);
           break;
         case "done":
           cleanup();
-          if (!signal.aborted) reportHealth(message);
+          reportJob(sent, finished());
           resolve({ text, data: undefined });
           break;
         case "result":
           cleanup();
-          if (!signal.aborted) reportHealth(message);
+          reportJob(sent, finished());
           resolve({ text, data: msg.data });
           break;
         case "error":
@@ -163,12 +172,15 @@ function request(
             refusedByWebGPU.add(loadKey(sent.spec));
             earlier = msg.failedLoad;
             // A stopped job has left the queue, and its model may still run on the CPU.
-            if (signal.aborted) cleanup();
+            if (signal.aborted) {
+              cleanup();
+              reportJob(sent, finished());
+            }
             restartWorker();
             break;
           }
           cleanup();
-          reportHealth(message, msg.code);
+          reportJob(sent, { result: "failed", phase: msg.phase, code: msg.code });
           reject(new ForgeError(msg.code, msg.detail));
           // A trap corrupts ONNX Runtime for every later load, and a failed load
           // has already evicted the warm model, so there's nothing to keep.
@@ -196,6 +208,7 @@ function request(
     const send = () => {
       worker = getWorker();
       text = "";
+      stats = null;
       worker.addEventListener("message", onMessage);
       signal.addEventListener("abort", onAbort);
       sent = message.type === "release" ? message : { ...message, spec: placed(message.spec) };

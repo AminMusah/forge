@@ -100,6 +100,8 @@ const FAILURES: Record<FailureCode, Failure> = {
   unknown: { quarantines: false },
 };
 
+export const FAILURE_CODES = Object.keys(FAILURES) as [FailureCode, ...FailureCode[]];
+
 export function failureMessage(code: FailureCode, detail: string): string {
   return FAILURES[code].copy ?? detail;
 }

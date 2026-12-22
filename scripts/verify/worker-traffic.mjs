@@ -2,6 +2,7 @@
 function record() {
   if (window.top !== window) return;
   const jobs = new Map();
+  const traffic = new Map();
   let live;
   const NativeWorker = window.Worker;
   window.Worker = class extends NativeWorker {
@@ -11,6 +12,7 @@ function record() {
       this.addEventListener("message", ({ data }) => {
         const job = jobs.get(data?.id);
         if (!job) return;
+        traffic.get(data.id).answers.push(data);
         const at = performance.now();
         if (data.type === "token") {
           job.firstTextAt ??= at;
@@ -23,11 +25,12 @@ function record() {
       });
     }
     postMessage(message, ...rest) {
+      if (message?.spec && !traffic.has(message.id)) traffic.set(message.id, { request: message, answers: [] });
       if (message?.spec) jobs.set(message.id, { type: message.type, spec: message.spec, sentAt: jobs.get(message.id)?.sentAt ?? performance.now(), text: "", texts: 0 });
       super.postMessage(message, ...rest);
     }
   };
-  window.__verifyWorker = { jobs: () => [...jobs.values()], post: (message) => live.postMessage(message), job: (id) => jobs.get(id) };
+  window.__verifyWorker = { jobs: () => [...jobs.values()], traffic: () => [...traffic.values()], post: (message) => live.postMessage(message), job: (id) => jobs.get(id) };
 }
 
 export const recordWorker = (context) => context.addInitScript(record);
@@ -37,6 +40,9 @@ export async function endedJob(page, index, { timeout }) {
   await page.waitForFunction((index) => window.__verifyWorker.jobs().at(index)?.endedAt, index, { timeout });
   return page.evaluate((index) => window.__verifyWorker.jobs().at(index), index);
 }
+
+/** Everything the page sent the worker for each job, prompt included, and every message that came back. */
+export const workerTraffic = (page) => page.evaluate(() => window.__verifyWorker.traffic());
 
 /** Sends the app's own live worker one more job and returns it once it ended. The app must have started the worker. */
 export async function askWorker(page, message, { timeout }) {

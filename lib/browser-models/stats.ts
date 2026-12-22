@@ -27,7 +27,9 @@ export type RunStats = {
 /** What a job did once it had its model. */
 export type Work = { kind: "load" } | GenerationStats | InferenceStats;
 
-export type Device = "webgpu" | "wasm";
+export const DEVICES = ["webgpu", "wasm"] as const;
+
+export type Device = (typeof DEVICES)[number];
 
 /** How the job got its model. */
 export type LoadStats =

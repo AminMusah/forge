@@ -2,33 +2,13 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 
+import { FakeWorker } from "./fake-worker.mjs";
 import { importApp } from "./harness.mjs";
 
-/** Stands in for worker.ts: records what it was sent, and answers when the test says so. */
-class FakeWorker extends EventTarget {
-  static all = [];
-  sent = [];
-  terminated = false;
-  constructor() {
-    super();
-    FakeWorker.all.push(this);
-  }
-  postMessage(message) {
-    this.sent.push(message);
-  }
-  terminate() {
-    this.terminated = true;
-  }
-  answer(message) {
-    if (!this.terminated) this.dispatchEvent(new MessageEvent("message", { data: message }));
-  }
-  jobs(type = "generate") {
-    return this.sent.filter((m) => m.type === type);
-  }
-}
 globalThis.Worker = FakeWorker;
 globalThis.window = Object.assign(new EventTarget(), { location: { search: "" } });
-const { generate, loadSpecFor, run, subscribeHealth } = await importApp("lib/browser-models/index.ts");
+
+const { generate, loadSpecFor, run, subscribeJobs } = await importApp("lib/browser-models/index.ts");
 // A caller that never settles is the bug here, so it must fail rather than hang.
 const SETTLES = { timeout: 5_000 };
 const spec = loadSpecFor({ id: "x/chat", task: "text-generation" });
@@ -54,8 +34,8 @@ function reply() {
 const stats = { load: { source: "memory" }, device: "webgpu", dtype: "q4", kind: "inference", firstRun: false, inferenceMs: 1 };
 
 test("stop during a load settles the caller at once, tells the worker, and drops its late messages", SETTLES, async () => {
-  const health = [];
-  const unsubscribe = subscribeHealth((report) => health.push(report));
+  const results = [];
+  const unsubscribe = subscribeJobs(({ outcome }) => results.push(outcome));
   const { owner, heard, job, worker, id } = reply();
   worker.answer({ type: "progress", id, text: "Loading model…" });
   owner.abort();
@@ -67,7 +47,7 @@ test("stop during a load settles the caller at once, tells the worker, and drops
   worker.answer({ type: "done", id });
   unsubscribe();
   assert.deepEqual(heard, ["Loading model…"]);
-  assert.deepEqual(health, [], "a stopped job proves nothing about its model");
+  assert.deepEqual(results, [{ result: "stopped" }], "a stopped job proves nothing about its model");
 });
 
 test("a message sent while the stopped load is still finishing gets its own reply", SETTLES, async () => {
@@ -115,8 +95,8 @@ const refusal = (id) => ({ type: "error", id, code: "bad-export", phase: "load",
 const devices = (worker) => worker.sent.map((m) => [m.id, m.spec.device]);
 
 test("a model WebGPU refuses finishes on the CPU in a fresh worker, ahead of the jobs queued behind it", SETTLES, async () => {
-  const health = [];
-  const unsubscribe = subscribeHealth(({ modelId, status }) => health.push([modelId, status]));
+  const reports = [];
+  const unsubscribe = subscribeJobs(({ spec, outcome }) => reports.push([spec.modelId, spec.device, outcome.result]));
   const refused = segment();
   const same = segment(refused.model);
   const other = segment();
@@ -138,7 +118,11 @@ test("a model WebGPU refuses finishes on the CPU in a fresh worker, ahead of the
     assert.equal(heard.length, 1);
   }
   unsubscribe();
-  assert.deepEqual(health, [[refused.model, "works"], [same.model, "works"], [other.model, "works"]], "the refusal is not a broken model");
+  assert.deepEqual(
+    reports,
+    [[refused.model, "wasm", "worked"], [same.model, "wasm", "worked"], [other.model, "webgpu", "worked"]],
+    "the refusal is not a broken model"
+  );
 
   const later = segment(refused.model);
   assert.deepEqual(devices(later.worker).at(-1), [later.id, "wasm"], "a later run fails on WebGPU all over again");
@@ -148,12 +132,16 @@ test("a model WebGPU refuses finishes on the CPU in a fresh worker, ahead of the
 });
 
 test("a model that fails on the CPU too fails once, and the jobs behind it still run", SETTLES, async () => {
+  const results = [];
+  const unsubscribe = subscribeJobs(({ outcome }) => results.push(outcome));
   const broken = segment();
   const next = segment();
   broken.worker.answer(refusal(broken.id));
   const retry = FakeWorker.all.at(-1);
   retry.answer(refusal(broken.id));
+  unsubscribe();
   assert.equal(await broken.job, "bad-export");
+  assert.deepEqual(results, [{ result: "failed", phase: "load", code: "bad-export" }]);
   assert.equal(FakeWorker.all.length, 3);
   assert.equal(retry.terminated, true);
   const last = FakeWorker.all.at(-1);
@@ -170,8 +158,8 @@ test("stop during the CPU retry settles at once; a job stopped before its refusa
   assert.equal(await retried.job, "AbortError");
   assert.deepEqual(fresh.jobs("interrupt").map((m) => m.id), [retried.id]);
 
-  const health = [];
-  const unsubscribe = subscribeHealth((report) => health.push(report));
+  const results = [];
+  const unsubscribe = subscribeJobs(({ outcome }) => results.push(outcome));
   const stopped = segment();
   const next = segment();
   stopped.owner.abort();
@@ -179,7 +167,7 @@ test("stop during the CPU retry settles at once; a job stopped before its refusa
   stopped.worker.answer(refusal(stopped.id));
   unsubscribe();
   assert.deepEqual(devices(FakeWorker.all.at(-1)), [[next.id, "webgpu"]]);
-  assert.deepEqual(health, [], "the CPU never got to try the model, so it isn't broken");
+  assert.deepEqual(results, [{ result: "stopped" }], "the CPU never got to try the model, so it isn't broken");
   next.owner.abort();
   await next.job;
 });

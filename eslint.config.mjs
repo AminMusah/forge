@@ -92,7 +92,8 @@ export default [
         "error",
         {
           paths: [{ name: "@huggingface/transformers", message: BROWSER_MODELS_ONLY }],
-          patterns: [{ group: ["@/lib/browser-models/*"], message: BROWSER_MODELS_ONLY }],
+          // The run record is also parsed on the server, where the index can't be imported.
+          patterns: [{ group: ["@/lib/browser-models/*", "!@/lib/browser-models/run-record"], message: BROWSER_MODELS_ONLY }],
         },
       ],
       "no-restricted-syntax": [

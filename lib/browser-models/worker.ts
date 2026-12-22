@@ -105,6 +105,7 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
   const meter = loadMeter(earlier);
   loadInProgress = meter;
   let lastPercent = -1;
+  let served = false;
 
   const options = {
     device,
@@ -114,7 +115,11 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
         post({ type: "progress", id, text: `Preparing model (${device === "webgpu" ? "WebGPU" : "CPU"})…` });
         return;
       }
-      if (event.status === "done") meter.fileReady();
+      if (event.status === "done") {
+        meter.fileReady();
+        if (!served) post({ type: "served", id });
+        served = true;
+      }
       // The library sizes every file before it downloads any, so this total is
       // complete from the first event. Summing the per-file events instead counts
       // only files that have started, and the small ones finish before the weights

@@ -129,11 +129,11 @@ export async function stubHubRepo(stub, modelId, files, { hold = [], delayMs = {
  */
 export const CHANNEL_MODEL = { ...TRAP_MODEL, id: "verify-fixtures/segformer-channels", name: "Channel Segmenter", description: "A Hub model the user opened" };
 
-export function channelRepoFiles() {
+/** `op` replaces the graph's one operator, and ONNX Runtime names it when it can't create the session. */
+export function channelRepoFiles({ labels = { 0: "red", 1: "green", 2: "blue" }, op = "Identity" } = {}) {
   const files = trapRepoFiles();
-  const labels = { 0: "red", 1: "green", 2: "blue" };
   const graph = [
-    ...node(["pixel_values"], ["logits"], "Identity"),
+    ...node(["pixel_values"], ["logits"], op),
     ...str(2, "channel-segmenter"),
     ...PIXELS,
     ...bytes(12, valueInfo("logits", FLOAT, ["batch", 3, "height", "width"])),

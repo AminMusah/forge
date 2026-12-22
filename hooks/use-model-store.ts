@@ -2,8 +2,8 @@ import * as React from "react";
 import { create } from "zustand";
 
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import { DTYPES, subscribeHealth, type Dtype, type HealthReport } from "@/lib/browser-models";
-import type { FailureCode } from "@/lib/forge-error";
+import { DTYPES, subscribeJobs, type Dtype, type JobReport } from "@/lib/browser-models";
+import { quarantines, type FailureCode } from "@/lib/forge-error";
 import { defaultChatModel, defaultModels } from "@/lib/models";
 import { persisted } from "@/lib/persisted";
 import { TASKS, type HfTask } from "@/lib/tasks";
@@ -124,9 +124,19 @@ function learn(modelId: string, update: (learned: Learned) => Learned): void {
   useModelStore.setState((s) => ({ learned: { ...s.learned, [modelId]: update(s.learned[modelId] ?? {}) } }));
 }
 
-subscribeHealth(({ modelId, status, code }: HealthReport) => {
-  if (useModelStore.getState().learned[modelId]?.health?.status === status) return;
-  learn(modelId, (l) => ({ ...l, health: { status, ...(code ? { code } : {}), at: new Date().toISOString() } }));
+/** What a job proves about its model in this browser, if anything. */
+function healthFrom(outcome: JobReport["outcome"]): Pick<NonNullable<Learned["health"]>, "status" | "code"> | null {
+  if (outcome.result === "failed") return quarantines(outcome.code) ? { status: "broken", code: outcome.code } : null;
+  // A preload proves the model loads, not that it runs.
+  return outcome.result === "worked" && outcome.stats?.kind !== "load" ? { status: "works" } : null;
+}
+
+// Failures only a real run reveals (an ONNX Runtime trap, a graph this GPU can't
+// hold) are known to the job that hit them and nowhere else.
+subscribeJobs(({ spec: { modelId }, outcome }) => {
+  const health = healthFrom(outcome);
+  if (!health || useModelStore.getState().learned[modelId]?.health?.status === health.status) return;
+  learn(modelId, (l) => ({ ...l, health: { ...health, at: new Date().toISOString() } }));
 });
 
 export function selectModel(modelId: string): void {

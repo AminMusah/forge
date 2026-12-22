@@ -3,6 +3,9 @@ import type { Model } from "@/lib/types";
 
 import type { Device } from "./stats";
 
+/** The installed transformers.js, as every run record names it. verify:test fails when the package moves on. */
+export const TRANSFORMERS_VERSION = "4.2.0";
+
 /** The quantizations Forge offers, smallest download first: a model that ships several defaults to the first. */
 export const DTYPES = ["q4", "q4f16", "int8", "q8", "fp16", "fp32"] as const;
 

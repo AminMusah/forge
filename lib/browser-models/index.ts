@@ -19,9 +19,9 @@ export {
   preload,
   route,
   run,
-  subscribeHealth,
+  subscribeJobs,
   transcribe,
-  type HealthReport,
+  type JobReport,
   type Run,
 } from "./client";
 export type { ChatTurn, RouteTurn, RunInput } from "./protocol";
