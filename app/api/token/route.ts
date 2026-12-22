@@ -1,5 +1,6 @@
 import { routes } from "@/lib/api/routes";
 import { serve } from "@/lib/api/server";
+import { policy } from "@/lib/deployment/server";
 
 export const TOKEN_COOKIE = "hf_token";
 
@@ -26,13 +27,7 @@ export const POST = serve(routes.token.save, async ({ body, signal, cookies, fai
 
   const user = (await whoami.json()) as { name?: string };
 
-  cookies.set(TOKEN_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  cookies.set(TOKEN_COOKIE, token, policy.privateCookie(30));
 
   return { hasToken: true as const, name: user.name ?? null };
 });

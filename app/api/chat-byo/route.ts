@@ -6,17 +6,13 @@ import {
   wrapLanguageModel,
   type UIMessage,
 } from "ai";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 
 import { routes } from "@/lib/api/routes";
 import { serveStream } from "@/lib/api/server";
-import { classify } from "@/lib/forge-error";
+import { CHAT_COOKIE, parseConnection } from "@/lib/connection";
+import { policy } from "@/lib/deployment/server";
+import { providerFailure } from "@/lib/provider-failure";
 import { reasoningMiddleware, withoutReasoning } from "@/lib/reasoning";
-import {
-  CHAT_COOKIE,
-  parseConnection,
-} from "@/lib/connection";
-import { fetchGuarded } from "@/lib/connection-policy";
 
 /**
  * Chat against the user's BYO OpenAI-compatible connection (local Ollama, or a
@@ -34,12 +30,7 @@ export const POST = serveStream(routes.chatByo, async ({ body, signal, cookies, 
   // </think> with no opening tag. (Providers that use a native reasoning_content
   // delta are surfaced by the SDK provider directly.)
   const model = wrapLanguageModel({
-    model: createOpenAICompatible({
-      name: "byo-chat",
-      baseURL: conn.baseURL,
-      apiKey: conn.apiKey,
-      fetch: fetchGuarded,
-    })(conn.modelId),
+    model: policy.endpointModel(conn, "byo-chat"),
     middleware: reasoningMiddleware(reasoning === true),
   });
 
@@ -56,7 +47,7 @@ export const POST = serveStream(routes.chatByo, async ({ body, signal, cookies, 
     stream: toUIMessageStream({
       stream: result.stream,
       sendReasoning: true,
-      onError: (error) => classify(error, "ai-sdk").message,
+      onError: (error) => providerFailure(error).message,
     }),
   });
 });

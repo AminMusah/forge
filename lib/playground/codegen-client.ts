@@ -2,7 +2,7 @@ import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { api } from "@/lib/api/client";
 import type { RequestOf, routes } from "@/lib/api/routes";
 import { playgroundContract } from "@/lib/tasks";
-import { localFailure } from "@/lib/deployment/client";
+import { localFailure, localModel } from "@/lib/deployment/client";
 import { ForgeError } from "@/lib/forge-error";
 import {
   buildCodegenPrompt,
@@ -54,21 +54,9 @@ async function requestLocal(
     { previousCode: body.previousCode, instruction: body.instruction }
   );
 
-  // Loaded here, not at module scope: this branch only runs for a LOCAL (Ollama)
-  // codegen provider, and the module is reachable from the playground surface —
-  // no reason to ship the provider SDK to everyone who never takes this path.
-  const [{ createOpenAICompatible }, { generateText }] = await Promise.all([
-    import("@ai-sdk/openai-compatible"),
-    import("ai"),
-  ]);
-
-  // A local endpoint (Ollama) ignores auth; a placeholder key satisfies clients
-  // that always attach a bearer.
-  const model = createOpenAICompatible({
-    name: "local-codegen",
-    baseURL,
-    apiKey: "local",
-  })(modelId);
+  // Loaded here because only a localhost codegen provider needs the AI SDK on
+  // the playground page.
+  const [model, { generateText }] = await Promise.all([localModel(baseURL, modelId), import("ai")]);
 
   let text: string;
   try {

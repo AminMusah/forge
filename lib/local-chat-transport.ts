@@ -1,4 +1,3 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import {
   convertToModelMessages,
   streamText,
@@ -10,7 +9,7 @@ import {
 } from "ai";
 
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import { localFailure } from "@/lib/deployment/client";
+import { localFailure, localModel } from "@/lib/deployment/client";
 import { reasoningMiddleware, withoutReasoning } from "@/lib/reasoning";
 
 /**
@@ -39,13 +38,7 @@ export class LocalChatTransport implements ChatTransport<UIMessage> {
     }
 
     const model = wrapLanguageModel({
-      // A local endpoint ignores auth; a placeholder key satisfies clients that
-      // always attach a bearer.
-      model: createOpenAICompatible({
-        name: "local-chat",
-        baseURL,
-        apiKey: "local",
-      })(modelId),
+      model: await localModel(baseURL, modelId),
       middleware: reasoningMiddleware(this.reasoning),
     });
 

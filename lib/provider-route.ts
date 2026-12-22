@@ -1,12 +1,7 @@
 import type { ProviderRoutes } from "@/lib/api/routes";
 import { serve } from "@/lib/api/server";
 import { isLocalBaseURL, parseConnection } from "@/lib/connection";
-import {
-  assertFetchableBaseURL,
-  fetchGuarded,
-  isHostedDeploy,
-  UNREACHABLE,
-} from "@/lib/connection-policy";
+import { policy } from "@/lib/deployment/server";
 
 /**
  * The BYO-connection endpoint, shared by chat and codegen. Both hold the same
@@ -26,23 +21,12 @@ export function providerRoute(cookieName: string, contracts: ProviderRoutes) {
   });
 
   /** Verifies the connection against `GET {baseURL}/models`, then stores it. */
-  const POST = serve(contracts.save, async ({ body, cookies, signal, fail }) => {
+  const POST = serve(contracts.save, async ({ body, cookies, signal }) => {
     const baseURL = body.baseURL.replace(/\/+$/, "");
     const apiKey = (body.apiKey ?? "").trim();
     const modelId = body.modelId.trim();
 
-    let host: string;
-    try {
-      host = new URL(baseURL).host;
-    } catch {
-      return fail("endpoint-refused", "That base URL isn't valid.");
-    }
-
-    // A localhost endpoint on a hosted Forge is a dead end: this server can't
-    // reach the user's machine, and the local story on a deploy is the in-browser
-    // WebGPU model, not the user's own Ollama. Reject it rather than store a
-    // connection that can never work. Locally (next dev) it's the intended path.
-    if (isLocalBaseURL(baseURL) && isHostedDeploy()) return fail("local-when-hosted");
+    await policy.assertReachable(baseURL);
 
     // A localhost endpoint is only reachable from the browser, not this server —
     // the client verified it before POSTing, and the model runs client-side too.
@@ -51,37 +35,23 @@ export function providerRoute(cookieName: string, contracts: ProviderRoutes) {
     // endpoint is reachable but has no catalog (some servers) — a soft pass.
     let models: string[] = [];
     if (!isLocalBaseURL(baseURL)) {
-      // Constrain what the server will fetch: reject non-http(s) schemes always,
-      // and on a hosted deploy refuse private/loopback/link-local targets, so the
-      // route can't be aimed at the operator's own network (SSRF).
-      try {
-        await assertFetchableBaseURL(baseURL);
-      } catch (error) {
-        return fail("endpoint-refused", error instanceof Error ? error.message : UNREACHABLE);
-      }
-
-      // A hosted deploy answers every verification failure identically: the
-      // difference between "unreachable", "key rejected" and "HTTP 500" is a
-      // readout of what the host can reach. Locally it's just a useful error.
-      const unverified = (message: string) =>
-        fail("endpoint-unverified", isHostedDeploy() ? UNREACHABLE : message);
-
+      const { host } = new URL(baseURL);
       let res: Response;
       try {
-        res = await fetchGuarded(`${baseURL}/models`, {
+        res = await policy.fetchEndpoint(`${baseURL}/models`, {
           headers: { Authorization: `Bearer ${apiKey}` },
           signal,
         });
       } catch {
-        return unverified(`Couldn't reach ${host}. Check the base URL.`);
+        throw policy.verifyFailure(`Couldn't reach ${host}. Check the base URL.`);
       }
 
       if (res.status === 401 || res.status === 403) {
-        return unverified(`That key was rejected by ${host}.`);
+        throw policy.verifyFailure(`That key was rejected by ${host}.`);
       }
       // Anything other than OK or a missing-catalog 404 is a real problem.
       if (!res.ok && res.status !== 404) {
-        return unverified(`${host} rejected the connection (HTTP ${res.status}).`);
+        throw policy.verifyFailure(`${host} rejected the connection (HTTP ${res.status}).`);
       }
 
       // The verify fetch already hit /models — reuse its body to hand the client
@@ -99,13 +69,7 @@ export function providerRoute(cookieName: string, contracts: ProviderRoutes) {
       }
     }
 
-    cookies.set(cookieName, JSON.stringify({ baseURL, apiKey, modelId }), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
+    cookies.set(cookieName, JSON.stringify({ baseURL, apiKey, modelId }), policy.privateCookie(30));
 
     return { hasProvider: true as const, baseURL, modelId, models };
   });

@@ -2,7 +2,7 @@ import { generateText, type LanguageModel } from "ai";
 
 import { routes } from "@/lib/api/routes";
 import { serve } from "@/lib/api/server";
-import { ForgeError, classify } from "@/lib/forge-error";
+import { ForgeError } from "@/lib/forge-error";
 import {
   buildCodegenPrompt,
   extractCode,
@@ -17,7 +17,8 @@ import {
   CODEGEN_COOKIE,
   parseConnection,
 } from "@/lib/connection";
-import { isHostedDeploy } from "@/lib/connection-policy";
+import { policy } from "@/lib/deployment/server";
+import { providerFailure } from "@/lib/provider-failure";
 import { taskSpec } from "@/lib/tasks";
 import { TOKEN_COOKIE } from "@/app/api/token/route";
 
@@ -27,8 +28,7 @@ import { TOKEN_COOKIE } from "@/app/api/token/route";
  * Resolution: the user's BYO connection wins (their key, unlimited); with none,
  * the free shared key writes the browser's first FREE_CODEGEN_LIMIT playgrounds
  * as a first-run taste (when the operator opted in), then it's BYO. That cap
- * applies on a hosted deploy only — see the `metered` comment below. See
- * codegen-provider.ts.
+ * applies only where policy.metersFreeCodegen says so. See codegen-provider.ts.
  */
 
 /**
@@ -48,12 +48,8 @@ export const POST = serve(routes.codegen, async ({ body, signal, cookies, fail }
   const connection = parseConnection(cookies.get(CODEGEN_COOKIE)?.value);
   const hfToken = cookies.get(TOKEN_COOKIE)?.value;
 
-  // Metering exists to bound the OPERATOR's bill against anonymous visitors on a
-  // public deploy. Running the repo locally there are none — it's the
-  // developer's own key, on their own machine, billed to them — so a cap there
-  // is friction that protects nobody. Unmetered locally, capped on a deploy.
-  const metered = isHostedDeploy();
   const used = freeUsed(cookies.get(FREE_USED_COOKIE)?.value);
+  const freeLeft = !policy.metersFreeCodegen || used < FREE_CODEGEN_LIMIT;
 
   // 1. the user's explicit codegen key wins outright.
   let codegen = codegenModel({ connection });
@@ -69,7 +65,7 @@ export const POST = serve(routes.codegen, async ({ body, signal, cookies, fail }
     usingHfToken = true;
   }
   // 3. else the operator's free doormat, capped, on a hosted deploy.
-  if (!codegen && (!metered || used < FREE_CODEGEN_LIMIT)) {
+  if (!codegen && freeLeft) {
     codegen = freeCodegenModel();
     usingFree = codegen !== null;
   }
@@ -115,11 +111,8 @@ export const POST = serve(routes.codegen, async ({ body, signal, cookies, fail }
       // HTTP 200 the router hides it in — which is exactly the permanent-failure
       // signal to switch on. Anything else (a cold start, a 5xx) is transient and
       // must NOT burn the doormat.
-      const outOfCredits = usingHfToken && classify(error, "ai-sdk").code === "allowance-spent";
-      const fallback =
-        outOfCredits && (!metered || used < FREE_CODEGEN_LIMIT)
-          ? freeCodegenModel()
-          : null;
+      const outOfCredits = usingHfToken && providerFailure(error).code === "allowance-spent";
+      const fallback = outOfCredits && freeLeft ? freeCodegenModel() : null;
       if (!fallback) {
         // No doormat to fall to (not opted in, or the taste is spent). Retrying
         // cannot clear this, and the client keys the dead-end wall off the code.
@@ -144,7 +137,7 @@ export const POST = serve(routes.codegen, async ({ body, signal, cookies, fail }
     // Visitors get a generic message for a shared-key failure (below), so the
     // operator's only way to learn the key expired or was revoked is this log.
     console.error("[codegen]", usingFree ? "free key:" : "provider:", error);
-    const failure = classify(error, "ai-sdk");
+    const failure = providerFailure(error);
     // The shared free key runs on Groq's free tier, whose token-per-minute
     // budget is ORG-WIDE — so a second visitor generating in the same minute is
     // enough to trip this. It's a busy signal, not a failure, and it deserves
@@ -175,14 +168,8 @@ export const POST = serve(routes.codegen, async ({ body, signal, cookies, fail }
   // Spend a free generation only on success — a failed or aborted attempt
   // shouldn't burn one of the visitor's few. Nothing to spend when unmetered:
   // writing a counter nobody reads would only confuse the next reader.
-  if (usingFree && metered) {
-    cookies.set(FREE_USED_COOKIE, String(used + 1), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-    });
+  if (usingFree && policy.metersFreeCodegen) {
+    cookies.set(FREE_USED_COOKIE, String(used + 1), policy.privateCookie(365));
   }
 
   return { code };

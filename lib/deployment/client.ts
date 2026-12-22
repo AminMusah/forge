@@ -25,6 +25,17 @@ export function useLocalEndpoints(): boolean {
   return useSyncExternalStore(never, localEndpointsWork, () => false);
 }
 
+/**
+ * A model on the user's own localhost endpoint, called straight from the page:
+ * no server can reach it, and a keyless endpoint has nothing to protect. The
+ * provider SDK loads here because most visitors never take this path.
+ */
+export async function localModel(baseURL: string, modelId: string) {
+  const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+  // The endpoint ignores auth; a placeholder satisfies clients that always attach a bearer.
+  return createOpenAICompatible({ name: "local", baseURL, apiKey: "local" })(modelId);
+}
+
 /** A failed call to a localhost endpoint, as a ForgeError. */
 export function localFailure(error: unknown): ForgeError {
   const failure = classify(error, "local-endpoint");
@@ -96,4 +107,14 @@ export async function verifyLocalConnection(
   if (!res.ok && res.status !== 404) {
     throw new Error(`${host} rejected the connection (HTTP ${res.status}).`);
   }
+}
+
+/**
+ * A device other than WebGPU for the model worker, so a check can run a model
+ * on a machine with no GPU: `?forge-device=wasm` on the page URL. The build
+ * inlines NODE_ENV, so a production bundle never reads the URL.
+ */
+export function deviceOverride(): "wasm" | undefined {
+  if (process.env.NODE_ENV === "production") return undefined;
+  return new URLSearchParams(window.location.search).get("forge-device") === "wasm" ? "wasm" : undefined;
 }

@@ -21,8 +21,8 @@ export type WorkerRequest =
   // Names the request it cancels: the worker is shared by chat, dictation and
   // every playground run.
   | { type: "interrupt"; id: string }
-  // Sent once, before any job, by a development build whose page asked for
-  // ?forge-device=wasm (see getWorker). Never sent in production.
+  // Sent once, before any job, when deviceOverride() names a device. It never
+  // does in production.
   | { type: "configure"; device: "wasm" };
 
 /** What a generic run feeds the model. The worker arranges positional args from which of these are present. */

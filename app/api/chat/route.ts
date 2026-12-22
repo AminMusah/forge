@@ -9,8 +9,8 @@ import {
 import { TOKEN_COOKIE } from "@/app/api/token/route";
 import { routes } from "@/lib/api/routes";
 import { serveStream } from "@/lib/api/server";
-import { classify } from "@/lib/forge-error";
 import { hfModel } from "@/lib/hf-router";
+import { providerFailure } from "@/lib/provider-failure";
 
 export const POST = serveStream(routes.chat, async ({ body, signal, cookies, fail }) => {
   // Forge holds no provider key: the caller brings their own, so a public
@@ -35,7 +35,7 @@ export const POST = serveStream(routes.chat, async ({ body, signal, cookies, fai
     stream: toUIMessageStream({
       stream: result.stream,
       sendReasoning: true,
-      onError: (error) => classify(error, "ai-sdk").message,
+      onError: (error) => providerFailure(error).message,
     }),
   });
 });

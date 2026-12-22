@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { importApp } from "./harness.mjs";
 
 const { ForgeError, classify } = await importApp("lib/forge-error.ts");
+const { providerFailure } = await importApp("lib/provider-failure.ts");
 
 test("classify reads ONNX Runtime's wording into a code and keeps the raw text as detail", () => {
   const raw = "Can't create a session. ERROR_CODE: 1, ERROR_MESSAGE: Provider type for Cast node is not set";
@@ -47,10 +48,10 @@ test("a provider failure from the AI SDK reads its status and what the provider'
   const { APICallError } = await import("ai");
   const failed = (statusCode, responseBody) =>
     new APICallError({ message: "The request was rejected as invalid", url: "https://x", requestBodyValues: {}, statusCode, responseBody });
-  const spent = classify(failed(402, JSON.stringify({ error: { message: "You have exceeded your monthly credits" } })), "ai-sdk");
+  const spent = providerFailure(failed(402, JSON.stringify({ error: { message: "You have exceeded your monthly credits" } })));
   assert.equal(spent.code, "allowance-spent");
   assert.equal(spent.message, "You have exceeded your monthly credits");
-  assert.equal(classify(failed(429, "<html>slow down</html>"), "ai-sdk").code, "rate-limited");
-  assert.equal(classify(failed(500, "<html>oops</html>"), "ai-sdk").message, "The request was rejected as invalid");
-  assert.equal(classify(new Error("socket hang up"), "ai-sdk").code, "upstream-failed");
+  assert.equal(providerFailure(failed(429, "<html>slow down</html>")).code, "rate-limited");
+  assert.equal(providerFailure(failed(500, "<html>oops</html>")).message, "The request was rejected as invalid");
+  assert.equal(providerFailure(new Error("socket hang up")).code, "upstream-failed");
 });

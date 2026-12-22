@@ -36,7 +36,7 @@ const forge = {
         `CallExpression[callee.property.name=/^(match|matchAll|includes|startsWith|endsWith|search)$/]${isErrorText("callee.object")}`,
       ].join(", "),
       message:
-        "Don't match an error's text here. A library rewords a message and the match silently stops working, and a broad pattern mislabels what it catches: the worker's regexes read a WASM trap as a bad export, so every model after a trapping one looked broken (e016e15). Branch on ForgeError.code. When a library only reports text, add the pattern to classify(error, origin)'s table in lib/forge-error.ts (origins: ort, ai-sdk, local-endpoint) with a FailureCode for it.",
+        "Don't match an error's text here. A library rewords a message and the match silently stops working, and a broad pattern mislabels what it catches: the worker's regexes read a WASM trap as a bad export, so every model after a trapping one looked broken (e016e15). Branch on ForgeError.code. When a library only reports text, add the pattern to classify(error, origin)'s table in lib/forge-error.ts (origins: ort, local-endpoint) with a FailureCode for it.",
     }),
     "no-raw-abort-controller": restricted({
       selector: 'NewExpression:matches([callee.name="AbortController"], [callee.property.name="AbortController"])',

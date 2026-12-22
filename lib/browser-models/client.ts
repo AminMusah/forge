@@ -1,3 +1,4 @@
+import { deviceOverride } from "@/lib/deployment/client";
 import { ForgeError, quarantines, type FailureCode } from "@/lib/forge-error";
 import { DETACHED } from "@/lib/lifetime";
 
@@ -61,15 +62,8 @@ function getWorker(): Worker {
     worker = new Worker(new URL("./worker.ts", import.meta.url), {
       type: "module",
     });
-    // Lets verify's CI check (playground-wasm-segformer) run a model on a
-    // runner with no GPU. Development builds only, so a production bundle has
-    // no way to move a model off WebGPU.
-    if (
-      process.env.NODE_ENV !== "production" &&
-      new URLSearchParams(window.location.search).get("forge-device") === "wasm"
-    ) {
-      worker.postMessage({ type: "configure", device: "wasm" } satisfies WorkerRequest);
-    }
+    const device = deviceOverride();
+    if (device) worker.postMessage({ type: "configure", device } satisfies WorkerRequest);
   }
   return worker;
 }
