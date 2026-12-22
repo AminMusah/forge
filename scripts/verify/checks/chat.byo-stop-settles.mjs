@@ -27,7 +27,6 @@ export async function run({ page, context, evidence, fakeOpenAI }) {
   const fake = await fakeOpenAI({ tokens: 400, delayMs: 50 });
   await seedChats(context, [STREAM_CHAT]);
   await saveChatProvider(page, fake.baseURL);
-  // Not by URL: that way the reply shows nothing until it ends (chat.reply-streams), so one that kept growing would go unseen.
   await openFromSidebar(page, STREAM_CHAT);
   await send(page, "Stream until I stop you.");
   await page.getByRole("button", { name: "Stop generating" }).waitFor({ timeout: 10_000 });

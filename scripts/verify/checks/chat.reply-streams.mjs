@@ -6,8 +6,7 @@ export const id = "chat.reply-streams";
 export const feature = "chat";
 export const layer = "ci";
 export const mode = "local";
-export const gating = false;
-export const guards = [];
+export const guards = ["0a37a740a01c00891cac2849aed172f9c87e15e7"];
 export const files = [
   "hooks/use-conversation.ts",
   "lib/conversation.ts",

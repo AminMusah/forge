@@ -141,10 +141,13 @@ export function gate() {
   return { opened, release };
 }
 
-/** Plays Forge's own /api/chat: a UI message stream of `tokens`, holding all but the first until `opened`. */
+/** Plays Forge's own /api/chat: a UI message stream of `tokens`, holding all but the first until `opened`. `requests` has each body. */
 export async function fakeChatRoute(stub, { tokens, delayMs, opened }) {
+  const requests = [];
   const server = http.createServer(async (req, res) => {
-    req.resume();
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    requests.push(JSON.parse(raw));
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", "x-vercel-ai-ui-message-stream": "v1" });
     const event = (body) => res.write(`data: ${JSON.stringify(body)}\n\n`);
     event({ type: "start" });
@@ -162,6 +165,7 @@ export async function fakeChatRoute(stub, { tokens, delayMs, opened }) {
   // A redirected request streams; a fulfilled one would arrive whole.
   await stub("**/api/chat", (route) => route.continue({ url: `http://127.0.0.1:${server.address().port}/` }));
   return {
+    requests,
     close() {
       server.closeAllConnections();
       server.close();
