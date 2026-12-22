@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { curatedBrowserModels, mb, realDownload, sizesIn, withinTolerance } from "../catalog.mjs";
 import { importApp } from "../harness.mjs";
+import { pretendWebGPU } from "../layout.mjs";
 
 export const id = "models.size-is-real";
 export const feature = "models";
@@ -30,15 +31,7 @@ const HUB_ID = /^[\w.-]+\/[\w.-]+$/;
 const RESOLVE = /^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\//;
 
 export async function run({ page, context, evidence }) {
-  // The CI runner has no WebGPU, and the landing cards replace their size with "Needs WebGPU".
-  await context.addInitScript(() => {
-    if ("gpu" in navigator) return;
-    const adapter = { features: new Set(), limits: {}, info: {}, requestDevice: () => new Promise(() => {}) };
-    Object.defineProperty(Navigator.prototype, "gpu", {
-      configurable: true,
-      get: () => ({ requestAdapter: async () => adapter, getPreferredCanvasFormat: () => "bgra8unorm" }),
-    });
-  });
+  await pretendWebGPU(context);
   const lookups = [];
   context.on("request", (request) => {
     const match = RESOLVE.exec(request.url());
