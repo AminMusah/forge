@@ -53,9 +53,9 @@ test("a run that produced no ids measured nothing", () => {
   assert.equal(generation([]), null);
 });
 
-function load(steps) {
+function load(steps, earlier) {
   const now = clock();
-  const meter = loadMeter(now);
+  const meter = loadMeter(earlier, now);
   steps(meter, (ms) => (now.ms = ms));
   now.ms = 4000;
   return meter.stats();
@@ -81,19 +81,22 @@ test("one file from the network makes the load a download", () => {
   assert.deepEqual(stats, { source: "download", ms: 3000, phases: { filesMs: 2000, sessionMs: 1000 } });
 });
 
-test("a load that also downloaded ONNX Runtime or was retried on WASM reports its total and no split", () => {
+test("a load that also downloaded ONNX Runtime reports its total and no split", () => {
   const runtime = load((meter) => {
     meter.fileReady();
     meter.fetched("runtime");
   });
   assert.deepEqual(runtime, { source: "cache", ms: 3000, phases: null });
-  const retried = load((meter) => {
-    meter.fetched("model");
-    meter.fileReady();
-    meter.retried();
-    meter.fileReady();
-  });
-  assert.deepEqual(retried, { source: "download", ms: 3000, phases: null });
+});
+
+test("a load retried after WebGPU refused it counts from the first attempt and keeps its download, with no split", () => {
+  const now = clock();
+  const refused = loadMeter(undefined, now);
+  refused.fetched("model");
+  now.ms = 1600;
+  assert.deepEqual(refused.failed(), { startedAt: 1000, source: "download" });
+  const retried = load((meter) => meter.fileReady(), { startedAt: 400, source: "download" });
+  assert.deepEqual(retried, { source: "download", ms: 3600, phases: null });
 });
 
 test("the GPU is named by vendor and architecture only, and asked for as ONNX Runtime asks", async () => {

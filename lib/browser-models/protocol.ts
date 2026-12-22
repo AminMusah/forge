@@ -1,30 +1,38 @@
 import type { FailureCode } from "@/lib/forge-error";
 
 import type { LoadSpec } from "./spec";
-import type { RunStats } from "./stats";
+import type { FailedLoad, RunStats } from "./stats";
 
 export type WorkerRequest =
-  | { type: "generate"; id: string; spec: LoadSpec; messages: ChatTurn[]; exactNewTokens?: number }
-  // Audio arrives already decoded to 16kHz mono: decodeAudioData lives on
-  // AudioContext, which a worker doesn't have.
-  | { type: "transcribe"; id: string; spec: LoadSpec; audio: Float32Array }
-  // The generic primitive behind the playground: run any pipeline task and hand
-  // back the output its task's Shape promises.
-  | { type: "run"; id: string; spec: LoadSpec; input: RunInput }
-  // The command palette's tool-calling turn: one shot, decoded WITH special
-  // tokens, because the model's call is delimited by them.
-  | { type: "route"; id: string; spec: LoadSpec; messages: RouteTurn[]; tools: unknown[] }
-  // Download and compile ahead of time, so the first message streams at once.
-  | { type: "preload"; id: string; spec: LoadSpec }
-  // Drop the warm model if it is this one. The caller (removing a download)
-  // knows the model, not the task/dtype it happens to be warm under.
-  | { type: "release"; id: string; modelId: string }
+  | WorkerJob
   // Names the request it cancels: the worker is shared by chat, dictation and
   // every playground run.
-  | { type: "interrupt"; id: string }
-  // Sent once, before any job, by a development build whose page asked for
-  // ?forge-device=wasm (see getWorker). Never sent in production.
-  | { type: "configure"; device: "wasm" };
+  | { type: "interrupt"; id: string };
+
+/** Queued, and answered by exactly one of done, result or error. */
+export type WorkerJob = ModelJob | ReleaseJob;
+
+/** `earlier` is the job's load that WebGPU refused, in the worker this one replaced. */
+export type ModelJob = { id: string; spec: LoadSpec; earlier?: FailedLoad } & (
+  | { type: "generate"; messages: ChatTurn[]; exactNewTokens?: number }
+  // Audio arrives already decoded to 16kHz mono: decodeAudioData lives on
+  // AudioContext, which a worker doesn't have.
+  | { type: "transcribe"; audio: Float32Array }
+  // The generic primitive behind the playground: run any pipeline task and hand
+  // back the output its task's Shape promises.
+  | { type: "run"; input: RunInput }
+  // The command palette's tool-calling turn: one shot, decoded WITH special
+  // tokens, because the model's call is delimited by them.
+  | { type: "route"; messages: RouteTurn[]; tools: unknown[] }
+  // Download and compile ahead of time, so the first message streams at once.
+  | { type: "preload" }
+);
+
+/**
+ * Drop the warm model if it is this one. The caller (removing a download) knows
+ * the model, not the task/dtype it happens to be warm under.
+ */
+export type ReleaseJob = { type: "release"; id: string; modelId: string };
 
 /** What a generic run feeds the model. The worker arranges positional args from which of these are present. */
 export interface RunInput {
@@ -50,7 +58,7 @@ export type WorkerResponse =
   | { type: "done"; id: string }
   | { type: "result"; id: string; data: unknown }
   // The main thread turns this back into a ForgeError and picks the copy.
-  | { type: "error"; id: string; code: FailureCode; phase: "load" | "run"; detail: string };
+  | { type: "error"; id: string; code: FailureCode; phase: "load" | "run"; detail: string; failedLoad?: FailedLoad };
 
 export interface ChatTurn {
   role: "user" | "assistant";

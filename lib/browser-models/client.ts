@@ -1,9 +1,10 @@
 import { ForgeError, quarantines, type FailureCode } from "@/lib/forge-error";
 import { DETACHED } from "@/lib/lifetime";
+import { taskSpec } from "@/lib/tasks";
 
-import type { ChatTurn, RouteTurn, RunInput, WorkerRequest, WorkerResponse } from "./protocol";
+import type { ChatTurn, ModelJob, ReleaseJob, RouteTurn, RunInput, WorkerRequest, WorkerResponse } from "./protocol";
 import type { LoadSpec } from "./spec";
-import type { RunStats } from "./stats";
+import type { FailedLoad, RunStats } from "./stats";
 
 /** What a finished job says about the model that ran it, in this browser. */
 export interface HealthReport {
@@ -50,7 +51,8 @@ const pending = new Map<string, () => void>();
  * Replace a worker that failed fatally. Without this, one model that crashes
  * ONNX Runtime fails every download after it until the tab is reloaded. Jobs run
  * one at a time, so everything still pending was queued behind the failure and
- * never started: re-post it to the fresh worker.
+ * never started, except a load WebGPU refused, which is first in line to be
+ * retried: re-post it all, in order, to the fresh worker.
  */
 function restartWorker(): void {
   terminateWorker();
@@ -62,23 +64,43 @@ function getWorker(): Worker {
     worker = new Worker(new URL("./worker.ts", import.meta.url), {
       type: "module",
     });
-    // Lets verify's CI check (playground-wasm-segformer) run a model on a
-    // runner with no GPU. Development builds only, so a production bundle has
-    // no way to move a model off WebGPU.
-    if (
-      process.env.NODE_ENV !== "production" &&
-      new URLSearchParams(window.location.search).get("forge-device") === "wasm"
-    ) {
-      worker.postMessage({ type: "configure", device: "wasm" } satisfies WorkerRequest);
-    }
   }
   return worker;
+}
+
+/**
+ * Lets verify's CI checks run a model on a runner with no GPU. Development
+ * builds only, so a production bundle can't be told to leave WebGPU.
+ */
+const cpuOnly =
+  process.env.NODE_ENV !== "production" &&
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("forge-device") === "wasm";
+
+/** The loads WebGPU refused in this tab. Their later jobs go straight to the CPU instead of failing on WebGPU again. */
+const refusedByWebGPU = new Set<string>();
+const loadKey = ({ task, modelId, dtype }: LoadSpec) => JSON.stringify([task, modelId, dtype]);
+
+function placed(spec: LoadSpec): LoadSpec {
+  return cpuOnly || refusedByWebGPU.has(loadKey(spec)) ? { ...spec, device: "wasm" } : spec;
+}
+
+/**
+ * Some valid graphs can't be placed on the WebGPU provider: RT-DETR-style
+ * detectors fail in ORT's partitioner ("Provider type for Cast node … is not
+ * set"). Unlike chat, a one-shot playground model is fine on the CPU, so it is
+ * retried there rather than called broken. The retry needs a fresh worker:
+ * transformers.js 4.2.0 chains every session it creates on one promise
+ * (backends/onnx.js), so after one failure all later ones in that worker fail.
+ */
+function refusedByGpu(spec: LoadSpec, { code, phase }: { code: FailureCode; phase: "load" | "run" }): boolean {
+  return phase === "load" && code === "bad-export" && spec.device === "webgpu" && taskSpec(spec.task).surface === "playground";
 }
 
 /** Distributes over the union, so each variant keeps its own fields. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-type WorkerCall = DistributiveOmit<Exclude<WorkerRequest, { type: "interrupt" | "configure" }>, "id">;
+type WorkerCall = DistributiveOmit<ModelJob, "id" | "earlier"> | Omit<ReleaseJob, "id">;
 
 /** What every job takes: an owner whose abort interrupts it and rejects with the signal's reason, and optional status. */
 export interface Run {
@@ -103,6 +125,8 @@ function request(
   const id = crypto.randomUUID();
   // Reassigned if the worker restarts while this request waits in its queue.
   let worker = getWorker();
+  let sent = message;
+  let earlier: FailedLoad | undefined;
 
   return new Promise((resolve, reject) => {
     let text = "";
@@ -135,6 +159,14 @@ function request(
           resolve({ text, data: msg.data });
           break;
         case "error":
+          if (sent.type !== "release" && refusedByGpu(sent.spec, msg)) {
+            refusedByWebGPU.add(loadKey(sent.spec));
+            earlier = msg.failedLoad;
+            // A stopped job has left the queue, and its model may still run on the CPU.
+            if (signal.aborted) cleanup();
+            restartWorker();
+            break;
+          }
           cleanup();
           reportHealth(message, msg.code);
           reject(new ForgeError(msg.code, msg.detail));
@@ -166,7 +198,8 @@ function request(
       text = "";
       worker.addEventListener("message", onMessage);
       signal.addEventListener("abort", onAbort);
-      worker.postMessage({ ...message, id } as WorkerRequest);
+      sent = message.type === "release" ? message : { ...message, spec: placed(message.spec) };
+      worker.postMessage({ ...sent, id, earlier } as WorkerRequest);
     };
 
     const resend = () => {

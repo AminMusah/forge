@@ -23,7 +23,7 @@ function record() {
       });
     }
     postMessage(message, ...rest) {
-      if (message?.spec) jobs.set(message.id, { type: message.type, spec: message.spec, sentAt: performance.now(), text: "", texts: 0 });
+      if (message?.spec) jobs.set(message.id, { type: message.type, spec: message.spec, sentAt: jobs.get(message.id)?.sentAt ?? performance.now(), text: "", texts: 0 });
       super.postMessage(message, ...rest);
     }
   };

@@ -3,12 +3,12 @@ import type { InterruptableStoppingCriteria, ProgressInfo, TextGenerationPipelin
 
 import { ForgeError, classify } from "@/lib/forge-error";
 import { checkShape } from "@/lib/output-shape";
-import { TASKS, playgroundContract, taskSpec } from "@/lib/tasks";
+import { TASKS, playgroundContract } from "@/lib/tasks";
 
-import type { WorkerRequest, WorkerResponse } from "./protocol";
+import type { ModelJob, ReleaseJob, WorkerRequest, WorkerResponse } from "./protocol";
 import { transformers } from "./runtime";
 import type { LoadSpec } from "./spec";
-import { generationMeter, loadMeter, type Device, type LoadStats, type RunStats, type Work } from "./stats";
+import { generationMeter, loadMeter, type LoadStats, type RunStats, type Work } from "./stats";
 import { webgpuAdapter } from "./webgpu";
 
 /**
@@ -34,12 +34,11 @@ type GenericPipe = {
   dispose(): Promise<void>;
 };
 
-/** The warm model. `device` is where it ended up: WASM when WebGPU refused its graph. */
+/** The warm model. */
 interface Loaded {
   key: string;
   modelId: string;
   pipe: GenericPipe;
-  device: Device;
   hasRun: boolean;
 }
 
@@ -54,12 +53,13 @@ const interruptedIds = new Set<string>();
 
 const post = (message: WorkerResponse) => self.postMessage(message);
 
-let device: Device = "webgpu";
-
 // Jobs run one at a time, so this says which step the current job's failure
 // came from. A failed load has already evicted the warm model, so the client
 // starts a fresh worker rather than reuse this one.
 let phase: "load" | "run" = "run";
+let loadInProgress: ReturnType<typeof loadMeter> | null = null;
+
+type Job<T extends ModelJob["type"]> = Extract<ModelJob, { type: T }>;
 
 /** A job's model, and `stats()` to report what the job did with it. */
 interface Ready {
@@ -67,10 +67,9 @@ interface Ready {
   stats(work: Work): RunStats;
 }
 
-function ready(model: Loaded, { dtype }: LoadSpec, load: LoadStats): Ready {
-  const { pipe, device } = model;
+function ready(model: Loaded, { dtype, device }: LoadSpec, load: LoadStats): Ready {
   return {
-    pipe,
+    pipe: model.pipe,
     stats(work) {
       if (work.kind === "load") return { load, device, dtype, ...work };
       const firstRun = !model.hasRun;
@@ -80,9 +79,9 @@ function ready(model: Loaded, { dtype }: LoadSpec, load: LoadStats): Ready {
   };
 }
 
-async function load(spec: LoadSpec, id: string): Promise<Ready> {
-  const { task, modelId, dtype } = spec;
-  const key = JSON.stringify([task, modelId, dtype]);
+async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
+  const { task, modelId, dtype, device } = spec;
+  const key = JSON.stringify([task, modelId, dtype, device]);
   if (loaded?.key === key) return ready(loaded, spec, { source: "memory" });
   phase = "load";
 
@@ -100,10 +99,11 @@ async function load(spec: LoadSpec, id: string): Promise<Ready> {
     loaded = null;
   }
 
-  post({ type: "progress", id, text: "Loading model…" });
+  post({ type: "progress", id, text: earlier ? "WebGPU couldn't run this model — using CPU…" : "Loading model…" });
 
   const { pipeline, env } = await transformers();
-  const meter = loadMeter();
+  const meter = loadMeter(earlier);
+  loadInProgress = meter;
   let lastPercent = -1;
 
   const options = {
@@ -111,7 +111,7 @@ async function load(spec: LoadSpec, id: string): Promise<Ready> {
     dtype,
     progress_callback: (event: ProgressInfo) => {
       if (event.status === "ready") {
-        post({ type: "progress", id, text: "Preparing model (WebGPU)…" });
+        post({ type: "progress", id, text: `Preparing model (${device === "webgpu" ? "WebGPU" : "CPU"})…` });
         return;
       }
       if (event.status === "done") meter.fileReady();
@@ -143,37 +143,21 @@ async function load(spec: LoadSpec, id: string): Promise<Ready> {
 
   // `pipeline()` is typed with a literal-union first arg; an HfTask isn't
   // narrowed to it, so cast. The string is a real task name either way.
-  const create = (device: Device) =>
-    pipeline(task as "object-detection", modelId, { ...options, device });
   let pipe;
-  let usedDevice = device;
   try {
-    pipe = await create(device).catch((error: unknown) => {
-      if (device !== "webgpu" || taskSpec(task).surface !== "playground") throw error;
-      // Some valid graphs can't be placed on the WebGPU provider: RT-DETR-style
-      // detectors fail in ORT's partitioner ("Provider type for Cast node … is
-      // not set"). Unlike chat, a one-shot playground model is fine on CPU, so
-      // retry there rather than calling a working model broken. Weights are cached
-      // by now, so the retry doesn't download again.
-      if (classify(error, "ort").code !== "bad-export") throw error;
-      console.warn("[browser-model] WebGPU session failed, retrying on WASM", error);
-      post({ type: "progress", id, text: "WebGPU couldn't run this model — using CPU…" });
-      meter.retried();
-      usedDevice = "wasm";
-      return create(usedDevice);
-    });
+    pipe = await pipeline(task as "object-detection", modelId, options);
   } finally {
     env.fetch = libraryFetch;
   }
   const loadStats = meter.stats();
-  loaded = { key, modelId, pipe: pipe as unknown as GenericPipe, device: usedDevice, hasRun: false };
+  loaded = { key, modelId, pipe: pipe as unknown as GenericPipe, hasRun: false };
   phase = "run";
   return ready(loaded, spec, loadStats);
 }
 
-async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }>) {
+async function transcribe(request: Job<"transcribe">) {
   const { id, spec, audio } = request;
-  const { pipe, stats } = await load(spec, id);
+  const { pipe, stats } = await load(request);
   // Dictation and the ASR playground transcribe the same way.
   const { runDefaults, adaptOutput } = TASKS["automatic-speech-recognition"].playground;
 
@@ -200,10 +184,10 @@ async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }
  * task's contract in lib/tasks.ts; decoding the input and calling the pipe is
  * uniform.
  */
-async function run(request: Extract<WorkerRequest, { type: "run" }>) {
+async function run(request: Job<"run">) {
   const { id, spec, input } = request;
   const contract = playgroundContract(spec.task);
-  const { pipe, stats } = await load(spec, id);
+  const { pipe, stats } = await load(request);
 
   post({ type: "progress", id, text: "Running…" });
 
@@ -264,7 +248,7 @@ async function run(request: Extract<WorkerRequest, { type: "run" }>) {
 const CHATML_FALLBACK =
   "{% for message in messages %}{{'<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>' + '\\n'}}{% endfor %}{% if add_generation_prompt %}{{'<|im_start|>assistant\\n'}}{% endif %}";
 
-async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
+async function generate(request: Job<"generate">) {
   const { id, spec, messages, exactNewTokens } = request;
   const { InterruptableStoppingCriteria, TextStreamer } = await transformers();
 
@@ -282,7 +266,7 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
   running = { id, stopper };
 
   try {
-    const { pipe, stats } = await load(spec, id);
+    const { pipe, stats } = await load(request);
     const model = pipe as unknown as TextGenerationPipeline;
     // Stopping criteria run after a step, so an already stopped reply would still cost its prompt and a token.
     if (stopper.interrupted) {
@@ -343,9 +327,9 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
  * the main thread to parse. Parsing lives there, not here, so the call DSL can be
  * iterated on without touching the worker.
  */
-async function route(request: Extract<WorkerRequest, { type: "route" }>) {
+async function route(request: Job<"route">) {
   const { id, spec, messages, tools } = request;
-  const { pipe: warm, stats } = await load(spec, id);
+  const { pipe: warm, stats } = await load(request);
   const pipe = warm as unknown as TextGenerationPipeline;
 
   post({ type: "progress", id, text: "Interpreting…" });
@@ -406,7 +390,7 @@ async function route(request: Extract<WorkerRequest, { type: "route" }>) {
  * dispose() racing a running generation would pull the weights out from under
  * it, which is the hazard the queue exists to prevent.
  */
-async function release(request: Extract<WorkerRequest, { type: "release" }>) {
+async function release(request: ReleaseJob) {
   const { id, modelId } = request;
   if (loaded?.modelId === modelId) {
     await loaded.pipe.dispose();
@@ -415,21 +399,25 @@ async function release(request: Extract<WorkerRequest, { type: "release" }>) {
   post({ type: "done", id });
 }
 
-async function preload({ id, spec }: Extract<WorkerRequest, { type: "preload" }>) {
-  const { stats } = await load(spec, id);
+async function preload(request: Job<"preload">) {
+  const { id } = request;
+  const { stats } = await load(request);
   post({ type: "stats", id, stats: stats({ kind: "load" }) });
   post({ type: "done", id });
+}
+
+function postFailure(id: string, error: unknown): void {
+  // The copy the user sees is chosen from the code, and the patterns are
+  // broad, so keep the raw trace findable.
+  console.error("[browser-model]", error);
+  const { code, detail } = classify(error, "ort");
+  post({ type: "error", id, code, phase, detail, failedLoad: phase === "load" ? loadInProgress?.failed() : undefined });
 }
 
 let queue: Promise<void> = Promise.resolve();
 
 self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
   const request = event.data;
-
-  if (request.type === "configure") {
-    device = request.device;
-    return;
-  }
 
   // Not queued: interrupting is what UNBLOCKS the running job, so it must not
   // wait behind it.
@@ -445,6 +433,7 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
 
   queue = queue.then(async () => {
     phase = "run";
+    loadInProgress = null;
     try {
       switch (request.type) {
         case "preload":
@@ -467,11 +456,7 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
           break;
       }
     } catch (error) {
-      // The copy the user sees is chosen from the code, and the patterns are
-      // broad, so keep the raw trace findable.
-      console.error("[browser-model]", error);
-      const { code, detail } = classify(error, "ort");
-      post({ type: "error", id: request.id, code, phase, detail });
+      postFailure(request.id, error);
     }
   });
 });

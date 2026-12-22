@@ -9,8 +9,8 @@ import type { DtypePlan } from "./spec";
 export type RunStats = {
   load: LoadStats;
   /**
-   * What the model's sessions were created on. "wasm" means the CPU, whether
-   * asked for or after WebGPU refused the graph. ONNX Runtime can still place
+   * What the model's sessions were created on. "wasm" means the CPU, which a
+   * model gets after WebGPU refused its graph. ONNX Runtime can still place
    * operators WebGPU lacks on the CPU inside a "webgpu" session, and doesn't say so.
    */
   device: Device;
@@ -36,7 +36,7 @@ export type LoadStats =
   | {
       /** "download" when at least one of the model's files wasn't in Forge's model cache, "cache" when all of them were. */
       source: "cache" | "download";
-      /** From asking transformers.js for the pipeline to having it, a WASM retry included. */
+      /** From asking transformers.js for the pipeline to having it. After WebGPU refused the model, from the first time it was asked. */
       ms: number;
       /**
        * The two parts of `ms`, split when the last file is in memory: getting the
@@ -115,12 +115,22 @@ export function generationMeter(now: () => number = () => performance.now()) {
   };
 }
 
-/** Measures one load. Make it just before asking transformers.js for the pipeline. */
-export function loadMeter(now: () => number = () => performance.now()) {
-  const startedAt = now();
+/** A load WebGPU refused, handed to the fresh worker that retries it on the CPU. */
+export interface FailedLoad {
+  /** In epoch ms: each worker's performance.now() starts at 0. */
+  startedAt: number;
+  source: "cache" | "download";
+}
+
+const epochNow = () => performance.timeOrigin + performance.now();
+
+/** Measures one load, on top of the `earlier` one it retries. Make it just before asking transformers.js for the pipeline. */
+export function loadMeter(earlier?: FailedLoad, now: () => number = epochNow) {
+  const startedAt = earlier?.startedAt ?? now();
   let lastFileAt: number | null = null;
-  let downloaded = false;
-  let separable = true;
+  let downloaded = earlier?.source === "download";
+  let separable = !earlier;
+  const source = () => (downloaded ? "download" : "cache");
 
   return {
     /** One of the model's files is in memory. */
@@ -132,15 +142,14 @@ export function loadMeter(now: () => number = () => performance.now()) {
       if (file === "model") downloaded = true;
       else separable = false;
     },
-    /** The load starts over on another device. */
-    retried(): void {
-      separable = false;
+    failed(): FailedLoad {
+      return { startedAt, source: source() };
     },
     /** The pipeline is ready. */
     stats(): LoadStats {
       const readyAt = now();
       return {
-        source: downloaded ? "download" : "cache",
+        source: source(),
         ms: readyAt - startedAt,
         phases: separable && lastFileAt !== null ? { filesMs: lastFileAt - startedAt, sessionMs: readyAt - lastFileAt } : null,
       };

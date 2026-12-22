@@ -1,6 +1,8 @@
 import { dtypePlan, type HfTask } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
+import type { Device } from "./stats";
+
 /** The quantizations Forge offers, smallest download first: a model that ships several defaults to the first. */
 export const DTYPES = ["q4", "q4f16", "int8", "q8", "fp16", "fp32"] as const;
 
@@ -24,7 +26,8 @@ export interface LoadSpec {
   readonly task: HfTask;
   readonly modelId: string;
   readonly dtype: DtypePlan;
-  readonly device: "webgpu";
+  /** WebGPU, unless the client knows this load has to go to the CPU (see placed() in client.ts). */
+  readonly device: Device;
 }
 
 export function loadSpecFor(model: Pick<Model, "id" | "task" | "dtype">, dtype?: Dtype): LoadSpec {
