@@ -87,15 +87,21 @@ function perSecond(count: number, ms: number): number | null {
 export function generationMeter(now: () => number = () => performance.now()) {
   const startedAt = now();
   let prompt: { tokens: number; at: number } | null = null;
+  let promptPassed = false;
   let firstAt = 0;
   let lastAt = 0;
   let newTokens = 0;
 
   return {
+    /** The prompt is tokenized and the model starts on it. A prompt read in pieces reaches the streamer only before its last one. */
+    promptReady(tokens: number): void {
+      prompt = { tokens, at: now() };
+    },
     put([ids]: bigint[][]): void {
       const at = now();
-      if (!prompt) {
-        prompt = { tokens: ids.length, at };
+      if (!promptPassed) {
+        promptPassed = true;
+        prompt ??= { tokens: ids.length, at };
         return;
       }
       if (newTokens === 0) firstAt = at;

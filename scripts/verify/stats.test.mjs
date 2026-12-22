@@ -37,6 +37,19 @@ test("a reply's rates come from its ids: prefill to the first, decode from the f
   });
 });
 
+test("a prompt read in pieces counts from its first piece, not from when the streamer hears of it", () => {
+  const now = clock();
+  const meter = generationMeter(now);
+  now.ms = 1010;
+  meter.promptReady(200);
+  now.ms = 1300;
+  meter.put([Array(200).fill(1n)]);
+  now.ms = 1410;
+  meter.put([[2n]]);
+  const { promptTokens, newTokens, ttftMs, prefillTokensPerSecond } = meter.stats();
+  assert.deepEqual([promptTokens, newTokens, ttftMs, prefillTokensPerSecond], [200, 1, 410, 500]);
+});
+
 test("a one-token reply has no decode rate, rather than a rate of 0", () => {
   const stats = generation([1410]);
   assert.equal(stats.newTokens, 1);
