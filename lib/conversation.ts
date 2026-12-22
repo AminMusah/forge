@@ -293,12 +293,10 @@ export function sendToConversation(
   text: string,
   file?: MessageFile
 ) {
-  // Recorded in the store for recency and search; the instance owns the stream.
-  useChatStore.getState().sendMessage(chatId, text, file);
-  // The store keeps what was typed; the model gets the file inlined ahead of it.
-  void conversationOf(chatId).sendMessage({
-    text: file ? composeWithFile(text.trim(), file) : text,
-  });
+  const instance = conversationOf(chatId);
+  const message = useChatStore.getState().sendMessage(chatId, text, file);
+  // Under the store's id, or transcriptOf can't find what the user typed.
+  if (message) void instance.sendMessage(toUIMessages([message])[0]);
 }
 
 /**

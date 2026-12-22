@@ -151,12 +151,12 @@ interface ChatStore {
    * (see sendMessage). Returns the new id.
    */
   createEmptyChat: (modelId: string) => string;
-  /** Appends a user message and bumps the chat to the top of recents. */
+  /** Appends a user message, bumps the chat to the top of recents and returns the message. */
   sendMessage: (
     chatId: string,
     content: string,
     file?: MessageFile
-  ) => boolean;
+  ) => ChatMessage | null;
   /** Replaces a chat's transcript (synced from the AI SDK as tokens arrive). */
   syncMessages: (chatId: string, messages: ChatMessage[]) => boolean;
   /** Re-pins a chat to another model; no recency bump (metadata, not activity). */
@@ -229,7 +229,7 @@ export const useChatStore = create<ChatStore>()(
 
       sendMessage: (chatId, content, file) => {
         const chat = get().chats.find((c) => c.id === chatId);
-        if (!chat) return false;
+        if (!chat) return null;
         const message: ChatMessage = {
           id: crypto.randomUUID(),
           role: "user",
@@ -254,7 +254,7 @@ export const useChatStore = create<ChatStore>()(
           const target = updated.find((c) => c.id === chatId)!;
           return { chats: [target, ...updated.filter((c) => c.id !== chatId)] };
         });
-        return true;
+        return message;
       },
 
       syncMessages: (chatId, messages) => {
