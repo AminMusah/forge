@@ -23,6 +23,7 @@ import {
   isLocalBaseURL,
 } from "@/lib/connection";
 import { listLocalModels, useLocalEndpoints } from "@/lib/deployment/client";
+import { useLatestRun } from "@/lib/lifetime";
 import { cn } from "@/lib/utils";
 
 /**
@@ -209,8 +210,8 @@ function ConnectionSection({
   onSave,
   onClear,
 }: ConnectionSectionProps) {
-  const [baseURL, setBaseURL] = React.useState("");
-  const [modelId, setModelId] = React.useState("");
+  // What the user changed since the last save. Null shows the stored connection.
+  const [draft, setDraft] = React.useState<{ baseURL: string; modelId: string } | null>(null);
   const [apiKey, setApiKey] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [localModels, setLocalModels] = React.useState<string[]>([]);
@@ -227,11 +228,10 @@ function ConnectionSection({
   );
 
   // Prefill from what's stored, else the first (Groq) preset.
-  React.useEffect(() => {
-    const preset = presets[0];
-    setBaseURL(storedBaseURL ?? preset.baseURL);
-    setModelId(storedModelId ?? preset.defaultModelId);
-  }, [storedBaseURL, storedModelId, presets]);
+  const { baseURL, modelId } = draft ?? {
+    baseURL: storedBaseURL ?? presets[0].baseURL,
+    modelId: storedModelId ?? presets[0].defaultModelId,
+  };
 
   const activePreset = presets.find((p) => p.baseURL === baseURL);
   // A local endpoint (Ollama) needs no key — don't require one to save.
@@ -245,27 +245,24 @@ function ConnectionSection({
   // user's localhost, but the browser can). Seed the field with a real installed
   // model so the blind preset default can't cause a "model not found" on first
   // use. Debounced against base-URL typing; auth isn't needed for Ollama.
-  React.useEffect(() => {
-    if (!allowLocal || !local || !baseURL) {
-      setLocalModels([]);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      const ids = await listLocalModels(baseURL, "");
-      if (cancelled) return;
-      setLocalModels(ids);
-      if (ids.length > 0) {
+  const { start: discover, stop: stopDiscovery } = useLatestRun(
+    (signal, url: string) => listLocalModels(url, "", signal),
+    {
+      debounceMs: 300,
+      onResult: (ids) => {
+        setLocalModels(ids);
         // Keep a valid choice; replace a not-installed id (e.g. the preset
         // default) with the first installed one.
-        setModelId((prev) => (ids.includes(prev) ? prev : ids[0]));
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [allowLocal, local, baseURL]);
+        if (ids.length > 0 && !ids.includes(modelId)) setDraft({ baseURL, modelId: ids[0] });
+      },
+    }
+  );
+  React.useEffect(() => {
+    if (!allowLocal || !local) return;
+    discover(baseURL);
+    return stopDiscovery;
+  }, [allowLocal, local, baseURL, discover, stopDiscovery]);
+
   const canSave =
     Boolean(baseURL.trim()) &&
     Boolean(modelId.trim()) &&
@@ -274,8 +271,7 @@ function ConnectionSection({
   const applyPreset = (value: string) => {
     const preset = presets.find((p) => p.baseURL === value);
     if (!preset) return;
-    setBaseURL(preset.baseURL);
-    setModelId(preset.defaultModelId);
+    setDraft({ baseURL: preset.baseURL, modelId: preset.defaultModelId });
   };
 
   const handleSave = async () => {
@@ -287,6 +283,7 @@ function ConnectionSection({
         apiKey: apiKey.trim(),
         modelId: modelId.trim(),
       });
+      setDraft(null);
       setApiKey("");
       toast.success(`${title} saved`);
     } catch (error) {
@@ -296,6 +293,11 @@ function ConnectionSection({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleClear = async () => {
+    await onClear();
+    setDraft(null);
   };
 
   return (
@@ -343,14 +345,14 @@ function ConnectionSection({
 
         <Input
           value={baseURL}
-          onChange={(e) => setBaseURL(e.target.value)}
+          onChange={(e) => setDraft({ baseURL: e.target.value, modelId })}
           placeholder="https://…/v1"
           autoComplete="off"
           spellCheck={false}
         />
         <Input
           value={modelId}
-          onChange={(e) => setModelId(e.target.value)}
+          onChange={(e) => setDraft({ baseURL, modelId: e.target.value })}
           placeholder={
             modelOptions.length ? "pick or type a model" : "model id"
           }
@@ -377,7 +379,7 @@ function ConnectionSection({
             <Button
               type="button"
               variant="outline"
-              onClick={() => void onClear()}
+              onClick={() => void handleClear()}
             >
               Remove
             </Button>

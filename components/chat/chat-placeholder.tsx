@@ -11,7 +11,7 @@ import { useChatStore } from "@/hooks/use-chat-store";
 import { selectModel, useCatalog, useSelectedModel } from "@/hooks/use-model-store";
 import { startConversation } from "@/lib/conversation";
 import { canRun, taskLabel, taskSpec } from "@/lib/tasks";
-import { useHasWebGPU } from "@/hooks/use-has-webgpu";
+import { useHasWebGPU } from "@/lib/client-env";
 import { formatBytes } from "@/lib/browser-models";
 import { isGalleryModel } from "@/lib/models";
 import { cn } from "@/lib/utils";

@@ -8,7 +8,7 @@ import { ThinkingOrb } from "thinking-orbs";
 import { canRun, openLabel } from "@/lib/tasks";
 import { Button } from "@/components/ui/button";
 import { useModal } from "@/hooks/use-modal-store";
-import { useHasWebGPU } from "@/hooks/use-has-webgpu";
+import { useHasWebGPU } from "@/lib/client-env";
 import {
   DEFAULT_DTYPE,
   downloadState,

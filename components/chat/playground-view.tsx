@@ -19,7 +19,7 @@ import { useModelPerfStore } from "@/hooks/use-model-perf-store";
 import { useTokenStore } from "@/hooks/use-token-store";
 import { compilePlayground } from "@/lib/playground/compile";
 import { buildPlaygroundSrcdoc } from "@/lib/playground/iframe";
-import { buildSharePath } from "@/lib/playground/share";
+import { buildShareLink } from "@/lib/playground/share";
 import { DEFAULT_DTYPE, loadSpecFor } from "@/lib/browser-models";
 import { useLatestRun } from "@/lib/lifetime";
 import type { HfTask } from "@/lib/tasks";
@@ -60,7 +60,8 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
   const compiled = React.useRef(new Map<string, string>());
 
-  const [current, setCurrent] = React.useState<string | null>(null);
+  /** The version the user picked. Null shows the latest. */
+  const [picked, setPicked] = React.useState<string | null>(null);
   const [srcdoc, setSrcdoc] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -92,6 +93,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     [messages]
   );
   const firstRequest = messages.find((m) => m.role === "user")?.content ?? "";
+  const current = picked ?? versions.at(-1)?.id;
   const currentCode = versions.find((v) => v.id === current)?.content ?? "";
 
   // Keep the model chip describing this chat.
@@ -150,7 +152,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     {
       onResult: (turns) => {
         appendTurns(turns);
-        setCurrent(turns[turns.length - 1].id);
+        setPicked(null);
         setSpentWith(null);
         setWallMessage(null);
       },
@@ -176,13 +178,6 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   React.useEffect(() => {
     if (needsFirstVersion && firstRequest && task) generate({ task, request: firstRequest }, null);
   }, [needsFirstVersion, firstRequest, task, generate]);
-
-  // Default the view to the latest version once one exists.
-  React.useEffect(() => {
-    if (current === null && versions.length > 0) {
-      setCurrent(versions[versions.length - 1].id);
-    }
-  }, [current, versions]);
 
   // Compile whatever version is being viewed (cached per version id, so reverting
   // is instant and a reload recompiles the stored code once).
@@ -245,13 +240,13 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   const share = React.useCallback(async () => {
     if (!model || !currentCode) return;
     try {
-      const path = await buildSharePath({
+      const link = await buildShareLink({
         code: currentCode,
         task: model.task,
         modelId: model.id,
         dtype: model.dtype ?? DEFAULT_DTYPE,
       });
-      await navigator.clipboard.writeText(window.location.origin + path);
+      await navigator.clipboard.writeText(link);
       toast.success("Share link copied");
     } catch {
       toast.error("Couldn't create a share link");
@@ -278,7 +273,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               versions.map((v, i) => (
                 <button
                   key={v.id}
-                  onClick={() => setCurrent(v.id)}
+                  onClick={() => setPicked(v.id)}
                   className={cn(
                     "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
                     v.id === current

@@ -7,12 +7,15 @@ import { create } from "zustand";
  */
 interface CommandPaletteStore {
   isOpen: boolean;
+  /** Counts openings. It keys the palette's form, so every opening starts clean. */
+  opening: number;
   open: () => void;
   close: () => void;
 }
 
 export const useCommandPaletteStore = create<CommandPaletteStore>((set) => ({
   isOpen: false,
-  open: () => set({ isOpen: true }),
+  opening: 0,
+  open: () => set((s) => (s.isOpen ? s : { isOpen: true, opening: s.opening + 1 })),
   close: () => set({ isOpen: false }),
 }));

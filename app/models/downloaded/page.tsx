@@ -12,10 +12,14 @@ import { forgetModel, isBroken, useCatalog, useLearned } from "@/hooks/use-model
 import { formatBytes, listDownloads, removeDownload } from "@/lib/browser-models";
 import { isLocalBaseURL } from "@/lib/connection";
 import { useLocalEndpoints } from "@/lib/deployment/client";
+import { useLatestRun } from "@/lib/lifetime";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { openLabel } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
+
+type Downloads = Awaited<ReturnType<typeof listDownloads>>;
+type Installed = Awaited<ReturnType<typeof listOllamaModels>>;
 
 /** A row in the storage list — a model on disk we can measure and free. */
 interface Entry {
@@ -49,8 +53,8 @@ export default function DownloadedPage() {
   const refreshChat = useChatProviderStore((s) => s.refresh);
   const refreshCodegen = useCodegenProviderStore((s) => s.refresh);
 
-  const [browser, setBrowser] = React.useState<Entry[] | null>(null);
-  const [ollama, setOllama] = React.useState<Entry[] | null>(null);
+  const [downloads, setDownloads] = React.useState<Downloads | null>(null);
+  const [installed, setInstalled] = React.useState<{ base: string; models: Installed } | null>(null);
 
   const allowLocal = useLocalEndpoints();
 
@@ -68,41 +72,33 @@ export default function DownloadedPage() {
     void refreshCodegen();
   }, [refreshChat, refreshCodegen]);
 
-  const refreshBrowser = React.useCallback(async () => {
-    const cached = await listDownloads();
-    setBrowser(
-      cached.map(({ modelId, bytes }) => {
-        const known = models.find((m) => m.id === modelId);
-        return {
-          id: modelId,
-          label: known?.name ?? modelId,
-          sub: modelId,
-          bytes,
-          model: known,
-        };
-      })
-    );
-  }, [models]);
+  const { start: readDownloads } = useLatestRun(() => listDownloads(), { onResult: setDownloads });
+  const { start: readOllama, stop: stopOllama } = useLatestRun(
+    async (_signal, base: string) => ({ base, models: await listOllamaModels(base) }),
+    { onResult: setInstalled }
+  );
 
-  const refreshOllama = React.useCallback(async () => {
-    if (!localBase) {
-      setOllama(null);
-      return;
-    }
-    const list = await listOllamaModels(localBase);
-    setOllama(list.map(({ name, bytes }) => ({ id: name, label: name, bytes })));
-  }, [localBase]);
-
+  React.useEffect(() => readDownloads(), [readDownloads]);
   React.useEffect(() => {
-    void refreshBrowser();
-  }, [refreshBrowser]);
-  React.useEffect(() => {
-    void refreshOllama();
-  }, [refreshOllama]);
+    if (!localBase) return;
+    readOllama(localBase);
+    return stopOllama;
+  }, [localBase, readOllama, stopOllama]);
 
-  const browserRows = React.useMemo(
-    () => browser?.map((e) => ({ ...e, broken: isBroken(learned[e.id]) })) ?? null,
-    [browser, learned]
+  const browser = React.useMemo(
+    () =>
+      downloads?.map(({ modelId, bytes }): Entry => {
+        const model = models.find((m) => m.id === modelId);
+        return { id: modelId, label: model?.name ?? modelId, sub: modelId, bytes, model, broken: isBroken(learned[modelId]) };
+      }) ?? null,
+    [downloads, models, learned]
+  );
+  const ollama = React.useMemo(
+    () =>
+      installed && installed.base === localBase
+        ? installed.models.map(({ name, bytes }): Entry => ({ id: name, label: name, bytes }))
+        : null,
+    [installed, localBase]
   );
 
   const total = [...(browser ?? []), ...(ollama ?? [])].reduce(
@@ -118,7 +114,7 @@ export default function DownloadedPage() {
       onConfirm: async () => {
         await removeDownload(e.id);
         toast.success(`${e.label} removed`);
-        await refreshBrowser();
+        setDownloads(await listDownloads());
       },
     });
 
@@ -133,10 +129,11 @@ export default function DownloadedPage() {
         e.bytes
       )}) to use it again.`,
       onConfirm: async () => {
+        const base = localBase!;
         try {
-          await removeOllamaModel(localBase!, e.id);
+          await removeOllamaModel(base, e.id);
           toast.success(`${e.label} removed`);
-          await refreshOllama();
+          setInstalled({ base, models: await listOllamaModels(base) });
         } catch (err) {
           toast.error("Couldn't remove", {
             description: err instanceof Error ? err.message : undefined,
@@ -157,7 +154,7 @@ export default function DownloadedPage() {
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4">
         <Section
           title="Browser · WebGPU"
-          entries={browserRows}
+          entries={browser}
           empty="No models downloaded to this browser yet."
           onFree={freeBrowser}
           onUse={openModel}

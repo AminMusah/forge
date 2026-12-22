@@ -23,7 +23,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useDictation } from "@/hooks/use-dictation";
-import { useHasWebGPU } from "@/hooks/use-has-webgpu";
+import { useHasWebGPU } from "@/lib/client-env";
 import { attachAccept, extract, formatTextSize } from "@/lib/attachments";
 import type { HfTask } from "@/lib/tasks";
 import type { MessageFile } from "@/lib/types";

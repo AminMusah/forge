@@ -147,20 +147,6 @@ export function NavRecents() {
   const activeEntry = entries.find((entry) => pathname === `/c/${entry.id}`);
   const activeSurface = activeEntry ? surfaceOf(activeEntry.modelId) : null;
 
-  // User toggles, plus an auto-open whenever the active chat's surface changes
-  // so the current chat never hides in a closed group.
-  const [openSurfaces, setOpenSurfaces] = React.useState<ReadonlySet<Surface>>(
-    () => new Set(activeSurface ? [activeSurface] : [])
-  );
-
-  React.useEffect(() => {
-    if (!activeSurface) return;
-    setOpenSurfaces((prev) => {
-      if (prev.has(activeSurface)) return prev;
-      return new Set(prev).add(activeSurface);
-    });
-  }, [activeSurface]);
-
   // Each chat's surface computed once per entries change, not once per surface
   // per render — surfaceOf scans the model catalog.
   const bucketed = React.useMemo(() => {
@@ -175,15 +161,6 @@ export function NavRecents() {
   // Stay silent until stored chats are read, rather than flashing "no chats".
   if (!hasHydrated || entries.length === 0) return null;
 
-  const setGroupOpen = (surface: Surface, open: boolean) => {
-    setOpenSurfaces((prev) => {
-      const next = new Set(prev);
-      if (open) next.add(surface);
-      else next.delete(surface);
-      return next;
-    });
-  };
-
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel>Recents</SidebarGroupLabel>
@@ -196,8 +173,7 @@ export function NavRecents() {
               key={key}
               label={label}
               icon={<Icon />}
-              open={openSurfaces.has(key)}
-              onOpenChange={(open) => setGroupOpen(key, open)}
+              active={activeSurface === key}
             >
               {bucket.map((entry) => (
                 <RecentRow

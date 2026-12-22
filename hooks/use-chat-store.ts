@@ -68,14 +68,16 @@ function debouncedChatStorage(
     }
   };
 
-  // The store is only ever persisted client-side; guard so a server render or
-  // a non-browser environment can't touch window.
-  if (typeof window !== "undefined") {
+  // Started by the first write, because a server render also builds this storage.
+  let flushesOnExit = false;
+  const flushOnExit = () => {
+    if (flushesOnExit) return;
+    flushesOnExit = true;
     window.addEventListener("pagehide", flush);
     window.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") flush();
     });
-  }
+  };
 
   return {
     getItem: (name) => {
@@ -89,6 +91,7 @@ function debouncedChatStorage(
       }
     },
     setItem: (name, value) => {
+      flushOnExit();
       pending = [name, value];
       firstPendingAt ??= Date.now();
       // Past the ceiling, write now: a stream would otherwise reset the timer

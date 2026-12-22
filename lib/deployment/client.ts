@@ -55,11 +55,13 @@ export function localFailure(error: unknown): ForgeError {
  */
 export async function listLocalModels(
   baseURL: string,
-  apiKey: string
+  apiKey: string,
+  signal: AbortSignal
 ): Promise<string[]> {
   try {
     const res = await fetch(`${baseURL.replace(/\/+$/, "")}/models`, {
       headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      signal,
     });
     if (!res.ok) return [];
     const body = (await res.json()) as { data?: { id?: string }[] };

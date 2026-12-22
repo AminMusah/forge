@@ -14,7 +14,7 @@ export const files = [
   "components/chat/chat-placeholder.tsx",
   "lib/hf-search.ts",
   "lib/browser-models/**",
-  "hooks/use-has-webgpu.ts",
+  "lib/client-env.ts",
   "lib/models.ts",
   "lib/tasks.ts",
   "package.json",
