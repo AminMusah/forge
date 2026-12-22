@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 
-import { HARNESS_ROOT, HOSTED_HOST, ROOT, findPort, importApp, killTree } from "./harness.mjs";
+import { HARNESS_ROOT, HOSTED_HOST, ROOT, build, buildState, findPort, importApp, killTree } from "./harness.mjs";
 
 export const SECRET = "verify-only-secret-verify-only-secret";
 
@@ -64,6 +64,8 @@ export async function standIns({ hub }) {
 
 /** The checkout's production build on its own port, with this environment and its Hub requests sent to `hubURL`. */
 export async function startBuild({ env, hubURL }) {
+  const { stale, reason } = buildState();
+  if (stale) await build(reason);
   const port = await findPort();
   let log = "";
   const preload = pathToFileURL(path.join(import.meta.dirname, "reroute-hub.mjs")).href;
