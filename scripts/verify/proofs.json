@@ -129,6 +129,20 @@
       }
     ]
   },
+  "dialogs.search-fits-short-screen": {
+    "module": "sha256:cc4cec8af7d171c1cea70e7633f2f7af62e4634c33b005a2f32782ea3c84376f",
+    "proofs": [
+      {
+        "guard": "2d8caa74a5637c30645643ab136c95101774f03e",
+        "parent": "eb419a978b61d818711268f9a86479d2d3463e28",
+        "redOnParent": true,
+        "failure": "Search chats at 390x480: input \"Search chats...\": its top edge stays 24px outside the screen",
+        "greenOnHead": true,
+        "head": "4f1d6e9a958b0513fc63dfbd75300a122cb48387+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "home.gallery-is-curated": {
     "module": "sha256:6743f9f17a41e6df6865b0dd4f6aef30c279a671956d1e058600392b7937dd7f",
     "proofs": [
@@ -309,7 +323,7 @@
         "redOnParent": true,
         "failure": "the open search dialog rendered 201 times while the reply rendered 599 times; the budget is 3",
         "greenOnHead": true,
-        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "head": "4f1d6e9a958b0513fc63dfbd75300a122cb48387+dirty",
         "at": "2026-12-22"
       }
     ]
@@ -352,6 +366,20 @@
         "failure": "sizes were looked up for 20 models with 5 rows on screen",
         "greenOnHead": true,
         "head": "772fd282f3f3d623ff9edc0ce8615c18da5d3aad+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "rhythm.audit": {
+    "module": "sha256:ac0333ded46bab28abf9746c4ef52cc63c73c707406de9928a797876305b6749",
+    "proofs": [
+      {
+        "guard": "de05c3c7af1a17cc52b26d68ac7a043540a71d84",
+        "parent": "2d8caa74a5637c30645643ab136c95101774f03e",
+        "redOnParent": true,
+        "failure": "4 places set vertical spacing off the scale (8, 12, 16, 24, 32, 40 px):",
+        "greenOnHead": true,
+        "head": "4f1d6e9a958b0513fc63dfbd75300a122cb48387+dirty",
         "at": "2026-12-22"
       }
     ]
