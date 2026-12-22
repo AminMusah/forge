@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { useChatStore } from "@/hooks/use-chat-store";
 import { rehydrateModelStore } from "@/hooks/use-model-store";
+import { rehydrateOwnBenchmarks } from "@/hooks/use-own-benchmark-store";
 import { rehydrateRunSharing } from "@/hooks/use-run-sharing-store";
 
 /**
@@ -16,6 +17,7 @@ export function HydrationGate() {
     void rehydrateModelStore();
     void useChatStore.persist.rehydrate();
     rehydrateRunSharing();
+    rehydrateOwnBenchmarks();
   }, []);
 
   return null;

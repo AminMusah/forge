@@ -18,6 +18,7 @@ export const files = [
   "convex/**",
   "hooks/use-convex-client.ts",
   "hooks/use-open-model.ts",
+  "hooks/use-own-benchmark-store.ts",
   "lib/benchmark/**",
   "lib/browser-models/run-record.ts",
   "lib/browser-models/webgpu.ts",
@@ -67,6 +68,9 @@ export async function run({ page, context, baseURL, evidence, stub }) {
   await stub(/^https:\/\/huggingface\.co\//, { status: 404, body: "Entry not found" });
   await context.addInitScript((info) => {
     localStorage.setItem("forge-run-sharing", JSON.stringify({ state: { answer: "off" }, version: 1 }));
+    const own = (modelId, transformers) => JSON.stringify([modelId, "text-generation", "q4", "webgpu", "intel/gen-12lp", transformers, "chat-v1"]);
+    const speeds = { [own("onnx-community/Qwen2.5-0.5B-Instruct", "4.2.0")]: 17.4, [own("org/near-tie", "4.1.0")]: 99 };
+    localStorage.setItem("forge-own-benchmarks", JSON.stringify({ state: { speeds }, version: 1 }));
     const adapter = { info: { ...info, device: "0x9a49", description: "A laptop" }, features: new Set(), limits: {} };
     Object.defineProperty(Navigator.prototype, "gpu", { configurable: true, get: () => ({ requestAdapter: async () => adapter }) });
   }, INTEL);
@@ -114,8 +118,8 @@ export async function run({ page, context, baseURL, evidence, stub }) {
       ["2–3 2 to 3", QWEN, "20 7 runs"],
       ["2–3 2 to 3", "org/near-tie", "23 5 runs"],
       ["4", "org/firefox-only", "5.1 5 runs"],
-      ["Not ranked", "org/four-runs", "4 of 5 runs"],
-      ["Not ranked", "org/old-workload", "0 of 5 runs"],
+      ["1 more run to rank", "org/four-runs", "4 of 5 runs"],
+      ["5 more runs to rank", "org/old-workload", "0 of 5 runs"],
       ["Not ranked", "org/breaks", "89 6 runs"],
     ];
     await until(rows, start, "the visitor's own group, ranked");
@@ -130,6 +134,8 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     assert.match(await rowOf(QWEN).innerText(), /q4 · WebGPU · 756MB download/);
     assert.match(await rowOf(QWEN).innerText(), /30\d 8 runs/, "real use is missing");
     assert.match(await rowOf(QWEN).innerText(), /100% of 30 loads/);
+    assert.match(await rowOf(QWEN).innerText(), /Yours: 17 tokens\/s/, "the visitor's own result is missing");
+    assert.equal(await table.getByText("Yours:").count(), 1, "a result from another transformers.js is shown as comparable");
     await rowOf("org/near-tie").getByText("size unknown").waitFor();
     assert.ok(await table.getByRole("columnheader", { name: "Real use typical, not ranked" }).isVisible(), "real-use speed looks ranked");
     const words = await page.locator("body").innerText();
@@ -153,6 +159,7 @@ export async function run({ page, context, baseURL, evidence, stub }) {
 
     await pick("GPU group", "apple metal-3 GPUs");
     await until(rows, [["1", "org/on-apple", "79 5 runs"]], "another group with data");
+    assert.equal(await table.getByText("Yours:").count(), 0, "the visitor's result is shown for a GPU it wasn't measured on");
     await pick("Task", "Image Segmentation");
     await page.getByRole("heading", { name: "No Image Segmentation results on apple metal-3 GPUs yet" }).waitFor();
     await page.getByRole("button", { name: "Show my GPU group" }).click();

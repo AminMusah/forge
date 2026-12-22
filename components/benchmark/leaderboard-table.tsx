@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { DownloadSize } from "@/components/benchmark/download-size";
 import { Button } from "@/components/ui/button";
+import { useOwnBenchmark } from "@/hooks/use-own-benchmark-store";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { duration, rate } from "@/lib/benchmark/format";
 import { gpuName, type Gpu } from "@/lib/benchmark/gpu-group";
@@ -37,7 +38,7 @@ function Value({ children, count }: { children: React.ReactNode; count: React.Re
 /** Why a value isn't there. */
 const Missing = ({ children }: { children: React.ReactNode }) => <span className="text-xs text-muted-foreground">{children}</span>;
 
-const counted = (count: number, noun: "run" | "load") => `${count.toLocaleString("en")} ${noun}${count === 1 ? "" : "s"}`;
+const counted = (count: number, noun: "run" | "load" | "more run") => `${count.toLocaleString("en")} ${noun}${count === 1 ? "" : "s"}`;
 
 function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
   const isChat = taskSpec(task).surface === "chat";
@@ -84,7 +85,10 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
   };
 }
 
-function Rank({ standing }: Row) {
+function Rank({ standing, speeds, hasStandardRun }: Row & { hasStandardRun: boolean }) {
+  if (standing.kind === "too-few-runs" && hasStandardRun) {
+    return <Missing>{counted(ENOUGH_RUNS - (speeds?.runs ?? 0), "more run")} to rank</Missing>;
+  }
   if (standing.kind !== "ranked") return <Missing>Not ranked</Missing>;
   const { first, last } = standing;
   if (first === last) return <span className="font-medium tabular-nums">{first}</span>;
@@ -109,16 +113,28 @@ function measuredModel(task: HfTask, { modelId, dtype }: Measured): { model: Mod
   return { model: curated ?? { id: modelId, name, description: owner, task, runtime: "browser", dtype: chosen }, dtype: chosen };
 }
 
+/** What this browser measured under the same conditions as the row. It counts for nothing there. */
+function Yours({ measured, task, gpu, workload }: { measured: Measured; task: HfTask; gpu: Gpu; workload: string }) {
+  const speed = useOwnBenchmark({ ...measured, task, gpu, workload });
+  if (speed === undefined) return null;
+  return <span className="block text-xs">Yours: {taskSpec(task).surface === "chat" ? `${rate(speed)} tokens/s` : duration(speed)}</span>;
+}
+
 /** A model's row, and on a narrow table a second one with what the first has no room for. */
 function ModelRows({
   row,
   task,
+  gpu,
+  workload,
   speed,
   others,
   onOpen,
 }: {
   row: Row;
   task: HfTask;
+  gpu: Gpu;
+  /** The standard run the table compares, or null when the task has none. */
+  workload: string | null;
   speed: Column;
   others: Column[];
   /** Null when this browser can't open models. */
@@ -140,13 +156,14 @@ function ModelRows({
     <>
       <tr className="align-top @3xl:border-b">
         <td className="py-stack-sm pr-2">
-          <Rank {...row} />
+          <Rank {...row} hasStandardRun={workload !== null} />
         </td>
         <th scope="row" className="py-stack-sm pr-4 font-normal">
           <span className="block font-medium wrap-anywhere">{measured.modelId}</span>
           <span className="block text-xs text-muted-foreground">
             {dtype} · {measured.device === "webgpu" ? "WebGPU" : "CPU"} · <DownloadSize model={model} dtype={dtype} />
           </span>
+          {workload && <Yours measured={measured} task={task} gpu={gpu} workload={workload} />}
           {standing.kind === "unreliable" && (
             <span className="mt-1 inline-flex h-5 items-center rounded-full border border-destructive/40 px-2 text-xs text-destructive">
               Low reliability
@@ -184,6 +201,7 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
   const { speed, others } = columnsFor(task);
   const isChat = taskSpec(task).surface === "chat";
   const ranking = rankModels(board, isChat ? "higher" : "lower");
+  const workload = ranking.workload ?? workloadFor(task)?.workload ?? null;
   const openModel = useOpenModel();
   const canOpen = useHasWebGPU() !== false;
 
@@ -196,7 +214,7 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
         </caption>
         <thead className="border-b text-xs text-muted-foreground">
           <tr className="align-bottom">
-            <th scope="col" className="w-16 pr-2 pb-stack-xs font-medium">
+            <th scope="col" className="w-20 pr-2 pb-stack-xs font-medium">
               Rank
             </th>
             <th scope="col" className="pr-4 pb-stack-xs font-medium">
@@ -219,6 +237,8 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
               key={JSON.stringify([row.model.modelId, row.model.dtype, row.model.device])}
               row={row}
               task={task}
+              gpu={gpu}
+              workload={workload}
               speed={speed}
               others={others}
               onOpen={canOpen ? openModel : null}
@@ -243,7 +263,8 @@ function Legend({ task, isChat, ranking, complete }: { task: HfTask; isChat: boo
         <p>
           Ranks come only from standard runs, which give every model the same input. A model needs {ENOUGH_RUNS}{" "}
           runs to get one. Real use is the middle speed on whatever each model was given, so it isn&apos;t ranked. It
-          leaves out the first run after a model loads, which is always slow.
+          leaves out the first run after a model loads, which is always slow. Yours is
+          your last benchmark of that model, kept in this browser only.
         </p>
       ) : (
         <p>No one input works for every model of this task, so it has no standard run and nothing here is ranked.</p>

@@ -3,7 +3,7 @@ import type { Infer, ObjectType } from "convex/values";
 import { countsAgainstModel } from "@/lib/benchmark/failures";
 import { gpuGroup } from "@/lib/benchmark/gpu-group";
 import { ENOUGH_LOADS, ENOUGH_RUNS } from "@/lib/benchmark/ranking";
-import type { RunRecord } from "@/lib/browser-models/run-record";
+import { dtypeKey, type RunRecord } from "@/lib/browser-models/run-record";
 
 import type { tallyFields, Workload } from "./schema";
 
@@ -88,9 +88,6 @@ export function groupOf(record: RunRecord) {
   const workload: Workload | null = origin.kind === "standard" ? origin.workload : null;
   return { modelId, task, dtype, device, gpuGroup: gpuGroup(gpu), engine, os, transformers, workload };
 }
-
-export const dtypeKey = (dtype: RunRecord["dtype"]) =>
-  typeof dtype === "string" ? dtype : `${dtype.encoder_model}+${dtype.decoder_model_merged}`;
 
 export function groupKey(group: ReturnType<typeof groupOf>): string {
   return JSON.stringify([group.modelId, group.task, dtypeKey(group.dtype), group.device, group.gpuGroup, group.engine, group.os, group.transformers, group.workload]);

@@ -78,7 +78,8 @@ replies of 128 tokens for a chat model or five runs for a playground model. It s
 the medians, or one failure if the model fails, and nothing if you cancel it. Each browser shares at
 most one result and one failure per model in 24 hours, so that one person can't fill a ranking. It
 remembers that in its local storage and doesn't send it. With sharing off, or after that one, it
-still shows you the result.
+still shows you the result. The **Benchmark** page also shows your last speed for each model, which it keeps
+in the browser's local storage and doesn't send.
 
 A record never holds your prompts, the model's output, your files, the text of an error or any
 identifier, and a model that isn't public is never recorded. The server asks Hugging Face whether

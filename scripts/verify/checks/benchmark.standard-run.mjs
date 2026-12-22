@@ -25,6 +25,7 @@ export const files = [
   "hooks/use-benchmark-offer-store.ts",
   "hooks/use-modal-store.ts",
   "hooks/use-model-store.ts",
+  "hooks/use-own-benchmark-store.ts",
   "hooks/use-run-sharing-store.ts",
   "lib/benchmark/**",
   "lib/deployment/**",
@@ -167,6 +168,9 @@ export async function run({ page: home, context, evidence, stub }) {
   const [record] = whole;
   assert.deepEqual(record.origin, STANDARD);
   assert.equal(record.outcome.work.inferenceMs, measured.toSorted((a, b) => a - b)[2], "the record isn't the median of the measured runs");
+  const own = () => home.evaluate(() => JSON.parse(localStorage.getItem("forge-own-benchmarks")).state.speeds);
+  assert.deepEqual(Object.values(await own()), [record.outcome.work.inferenceMs], "the browser doesn't keep its own result");
+  assert.ok(Object.keys(await own())[0].includes(CHANNEL_MODEL.id));
   assert.deepEqual(keysOf(record).sort(), [...expectedKeys(record), "origin.workload"].sort());
   assert.deepEqual(runRecordSchema.parse(record), record);
   assert.equal(implausible(record), null, "the server would refuse the record");

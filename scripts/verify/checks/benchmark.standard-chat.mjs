@@ -14,6 +14,7 @@ export const files = [
   "components/benchmark/**",
   "components/chat/model-chip.tsx",
   "components/modals/benchmark-modal.tsx",
+  "hooks/use-own-benchmark-store.ts",
   "hooks/use-run-sharing-store.ts",
   "lib/benchmark/**",
   "lib/deployment/**",

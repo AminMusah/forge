@@ -1,11 +1,11 @@
 import { v } from "convex/values";
 
 import { gpuGroup, gpuOf, type Gpu } from "@/lib/benchmark/gpu-group";
-import type { RunRecord } from "@/lib/browser-models/run-record";
+import { dtypeKey, type RunRecord } from "@/lib/browser-models/run-record";
 
 import { query } from "./_generated/server";
 import { oneOf, type Workload } from "./schema";
-import { dtypeKey, mergeTallies, published, publishedSpeeds, type Tally } from "./summary";
+import { mergeTallies, published, publishedSpeeds, type Tally } from "./summary";
 
 /** At most this many summaries per read. Convex stops a query at 16 MiB, and a summary is at most about 40 KB. */
 const MAX_SUMMARIES = 300;

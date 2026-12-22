@@ -104,6 +104,10 @@ export const runRecordSchema = z.strictObject({
 
 export type RunRecord = z.infer<typeof runRecordSchema>;
 
+/** One string per quantization, whatever order an object's keys come in. */
+export const dtypeKey = (dtype: string | Readonly<Record<string, string>>) =>
+  typeof dtype === "string" ? dtype : `${dtype.encoder_model}+${dtype.decoder_model_merged}`;
+
 /** What the record keeps of a browser: its engine and OS family. */
 type Browser = Pick<Navigator, "userAgent" | "maxTouchPoints">;
 

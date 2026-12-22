@@ -1,3 +1,4 @@
+import { rememberOwnBenchmark } from "@/hooks/use-own-benchmark-store";
 import { decodeToMono16k } from "@/lib/audio";
 import { shareBenchmark, type Sharing } from "@/lib/benchmark/share-runs";
 import { workloadFor, type StandardWork } from "@/lib/benchmark/workloads";
@@ -15,6 +16,7 @@ import {
   type Run,
   type RunInput,
 } from "@/lib/browser-models";
+import { recordedGpu, TRANSFORMERS_VERSION } from "@/lib/browser-models/run-record";
 import { ForgeError } from "@/lib/forge-error";
 import { stoppable } from "@/lib/lifetime";
 import type { Model } from "@/lib/types";
@@ -168,7 +170,10 @@ export async function runBenchmark(
 
     const measured = medianRun(runs);
     const report: JobReport = { ...(last as unknown as JobReport), outcome: { result: "worked", stats: { ...measured, load } } };
-    return { measured: measured as Measured, device: report.spec.device, gpu, sharing: shareBenchmark(report) };
+    const speed = measured.kind === "generation" ? measured.decodeTokensPerSecond : measured.kind === "inference" ? measured.inferenceMs : null;
+    const { modelId, task, dtype, device } = report.spec;
+    if (speed) rememberOwnBenchmark({ modelId, task, dtype, device, gpu: recordedGpu(gpu), transformers: TRANSFORMERS_VERSION, workload: work.workload }, speed);
+    return { measured: measured as Measured, device, gpu, sharing: shareBenchmark(report) };
   } catch (error) {
     const report = last as JobReport | null;
     if (!signal.aborted && report?.outcome.result === "failed") void shareBenchmark(report);
