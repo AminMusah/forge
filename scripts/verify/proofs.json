@@ -115,6 +115,20 @@
       }
     ]
   },
+  "chat.survives-a-lost-gpu": {
+    "module": "sha256:e614093e0376a53124fd285a1d8908ffb81e4db9ddbbdfe577d984e7ff5d0a33",
+    "proofs": [
+      {
+        "guard": "105ef75211e3c7837d8633bcea2120dda4e5631d",
+        "parent": "67f3ff3b16ae229d3bf6748924f742ee402aa8f7",
+        "redOnParent": true,
+        "failure": "gpu-lost: the chat says []",
+        "greenOnHead": true,
+        "head": "ed3d2f2728a5be496735efc06593c76077f612d6",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "chat.switch-mid-reply": {
     "module": "sha256:6cbfdd616de8063a5b37b3634bfbb25b7ba1a4ba85f9f45fa1c50a791cd9fb42",
     "proofs": [
