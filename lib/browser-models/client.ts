@@ -50,8 +50,8 @@ let worker: Worker | null = null;
 const pending = new Map<string, () => void>();
 
 /**
- * Replace a worker that failed fatally. Without this, one model that crashes
- * ONNX Runtime fails every download after it until the tab is reloaded. Jobs run
+ * Replace a worker a failed job left unusable. Without this, one model that
+ * fails fails every one after it until the tab is reloaded. Jobs run
  * one at a time, so everything still pending was queued behind the failure and
  * never started, except a load WebGPU refused, which is first in line to be
  * retried: re-post it all, in order, to the fresh worker.
@@ -182,9 +182,7 @@ function request(
           cleanup();
           reportJob(sent, { result: "failed", phase: msg.phase, code: msg.code });
           reject(new ForgeError(msg.code, msg.detail));
-          // A trap corrupts ONNX Runtime for every later load, and a failed load
-          // has already evicted the warm model, so there's nothing to keep.
-          if (msg.code === "runtime-trap" || msg.phase === "load") restartWorker();
+          if (!msg.reusable) restartWorker();
           break;
       }
     };

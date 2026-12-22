@@ -54,8 +54,7 @@ const interruptedIds = new Set<string>();
 const post = (message: WorkerResponse) => self.postMessage(message);
 
 // Jobs run one at a time, so this says which step the current job's failure
-// came from. A failed load has already evicted the warm model, so the client
-// starts a fresh worker rather than reuse this one.
+// came from.
 let phase: "load" | "run" = "run";
 let loadInProgress: ReturnType<typeof loadMeter> | null = null;
 
@@ -411,12 +410,20 @@ async function preload(request: Job<"preload">) {
   post({ type: "done", id });
 }
 
+/**
+ * transformers.js 4.2.0 chains every session run on one promise, as it chains
+ * creating them (backends/onnx.js), so after one run rejects all later ones in
+ * this worker reject with the same error. A trap also corrupts ONNX Runtime, and
+ * a failed load has already evicted the warm model. Only a failure Forge itself
+ * found, with the model loaded, leaves something worth keeping.
+ */
 function postFailure(id: string, error: unknown): void {
   // The copy the user sees is chosen from the code, and the patterns are
   // broad, so keep the raw trace findable.
   console.error("[browser-model]", error);
   const { code, detail } = classify(error, "ort");
-  post({ type: "error", id, code, phase, detail, failedLoad: phase === "load" ? loadInProgress?.failed() : undefined });
+  const reusable = phase === "run" && error instanceof ForgeError;
+  post({ type: "error", id, code, phase, detail, reusable, failedLoad: phase === "load" ? loadInProgress?.failed() : undefined });
 }
 
 let queue: Promise<void> = Promise.resolve();

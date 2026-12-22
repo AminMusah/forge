@@ -61,7 +61,8 @@ export type WorkerResponse =
   | { type: "done"; id: string }
   | { type: "result"; id: string; data: unknown }
   // The main thread turns this back into a ForgeError and picks the copy.
-  | { type: "error"; id: string; code: FailureCode; phase: "load" | "run"; detail: string; failedLoad?: FailedLoad };
+  // `reusable` says whether this worker can take another job (see postFailure() in worker.ts).
+  | { type: "error"; id: string; code: FailureCode; phase: "load" | "run"; detail: string; reusable: boolean; failedLoad?: FailedLoad };
 
 export interface ChatTurn {
   role: "user" | "assistant";

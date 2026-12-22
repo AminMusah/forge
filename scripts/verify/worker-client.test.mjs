@@ -76,6 +76,22 @@ test("a stopped load that then fails still gets the worker replaced, and only li
   assert.equal(await next.job, "resolved");
 });
 
+test("a failed run gets the worker replaced once and the jobs behind it still run; a failure the model survives keeps it warm", SETTLES, async () => {
+  const [failed, next, last] = [reply(), reply(), reply()];
+  failed.worker.answer({ type: "error", id: failed.id, code: "unknown", phase: "run", detail: "failed to call OrtRun().", reusable: false });
+  assert.equal(await failed.job, "ForgeError");
+  assert.equal(failed.worker.terminated, true);
+  const fresh = FakeWorker.all.at(-1);
+  assert.deepEqual(fresh.jobs().map((m) => m.id), [next.id, last.id], "the failed job must not run again, and the others keep their order");
+
+  fresh.answer({ type: "error", id: next.id, code: "output-contract", phase: "run", detail: "expected an array", reusable: true });
+  assert.equal(await next.job, "ForgeError");
+  assert.equal(fresh.terminated, false);
+  fresh.answer({ type: "done", id: last.id });
+  assert.equal(await last.job, "resolved");
+  assert.equal(FakeWorker.all.length, 2);
+});
+
 let segmenters = 0;
 
 /** A playground run on a model no other test used: what WebGPU refused is remembered for the tab. */
