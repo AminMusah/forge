@@ -1,4 +1,5 @@
 import { ForgeError, quarantines, type FailureCode } from "@/lib/forge-error";
+import { DETACHED } from "@/lib/lifetime";
 
 import type { ChatTurn, RouteTurn, RunInput, RunStats, WorkerRequest, WorkerResponse } from "./protocol";
 import type { LoadSpec } from "./spec";
@@ -37,12 +38,6 @@ function reportHealth(message: WorkerCall, failure?: FailureCode): void {
   }
   for (const listener of healthListeners) listener(health);
 }
-
-/**
- * Work that deliberately outlives every component: a model download, or a run
- * nothing can cancel yet. Named so choosing it is visible in review.
- */
-export const DETACHED: AbortSignal = new AbortController().signal;
 
 /** One worker, one warm model — see worker.ts. */
 let worker: Worker | null = null;

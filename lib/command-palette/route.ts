@@ -1,7 +1,8 @@
-import { DETACHED, loadSpecFor, route } from "@/lib/browser-models";
+import { loadSpecFor, route } from "@/lib/browser-models";
 import { COMMAND_MODEL } from "@/lib/command-palette/model";
 import { toolSpecs } from "@/lib/command-palette/tool-specs";
 import { parseToolCall, type ParsedCall } from "@/lib/command-palette/parse-tool-call";
+import { DETACHED } from "@/lib/lifetime";
 
 /**
  * Route a natural-language command through FunctionGemma to a structured call.

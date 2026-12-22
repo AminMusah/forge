@@ -2,11 +2,11 @@ import { create } from "zustand";
 
 import { callApi } from "@/lib/api/client";
 import type { ProviderRoutes } from "@/lib/api/routes";
-import { DETACHED } from "@/lib/browser-models";
 import {
   isLocalBaseURL,
   verifyLocalConnection,
 } from "@/lib/connection";
+import { DETACHED } from "@/lib/lifetime";
 
 /**
  * A BYO connection as the client sees it. The apiKey lives in an httpOnly cookie

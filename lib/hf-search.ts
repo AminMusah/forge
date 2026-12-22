@@ -33,8 +33,8 @@ const compact = new Intl.NumberFormat("en", { notation: "compact" });
 
 /** Searches the Hugging Face Hub (no auth needed for search itself). */
 export async function searchHubModels(
-  options: HubSearchOptions = {},
-  signal?: AbortSignal
+  options: HubSearchOptions,
+  signal: AbortSignal
 ): Promise<Model[]> {
   const {
     query = "",

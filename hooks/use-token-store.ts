@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { api } from "@/lib/api/client";
-import { DETACHED } from "@/lib/browser-models";
+import { DETACHED } from "@/lib/lifetime";
 
 interface TokenStore {
   /** Null until checked — the cookie is httpOnly, so we must ask the server. */

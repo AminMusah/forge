@@ -15,7 +15,6 @@ export {
   type ProbeRejection,
 } from "./registry";
 export {
-  DETACHED,
   generate,
   preload,
   route,

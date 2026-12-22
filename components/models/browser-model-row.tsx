@@ -11,14 +11,15 @@ import { useModal } from "@/hooks/use-modal-store";
 import { useHasWebGPU } from "@/hooks/use-has-webgpu";
 import {
   DEFAULT_DTYPE,
-  DETACHED,
   downloadState,
   formatBytes,
   loadSpecFor,
   preload,
   removeDownload,
   type Dtype,
+  type LoadSpec,
 } from "@/lib/browser-models";
+import { DETACHED, useLatestRun } from "@/lib/lifetime";
 import type { Model } from "@/lib/types";
 
 interface BrowserModelRowProps {
@@ -57,43 +58,41 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
   // Cache Storage is the source of truth — no bookkeeping of ours to drift. A
   // lookup costs a request per file, and a search replaces all 20 rows at once,
   // so it runs only for a row on screen (below) or after the user acts.
-  const refresh = React.useCallback(
-    async (signal: AbortSignal) => {
-      try {
-        const state = await downloadState(spec, signal);
+  const { start: refresh, stop: stopRefresh } = useLatestRun(
+    (signal, target: LoadSpec) => downloadState(target, signal),
+    {
+      onResult: (state) => {
         setDownloaded(state.present);
         setSize(state.bytes);
-      } catch (error) {
-        if (signal.aborted) return;
+      },
+      onError: (error) => {
         // A row whose size can't be read is still downloadable.
         console.warn("[models] couldn't size", spec.modelId, error);
         setDownloaded(false);
-      }
-    },
-    [spec]
+      },
+    }
   );
 
   const rowRef = React.useRef<HTMLLIElement>(null);
 
   // Defer the network read until the row is actually on screen, and abort it if
-  // the row leaves (a new search) before its HEADs return.
+  // the row leaves (a new search) or switches quant before its HEADs return.
   React.useEffect(() => {
     const element = rowRef.current;
     if (!element) return;
-    const controller = new AbortController();
 
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
-      void refresh(controller.signal);
+      refresh(spec);
     });
     observer.observe(element);
 
     return () => {
       observer.disconnect();
-      controller.abort();
+      stopRefresh();
     };
-  }, [refresh]);
+  }, [spec, refresh, stopRefresh]);
 
   const download = async () => {
     setStatus("Starting…");
@@ -104,7 +103,7 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
       toast.success(`${model.name} ready`, {
         description: "It runs on your GPU — no token, no credits.",
       });
-      await refresh(DETACHED);
+      refresh(spec);
     } catch (error) {
       toast.error("Download failed", {
         description: error instanceof Error ? error.message : undefined,
@@ -123,7 +122,7 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
       onConfirm: async () => {
         await removeDownload(model.id);
         toast.success(`${model.name} removed`);
-        await refresh(DETACHED);
+        refresh(spec);
       },
     });
   };

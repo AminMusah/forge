@@ -8,8 +8,9 @@ import { toast } from "sonner";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useCatalog, useSelectedModel } from "@/hooks/use-model-store";
 import { useOpenModel } from "@/hooks/use-open-model";
-import { DETACHED, loadSpecFor, preload, type Dtype } from "@/lib/browser-models";
+import { loadSpecFor, preload, type Dtype } from "@/lib/browser-models";
 import type { ParsedCall } from "@/lib/command-palette/parse-tool-call";
+import { DETACHED } from "@/lib/lifetime";
 
 /** The confirm chip's two lines: what will happen, and to what. */
 export interface ToolDescription {

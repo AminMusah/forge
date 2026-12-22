@@ -2,7 +2,8 @@ import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 
 import { useModelLoadStore } from "@/hooks/use-model-load-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import { DETACHED, generate, type ChatTurn, type LoadSpec } from "@/lib/browser-models";
+import { generate, type ChatTurn, type LoadSpec } from "@/lib/browser-models";
+import { DETACHED } from "@/lib/lifetime";
 
 const setStatus = (status: string | null) =>
   useModelLoadStore.getState().setStatus(status);

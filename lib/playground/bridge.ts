@@ -1,7 +1,8 @@
 import { decodeToMono16k } from "@/lib/audio";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import { DETACHED, run, type LoadSpec, type RunInput } from "@/lib/browser-models";
+import { run, type LoadSpec, type RunInput } from "@/lib/browser-models";
 import { ForgeError, type FailureCode } from "@/lib/forge-error";
+import { DETACHED } from "@/lib/lifetime";
 
 /**
  * The bridge between a generated playground (running in a sandboxed iframe) and

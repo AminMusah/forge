@@ -21,6 +21,7 @@ import { compilePlayground } from "@/lib/playground/compile";
 import { buildPlaygroundSrcdoc } from "@/lib/playground/iframe";
 import { buildSharePath } from "@/lib/playground/share";
 import { DEFAULT_DTYPE, loadSpecFor } from "@/lib/browser-models";
+import { useLatestRun } from "@/lib/lifetime";
 import type { HfTask } from "@/lib/tasks";
 import type { ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -58,13 +59,11 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
   const compiled = React.useRef(new Map<string, string>());
-  const abortRef = React.useRef<AbortController | null>(null);
 
   const [current, setCurrent] = React.useState<string | null>(null);
   const [srcdoc, setSrcdoc] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
   const [compiling, setCompiling] = React.useState(false);
   const [showCode, setShowCode] = React.useState(false);
   /**
@@ -121,6 +120,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
           await compilePlayground(code); // throws on failure
           return code;
         } catch (compileError) {
+          signal.throwIfAborted();
           const msg =
             compileError instanceof Error ? compileError.message : String(compileError);
           if (attempt >= MAX_FIX) throw new Error(`Still failing after ${MAX_FIX} fixes: ${msg}`);
@@ -139,80 +139,43 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     []
   );
 
-  const run = React.useCallback(
-    async (
-      body: CodegenBody,
-      userTurn: string | null,
-      // The auto-generate effect passes its own controller so its cleanup can
-      // abort — user-triggered runs (regenerate/modify) mint one here instead.
-      controller?: AbortController
-    ) => {
-      if (!model) return;
-      const ctrl = controller ?? new AbortController();
-      abortRef.current = ctrl;
-      setBusy(true);
+  const { start: generate, stop, running: busy } = useLatestRun(
+    async (signal, body: CodegenBody, userTurn: string | null): Promise<ChatMessage[]> => {
       setError(null);
-      try {
-        setStatus("Generating playground…");
-        const fresh = await requestPlayground(body, ctrl.signal);
-        const code = await settle(model.task, fresh, ctrl.signal);
-        const assistant = message("assistant", code);
-        appendTurns(
-          userTurn ? [message("user", userTurn), assistant] : [assistant]
-        );
-        setCurrent(assistant.id);
+      setStatus("Generating playground…");
+      const fresh = await requestPlayground(body, signal);
+      const assistant = message("assistant", await settle(body.task, fresh, signal));
+      return userTurn ? [message("user", userTurn), assistant] : [assistant];
+    },
+    {
+      onResult: (turns) => {
+        appendTurns(turns);
+        setCurrent(turns[turns.length - 1].id);
         setSpentWith(null);
         setWallMessage(null);
-      } catch (e) {
-        // A newer run already owns the UI (StrictMode's dev remount restarts this
-        // effect, so the aborted first run rejects LATE) — don't clobber it with
-        // this superseded run's "Stopped".
-        if (abortRef.current !== ctrl) return;
-        // Stop leaves the previous version intact — not an error.
-        if (ctrl.signal.aborted) setStatus("Stopped");
-        else {
-          // A spent allowance is the one failure retrying can never clear — record which
-          // credentials it happened under so the controls can offer the fix.
-          // Read from the stores rather than closing over the derived value:
-          // adding it to this callback's deps would change `run`'s identity, and
-          // the auto-generate effect depends on `run` — it would restart
-          // generation on every token change.
-          if (e instanceof ForgeError && e.code === "allowance-spent") {
-            setSpentWith(
-              `${useCodegenProviderStore.getState().hasProvider}:${
-                useTokenStore.getState().hasToken
-              }`
-            );
-            setWallMessage(e.message);
-          }
-          setError(e instanceof Error ? e.message : String(e));
-          setStatus(null);
+      },
+      // Stop leaves the previous version intact — not an error.
+      onStopped: () => setStatus("Stopped"),
+      onError: (e) => {
+        // A spent allowance is the one failure retrying can never clear — record which
+        // credentials it happened under so the controls can offer the fix.
+        if (e instanceof ForgeError && e.code === "allowance-spent") {
+          setSpentWith(credentials);
+          setWallMessage(e.message);
         }
-      } finally {
-        // Only the current run resets the shared UI state; a superseded one
-        // must not flip busy off or null the live controller.
-        if (abortRef.current === ctrl) {
-          setBusy(false);
-          abortRef.current = null;
-        }
-      }
-    },
-    [model, settle, appendTurns]
+        setError(e instanceof Error ? e.message : String(e));
+        setStatus(null);
+      },
+    }
   );
-
-  const stop = () => abortRef.current?.abort();
 
   // Generate the first version when a freshly-created playground has none yet.
   // Not on reload: a chat that already has a version just compiles it below.
-  // The effect OWNS the abort (rather than a startedRef latch) so it survives
-  // React StrictMode's dev remount — the cleanup aborts, the re-run restarts —
-  // and a real navigation cancels the in-flight generation.
+  const task = model?.task;
+  const needsFirstVersion = versions.length === 0;
   React.useEffect(() => {
-    if (versions.length > 0 || !firstRequest || !model) return;
-    const controller = new AbortController();
-    void run({ task: model.task, request: firstRequest }, null, controller);
-    return () => controller.abort();
-  }, [versions.length, firstRequest, model, run]);
+    if (needsFirstVersion && firstRequest && task) generate({ task, request: firstRequest }, null);
+  }, [needsFirstVersion, firstRequest, task, generate]);
 
   // Default the view to the latest version once one exists.
   React.useEffect(() => {
@@ -264,25 +227,17 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     return installPlaygroundBridge(iframe, loadSpecFor(model));
   }, [srcdoc, model]);
 
-  // Leaving mid-generation must cancel the work, not just look like it did: the
-  // request and its auto-fix follow-ups keep billing the provider otherwise, and
-  // appendTurns would write versions into a chat the user has already left.
-  // run()'s catch already treats an aborted signal as "Stopped", not an error.
-  React.useEffect(() => () => abortRef.current?.abort(), []);
-
   const modify = (raw: string) => {
     const change = raw.trim();
     const code = versions.find((v) => v.id === current)?.content;
-    // Guard model here, not just in run(): `model!.task` is evaluated at this
-    // call site, so an unknown pinned model threw a TypeError before run()'s own
-    // guard could no-op. The catalog legitimately may not hold it.
+    // The catalog legitimately may not hold the pinned model.
     if (!model || !change || !code) return;
-    void run({ task: model.task, previousCode: code, instruction: change }, change);
+    generate({ task: model.task, previousCode: code, instruction: change }, change);
   };
 
   const regenerate = () => {
     if (!model || !firstRequest) return;
-    void run({ task: model.task, request: firstRequest }, null);
+    generate({ task: model.task, request: firstRequest }, null);
   };
 
   /** Compress the current version into a `/p` link and copy it — the whole

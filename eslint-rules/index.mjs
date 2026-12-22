@@ -38,6 +38,11 @@ const forge = {
       message:
         "Don't match an error's text here. A library rewords a message and the match silently stops working, and a broad pattern mislabels what it catches: the worker's regexes read a WASM trap as a bad export, so every model after a trapping one looked broken (e016e15). Branch on ForgeError.code. When a library only reports text, add the pattern to classify(error, origin)'s table in lib/forge-error.ts (origins: ort, ai-sdk, local-endpoint) with a FailureCode for it.",
     }),
+    "no-raw-abort-controller": restricted({
+      selector: 'NewExpression:matches([callee.name="AbortController"], [callee.property.name="AbortController"])',
+      message:
+        "A hand-made AbortController has no owner: nothing aborts it when a newer run starts or the component unmounts. That is how codegen kept billing after the user left the page (d0ef1bd), how StrictMode's second mount never restarted an aborted generation (99913be), and how a superseded run wrote \"Stopped\" over the live one (397440b). In a component or hook, use useLatestRun(run, handlers) from \"@/lib/lifetime\": it aborts the previous run and on unmount, and only the current run's result reaches your handlers. In a route, use the signal serve() or serveStream() from lib/api/server.ts passes you. For work that must outlive the page, pass DETACHED from \"@/lib/lifetime\".",
+    }),
     "no-task-name-branch": restricted({
       selector:
         `BinaryExpression[operator=/^[!=]==$/]:matches(${isTask("left")}${isString("right")}, ${isTask("right")}${isString("left")}), ` +

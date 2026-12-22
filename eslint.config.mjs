@@ -74,6 +74,11 @@ export default [
     rules: { "forge/no-error-text-matching": "error" },
   },
   {
+    // lib/lifetime.ts owns every run. Verify's tests drive signals by hand.
+    ignores: ["lib/lifetime.ts", "scripts/verify/**"],
+    rules: { "forge/no-raw-abort-controller": "error" },
+  },
+  {
     // The one place zustand's persist is wrapped.
     ignores: ["lib/persisted.ts"],
     rules: { "forge/persist-through-schema": "error" },

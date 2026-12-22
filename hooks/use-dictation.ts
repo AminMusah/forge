@@ -4,8 +4,9 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import { DETACHED, loadSpecFor, preload, transcribe } from "@/lib/browser-models";
+import { loadSpecFor, preload, transcribe } from "@/lib/browser-models";
 import { DICTATION_MODEL, MicRecorder, SILENCE_LEVEL, micError } from "@/lib/dictation";
+import { DETACHED } from "@/lib/lifetime";
 
 export type DictationStatus = "idle" | "recording" | "transcribing";
 

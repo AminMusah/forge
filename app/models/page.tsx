@@ -16,9 +16,11 @@ import {
 import { BrowserModelRow } from "@/components/models/browser-model-row";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { formatBytes, listDownloads } from "@/lib/browser-models";
+import { useLatestRun } from "@/lib/lifetime";
 import { cn } from "@/lib/utils";
 import {
   searchHubModels,
+  type HubSearchOptions,
   type HubSort,
   type Runtime,
 } from "@/lib/hf-search";
@@ -79,8 +81,8 @@ function ModelsBrowser() {
   const [runtime, setRuntime] = React.useState<Runtime>(() =>
     paramRuntime(params.get("runtime"))
   );
-  const [results, setResults] = React.useState<Model[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  // Null until the first search answers, so the prerendered page says "Searching", not "No models found".
+  const [found, setFound] = React.useState<Model[] | null>(null);
   const [cacheUsed, setCacheUsed] = React.useState(0);
   const searchRef = React.useRef<HTMLInputElement>(null);
 
@@ -108,33 +110,27 @@ function ModelsBrowser() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  React.useEffect(() => {
-    setLoading(true);
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      // Server models must be provider-backed (otherwise they can't answer at
-      // all); browser models must have ONNX weights.
-      searchHubModels(
-        { query, task, sort, runtime, runnableOnly: true },
-        controller.signal
-      )
-        .then((found) => {
-          setResults(found);
-          setLoading(false);
-        })
-        .catch((error: unknown) => {
-          if (controller.signal.aborted) return;
-          setLoading(false);
-          toast.error("Model search failed", {
-            description: error instanceof Error ? error.message : undefined,
-          });
+  const { start: search, running } = useLatestRun(
+    (signal, options: HubSearchOptions) => searchHubModels(options, signal),
+    {
+      debounceMs: 300,
+      onResult: setFound,
+      onError: (error) => {
+        setFound((previous) => previous ?? []);
+        toast.error("Model search failed", {
+          description: error instanceof Error ? error.message : undefined,
         });
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, task, sort, runtime]);
+      },
+    }
+  );
+  const results = found ?? [];
+  const loading = running || found === null;
+
+  React.useEffect(() => {
+    // Server models must be provider-backed (otherwise they can't answer at
+    // all); browser models must have ONNX weights.
+    search({ query, task, sort, runtime, runnableOnly: true });
+  }, [query, task, sort, runtime, search]);
 
   return (
     <div className="mx-auto flex h-full w-full max-w-3xl min-h-0 flex-col gap-4 px-4 py-6">
