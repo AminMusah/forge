@@ -15,6 +15,14 @@ test("classify reads ONNX Runtime's wording into a code and keeps the raw text a
   assert.equal(classify(new Error("maxStorageBuffersPerShaderStage exceeded"), "ort").code, "gpu-limits");
 });
 
+test("a GPU that went away is told apart from a broken model", () => {
+  const reset =
+    "failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: /mnt/vss/_work/1/s/onnxruntime/core/providers/webgpu/buffer_manager.cc:553 auto onnxruntime::webgpu::BufferManager::Download(WGPUBuffer, void *, size_t)::(lambda)::operator()(wgpu::MapAsyncStatus, wgpu::StringView) const status == wgpu::MapAsyncStatus::Success was false. Failed to download data from buffer: Failed to execute 'mapAsync' on 'GPUBuffer': Device was lost before MapAsync completed.";
+  const failure = classify(new Error(reset), "ort");
+  assert.equal(failure.code, "gpu-lost");
+  assert.doesNotMatch(failure.message, /OrtRun|mapAsync/);
+});
+
 test("a download cut short is told apart from a broken model in every engine", () => {
   const cut = [
     "Failed to fetch",

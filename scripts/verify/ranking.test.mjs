@@ -74,6 +74,12 @@ test("a model that loads every time and then fails is unreliable", () => {
   assert.deepEqual([reliability.of, reliability.worked, reliability.total], ["runs", 10, 40]);
 });
 
+test("runs alone can show that a model is unreliable, because a failed run doesn't say it loaded", () => {
+  const [{ reliability, standing }] = rankModels({ models: [model("hangs", 10, { runs: 0, loads: [3, 0], tries: [25, 25] })] }, "higher").rows;
+  assert.equal(standing.kind, "unreliable");
+  assert.deepEqual([reliability.of, reliability.worked, reliability.total], ["runs", 0, 25]);
+});
+
 test("the Wilson lower bound is the share the count is 1.645 standard errors above", () => {
   for (const [worked, total] of [[20, 20], [19, 20], [14, 25], [990, 1000]]) {
     const share = wilsonLowerBound(worked, total);

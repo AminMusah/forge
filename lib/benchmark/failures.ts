@@ -6,7 +6,8 @@ import type { FailureCode } from "@/lib/forge-error";
  * "model": this model doesn't work on this kind of machine, which is what
  * someone choosing one wants to know. A graph over the GPU's limits and a model
  * that doesn't fit in its memory count, because reliability is shown per GPU.
- * So does a failure nobody recognised: the run still failed.
+ * So do a GPU that hung under the model and a failure nobody recognised: the run
+ * still failed.
  *
  * "circumstances": the model never got a fair try.
  *
@@ -17,6 +18,7 @@ type Verdict = "model" | "circumstances" | "elsewhere";
 
 const VERDICTS: Record<FailureCode, Verdict> = {
   "gpu-limits": "model",
+  "gpu-lost": "model",
   "no-architecture": "model",
   "bad-export": "model",
   "out-of-memory": "model",
@@ -25,6 +27,7 @@ const VERDICTS: Record<FailureCode, Verdict> = {
   unknown: "model",
 
   "no-webgpu": "circumstances",
+  "gpu-withheld": "circumstances",
   "download-failed": "circumstances",
   "unreadable-image": "circumstances",
   "no-speech": "circumstances",

@@ -74,13 +74,13 @@ test("a record no browser can produce is refused, whatever the schema says", () 
 
 test("a model's own failures are plausible, a route's are not", () => {
   const accepted = FAILURE_CODES.filter((code) => implausible(chatRun(failed("run", code))) === null);
-  assert.deepEqual(accepted, ["no-webgpu", "gpu-limits", "no-architecture", "bad-export", "out-of-memory", "runtime-trap", "output-contract", "download-failed", "unreadable-image", "no-speech", "unknown"]);
+  assert.deepEqual(accepted, ["no-webgpu", "gpu-withheld", "gpu-lost", "gpu-limits", "no-architecture", "bad-export", "out-of-memory", "runtime-trap", "output-contract", "download-failed", "unreadable-image", "no-speech", "unknown"]);
 });
 
 test("only a failure that is the model's own counts against it", () => {
   const counted = FAILURE_CODES.filter((code) => tallyOf(chatRun(failed("load", code))).loadFailures > 0);
-  assert.deepEqual(counted, ["gpu-limits", "no-architecture", "bad-export", "out-of-memory", "runtime-trap", "output-contract", "unknown"]);
-  for (const code of ["no-webgpu", "download-failed", "unreadable-image", "no-speech"]) {
+  assert.deepEqual(counted, ["gpu-lost", "gpu-limits", "no-architecture", "bad-export", "out-of-memory", "runtime-trap", "output-contract", "unknown"]);
+  for (const code of ["no-webgpu", "gpu-withheld", "download-failed", "unreadable-image", "no-speech"]) {
     assert.deepEqual(tallyOf(chatRun(failed("run", code))), tallyOf(chatRun({ outcome: { result: "stopped" } })), `${code} still adds something`);
   }
 });

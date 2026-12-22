@@ -73,16 +73,15 @@ export function wilsonLowerBound(worked: number, total: number): number {
 
 /** The weaker of its loads and its runs, because a model can load every time and then fail. */
 function reliabilityOf({ loads, loadFailures, runs, runFailures }: Measured): Reliability | null {
-  if (loadFailures === null) return null;
   const rate = (of: Reliability["of"], total: number, failures: number): Reliability => ({
     of,
     total,
     worked: total - failures,
     atLeast: wilsonLowerBound(total - failures, total),
   });
-  const loading = rate("loads", loads, loadFailures);
-  if (runFailures === null) return loading;
-  const running = rate("runs", runs, runFailures);
+  const loading = loadFailures === null ? null : rate("loads", loads, loadFailures);
+  const running = runFailures === null ? null : rate("runs", runs, runFailures);
+  if (!loading || !running) return loading ?? running;
   return running.atLeast < loading.atLeast ? running : loading;
 }
 

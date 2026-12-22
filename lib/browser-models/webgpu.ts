@@ -12,6 +12,34 @@ interface WebGPU {
   requestAdapter(options: { powerPreference: "high-performance" }): Promise<{ info?: Partial<GpuAdapter> } | null>;
 }
 
+/** Whether this browser has WebGPU at all, even when it gives no adapter. */
+export const knowsWebGPU = () => typeof navigator !== "undefined" && Boolean((navigator as { gpu?: WebGPU }).gpu);
+
+interface Device {
+  lost: Promise<{ reason: string }>;
+}
+
+/**
+ * Watches every device asked for from now on in this thread, and tells whether
+ * one went away without being destroyed on purpose. ONNX Runtime keeps its device
+ * to itself, and after a loss it can fail with an error of its own that never
+ * mentions the GPU.
+ */
+export function watchForLostDevice(): () => boolean {
+  let lost = false;
+  const adapters = (globalThis as { GPUAdapter?: { prototype: { requestDevice(...args: unknown[]): Promise<Device> } } }).GPUAdapter?.prototype;
+  if (!adapters) return () => lost;
+  const requestDevice = adapters.requestDevice;
+  adapters.requestDevice = async function (...args) {
+    const device = await requestDevice.apply(this, args);
+    void device.lost.then(({ reason }) => {
+      if (reason !== "destroyed") lost = true;
+    });
+    return device;
+  };
+  return () => lost;
+}
+
 let adapter: Promise<GpuAdapter | null> | null = null;
 
 /**

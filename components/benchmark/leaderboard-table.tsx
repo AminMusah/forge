@@ -64,7 +64,7 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
     name: "Works",
     note: "how often",
     cell: ({ reliability, model }) => {
-      if (!reliability) return <Missing>{`${model.loads} of ${ENOUGH_LOADS} loads`}</Missing>;
+      if (!reliability) return <Missing>{model.runs > model.loads ? `${model.runs} of ${ENOUGH_LOADS} runs` : `${model.loads} of ${ENOUGH_LOADS} loads`}</Missing>;
       const { worked, total, of } = reliability;
       // Rounded down: 199 of 200 is not "100%".
       return <Value count={`of ${counted(total, of === "loads" ? "load" : "run")}`}>{Math.floor((100 * worked) / total)}%</Value>;
@@ -250,7 +250,7 @@ function Legend({ task, isChat, ranking, complete }: { task: HfTask; isChat: boo
       <p>The small numbers count runs or loads. Several can come from the same computer, so treat a low count as a hint.</p>
       <p>
         Works is the share of loads that succeeded, or of runs when those fail more often. It takes {ENOUGH_LOADS}{" "}
-        loads to show. Low reliability means the counts don&apos;t yet show that the model works at least 80% of the time. Those models are listed last,
+        loads or runs to show. Low reliability means the counts don&apos;t yet show that the model works at least 80% of the time. Those models are listed last,
         without a rank.
       </p>
       <p>

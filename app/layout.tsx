@@ -66,7 +66,8 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <Toaster />
+          {/* Not at the bottom, where an error about a reply covered the Send button. */}
+          <Toaster position="top-right" />
           <HydrationGate />
           {/* App-wide so the delay group spans every tooltip in the shell —
               the composer toolbar and the sidebar share one timer. */}

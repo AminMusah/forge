@@ -9,7 +9,7 @@ import type { ModelJob, ReleaseJob, WorkerRequest, WorkerResponse } from "./prot
 import { transformers } from "./runtime";
 import type { LoadSpec } from "./spec";
 import { generationMeter, loadMeter, type LoadStats, type RunStats, type Work } from "./stats";
-import { webgpuAdapter } from "./webgpu";
+import { knowsWebGPU, watchForLostDevice, webgpuAdapter } from "./webgpu";
 
 /**
  * Runs a Hugging Face model locally, on the user's GPU. Lives in a worker
@@ -43,6 +43,8 @@ interface Loaded {
 }
 
 let loaded: Loaded | null = null;
+
+const deviceWasLost = watchForLostDevice();
 
 // Cancellation is per-request. The running generate job owns its own stopping
 // criteria; an interrupt that arrives while its job is still QUEUED lands here
@@ -87,7 +89,9 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
   // Fail fast: on WASM a 0.5B model runs at a few tokens/sec, which is
   // indistinguishable from a hang.
   if (device === "webgpu" && !(await webgpuAdapter())) {
-    throw new ForgeError("no-webgpu", "navigator.gpu.requestAdapter() returned no adapter");
+    throw knowsWebGPU()
+      ? new ForgeError("gpu-withheld", "navigator.gpu.requestAdapter() returned no adapter")
+      : new ForgeError("no-webgpu", "navigator.gpu is missing");
   }
 
   // One warm model. Swapping tasks (chat → transcribe) evicts the old one
@@ -425,7 +429,8 @@ function postFailure(id: string, error: unknown): void {
   // The copy the user sees is chosen from the code, and the patterns are
   // broad, so keep the raw trace findable.
   console.error("[browser-model]", error);
-  const { code, detail } = classify(error, "ort");
+  const failure = classify(error, "ort");
+  const { code, detail } = failure.code === "unknown" && deviceWasLost() ? new ForgeError("gpu-lost", failure.detail) : failure;
   const reusable = phase === "run" && error instanceof ForgeError;
   post({ type: "error", id, code, phase, detail, reusable, failedLoad: phase === "load" ? loadInProgress?.failed() : undefined });
 }

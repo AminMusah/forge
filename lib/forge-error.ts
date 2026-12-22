@@ -7,6 +7,10 @@
  */
 export type FailureCode =
   | "no-webgpu"
+  /** The browser has WebGPU but gives no GPU: it can't use this one, or it withholds it for a while after GPU crashes. */
+  | "gpu-withheld"
+  /** The GPU went away under a running model: the driver was reset or the browser's GPU process ended. */
+  | "gpu-lost"
   | "gpu-limits"
   | "no-architecture"
   | "bad-export"
@@ -57,6 +61,14 @@ const FAILURES: Record<FailureCode, Failure> = {
   // miss means an out-of-date browser, and on iOS every browser is WebKit.
   "no-webgpu": {
     copy: "This model needs WebGPU, which this browser doesn't support. Update your browser — on iPhone or iPad that means iOS 26 or later.",
+    quarantines: false,
+  },
+  "gpu-withheld": {
+    copy: "Your browser isn't giving Forge a GPU. If models worked here before, the GPU probably crashed: wait two minutes or restart the browser, then try again.",
+    quarantines: false,
+  },
+  "gpu-lost": {
+    copy: "The GPU stopped responding, which ended the model's run. Try again. If it keeps happening, close other heavy apps or use a smaller model.",
     quarantines: false,
   },
   "gpu-limits": {
@@ -170,6 +182,8 @@ function isWire(body: unknown): body is WireFailure {
  */
 const PATTERNS = {
   ort: [
+    // First, because what ONNX Runtime was doing when the GPU went is noise around it.
+    ["gpu-lost", /device (was|is) lost|device lost|external Instance reference no longer exists/i],
     // A valid model whose shader exceeds this GPU's per-stage storage-buffer cap.
     ["gpu-limits", /storage\s*buffers|maxStorageBuffersPerShaderStage/i],
     // The repo's config.json names no architecture, so transformers.js can't build it.
