@@ -15,14 +15,29 @@ test("classify reads ONNX Runtime's wording into a code and keeps the raw text a
   assert.equal(classify(new Error("maxStorageBuffersPerShaderStage exceeded"), "ort").code, "gpu-limits");
 });
 
+test("a download cut short is told apart from a broken model in every engine", () => {
+  const cut = [
+    "Failed to fetch",
+    "network error",
+    "NetworkError when attempting to fetch resource.",
+    "Error in input stream",
+    "Load failed",
+    'Service unavailable error occurred while trying to load file: "https://huggingface.co/x/y/resolve/main/config.json".',
+    'Error (429) occurred while trying to load file: "https://huggingface.co/x/y/resolve/main/config.json".',
+  ];
+  for (const text of cut) assert.equal(classify(new TypeError(text), "ort").code, "download-failed", text);
+  const missing = 'Could not locate file: "https://huggingface.co/x/y/resolve/main/onnx/model_q4.onnx".';
+  assert.equal(classify(new Error(missing), "ort").code, "unknown", "a file the repo doesn't have is the model's own");
+});
+
 test("a WASM trap is a runtime-trap whatever it says", () => {
   assert.equal(classify(new WebAssembly.RuntimeError("divide result unrepresentable"), "ort").code, "runtime-trap");
 });
 
 test("an unmatched failure stays unknown and shows its own text", () => {
-  const failure = classify("No speech was found in that audio.", "ort");
+  const failure = classify("Something ONNX Runtime never said before.", "ort");
   assert.equal(failure.code, "unknown");
-  assert.equal(failure.message, "No speech was found in that audio.");
+  assert.equal(failure.message, "Something ONNX Runtime never said before.");
 });
 
 test("a ForgeError passes through classify unchanged", () => {

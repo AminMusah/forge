@@ -2,8 +2,8 @@ import * as React from "react";
 import { create } from "zustand";
 
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import { DTYPES, subscribeHealth, type Dtype, type HealthReport } from "@/lib/browser-models";
-import type { FailureCode } from "@/lib/forge-error";
+import { DTYPES, subscribeJobs, type Dtype, type JobReport } from "@/lib/browser-models";
+import { quarantines, type FailureCode } from "@/lib/forge-error";
 import { defaultChatModel, defaultModels } from "@/lib/models";
 import { persisted } from "@/lib/persisted";
 import { TASKS, type HfTask } from "@/lib/tasks";
@@ -30,6 +30,8 @@ export interface Learned {
   reasoning?: true;
   /** How the model's last run in this browser ended. */
   health?: { status: "works" | "broken"; code?: FailureCode; at: string };
+  /** The benchmark was offered here once, after the model's first load. */
+  benchmarkOffered?: true;
 }
 
 interface PersistedModels {
@@ -68,9 +70,10 @@ function parseOpened(stored: unknown): OpenedModel | null {
 }
 
 function parseLearned(stored: unknown): Learned {
-  const l = (stored ?? {}) as { reasoning?: unknown; health?: { status?: unknown; code?: unknown; at?: unknown } };
+  const l = (stored ?? {}) as { reasoning?: unknown; benchmarkOffered?: unknown; health?: { status?: unknown; code?: unknown; at?: unknown } };
   const learned: Learned = {};
   if (l.reasoning === true) learned.reasoning = true;
+  if (l.benchmarkOffered === true) learned.benchmarkOffered = true;
   const h = l.health;
   if ((h?.status === "works" || h?.status === "broken") && typeof h.at === "string") {
     learned.health = { status: h.status, at: h.at, ...(typeof h.code === "string" ? { code: h.code as FailureCode } : {}) };
@@ -124,9 +127,19 @@ function learn(modelId: string, update: (learned: Learned) => Learned): void {
   useModelStore.setState((s) => ({ learned: { ...s.learned, [modelId]: update(s.learned[modelId] ?? {}) } }));
 }
 
-subscribeHealth(({ modelId, status, code }: HealthReport) => {
-  if (useModelStore.getState().learned[modelId]?.health?.status === status) return;
-  learn(modelId, (l) => ({ ...l, health: { status, ...(code ? { code } : {}), at: new Date().toISOString() } }));
+/** What a job proves about its model in this browser, if anything. */
+function healthFrom(outcome: JobReport["outcome"]): Pick<NonNullable<Learned["health"]>, "status" | "code"> | null {
+  if (outcome.result === "failed") return quarantines(outcome.code) ? { status: "broken", code: outcome.code } : null;
+  // A preload proves the model loads, not that it runs.
+  return outcome.result === "worked" && outcome.stats?.kind !== "load" ? { status: "works" } : null;
+}
+
+// Failures only a real run reveals (an ONNX Runtime trap, a graph this GPU can't
+// hold) are known to the job that hit them and nowhere else.
+subscribeJobs(({ spec: { modelId }, outcome }) => {
+  const health = healthFrom(outcome);
+  if (!health || useModelStore.getState().learned[modelId]?.health?.status === health.status) return;
+  learn(modelId, (l) => ({ ...l, health: { ...health, at: new Date().toISOString() } }));
 });
 
 export function selectModel(modelId: string): void {
@@ -152,6 +165,12 @@ export function forgetModel(modelId: string): void {
 export function markReasoning(modelId: string): void {
   if (useModelStore.getState().learned[modelId]?.reasoning) return;
   learn(modelId, (l) => ({ ...l, reasoning: true }));
+}
+
+export const benchmarkWasOffered = (modelId: string) => useModelStore.getState().learned[modelId]?.benchmarkOffered === true;
+
+export function markBenchmarkOffered(modelId: string): void {
+  if (!benchmarkWasOffered(modelId)) learn(modelId, (l) => ({ ...l, benchmarkOffered: true }));
 }
 
 export function isBroken(learned: Learned | undefined): boolean {

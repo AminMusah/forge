@@ -37,7 +37,7 @@
       }
     ],
     "sources": {
-      "lib/browser-models/worker.ts": "sha256:e71b81cdd878f9cd56efba7d8ac37733dc13667d22dee4008b7c43a1c4b8a4c4",
+      "lib/browser-models/worker.ts": "sha256:c51d21dd39aadc874baecdc6299d44ccd88ccd5cf729813832decac78a411fe3",
       "lib/tasks.ts": "sha256:0e69411e62e71460810557aae53490859cc8ba2eab3eda33297865f910fe843b"
     }
   },
@@ -46,12 +46,15 @@
     "architecture": "gen-12lp"
   },
   "checks": [
+    "benchmark.record-holds-no-text",
     "chat.stop-settles",
     "chat.stop-while-loading",
+    "chat.tokens-are-measured",
     "models.broken-is-quarantined",
+    "models.cpu-fallback-is-reported",
     "tasks.outputs-match-contract",
     "worker.recovers"
   ],
-  "head": "ff3368db6b9ac4859c3adbdb3a8225982c3ae32a",
+  "head": "a39dc0bf3a8b97367c99f595954c8024f41df270+dirty",
   "at": "2026-12-22"
 }

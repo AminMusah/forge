@@ -4,6 +4,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { useStore } from "zustand";
 
+import { RunSharingSetting } from "@/components/benchmark/run-sharing-setting";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -79,6 +80,7 @@ export function ProvidersModal() {
             allowLocal={allowLocal}
             store={useCodegenProviderStore}
           />
+          <RunSharingSetting />
         </div>
       </DialogContent>
     </Dialog>

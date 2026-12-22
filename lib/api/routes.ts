@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { runRecordSchema } from "@/lib/browser-models/run-record";
 import type { FailureCode } from "@/lib/forge-error";
 import { hfTasks, type HfTask } from "@/lib/tasks";
 
@@ -20,6 +21,8 @@ export interface RouteContract<Req, Res, Code extends FailureCode> {
   method: "GET" | "POST" | "DELETE";
   path: Path;
   request: z.ZodType<Req>;
+  /** A larger body is refused before it is parsed. Absent, the host's own limit applies. */
+  maxBytes?: number;
   response: z.ZodType<Res>;
   errors: Errors<Code>;
 }
@@ -151,6 +154,17 @@ export const routes = {
       errors: {},
     }),
   },
+  /** One run record for the community benchmark. */
+  runs: json({
+    method: "POST",
+    path: "/api/runs",
+    request: runRecordSchema,
+    // The longest record is under 1 KB.
+    maxBytes: 4096,
+    // "not-configured" is an answer, not a failure: a Forge without a benchmark store works as intended.
+    response: z.object({ result: z.enum(["stored", "not-configured"]) }),
+    errors: { "run-refused": 422, "hf-unreachable": 502, "upstream-failed": 502 },
+  }),
   chatProvider: provider("/api/chat-provider"),
   codegenProvider: provider("/api/codegen-provider"),
 };

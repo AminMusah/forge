@@ -1,29 +1,38 @@
 import type { FailureCode } from "@/lib/forge-error";
 
 import type { LoadSpec } from "./spec";
+import type { FailedLoad, RunStats } from "./stats";
 
 export type WorkerRequest =
-  | { type: "generate"; id: string; spec: LoadSpec; messages: ChatTurn[] }
-  // Audio arrives already decoded to 16kHz mono: decodeAudioData lives on
-  // AudioContext, which a worker doesn't have.
-  | { type: "transcribe"; id: string; spec: LoadSpec; audio: Float32Array }
-  // The generic primitive behind the playground: run any pipeline task and hand
-  // back the output its task's Shape promises.
-  | { type: "run"; id: string; spec: LoadSpec; input: RunInput }
-  // The command palette's tool-calling turn: one shot, decoded WITH special
-  // tokens, because the model's call is delimited by them.
-  | { type: "route"; id: string; spec: LoadSpec; messages: RouteTurn[]; tools: unknown[] }
-  // Download and compile ahead of time, so the first message streams at once.
-  | { type: "preload"; id: string; spec: LoadSpec }
-  // Drop the warm model if it is this one. The caller (removing a download)
-  // knows the model, not the task/dtype it happens to be warm under.
-  | { type: "release"; id: string; modelId: string }
+  | WorkerJob
   // Names the request it cancels: the worker is shared by chat, dictation and
   // every playground run.
-  | { type: "interrupt"; id: string }
-  // Sent once, before any job, when deviceOverride() names a device. It never
-  // does in production.
-  | { type: "configure"; device: "wasm" };
+  | { type: "interrupt"; id: string };
+
+/** Queued, and answered by exactly one of done, result or error. */
+export type WorkerJob = ModelJob | ReleaseJob;
+
+/** `earlier` is the job's load that WebGPU refused, in the worker this one replaced. */
+export type ModelJob = { id: string; spec: LoadSpec; earlier?: FailedLoad } & (
+  | { type: "generate"; messages: ChatTurn[]; exactNewTokens?: number }
+  // Audio arrives already decoded to 16kHz mono: decodeAudioData lives on
+  // AudioContext, which a worker doesn't have.
+  | { type: "transcribe"; audio: Float32Array }
+  // The generic primitive behind the playground: run any pipeline task and hand
+  // back the output its task's Shape promises.
+  | { type: "run"; input: RunInput }
+  // The command palette's tool-calling turn: one shot, decoded WITH special
+  // tokens, because the model's call is delimited by them.
+  | { type: "route"; messages: RouteTurn[]; tools: unknown[] }
+  // Download and compile ahead of time, so the first message streams at once.
+  | { type: "preload" }
+);
+
+/**
+ * Drop the warm model if it is this one. The caller (removing a download) knows
+ * the model, not the task/dtype it happens to be warm under.
+ */
+export type ReleaseJob = { type: "release"; id: string; modelId: string };
 
 /** What a generic run feeds the model. The worker arranges positional args from which of these are present. */
 export interface RunInput {
@@ -42,25 +51,18 @@ export interface RunInput {
   options?: Record<string, unknown>;
 }
 
-/**
- * Perf signals for one job. loadMs is ~0 when the model was already warm. A
- * classifier emits no tokens and a chat model has no single "run", so whichever
- * of the other two doesn't apply is 0.
- */
-export interface RunStats {
-  loadMs: number;
-  tokensPerSecond: number;
-  inferenceMs: number;
-}
-
 export type WorkerResponse =
   | { type: "progress"; id: string; text: string }
   | { type: "token"; id: string; delta: string }
-  | ({ type: "stats"; id: string } & RunStats)
+  // The Hub, or the browser's cache of it, gave the worker a file of this job's
+  // model. The worker asks without credentials, so the model is public.
+  | { type: "served"; id: string }
+  | { type: "stats"; id: string; stats: RunStats }
   | { type: "done"; id: string }
   | { type: "result"; id: string; data: unknown }
   // The main thread turns this back into a ForgeError and picks the copy.
-  | { type: "error"; id: string; code: FailureCode; phase: "load" | "run"; detail: string };
+  // `reusable` says whether this worker can take another job (see postFailure() in worker.ts).
+  | { type: "error"; id: string; code: FailureCode; phase: "load" | "run"; detail: string; reusable: boolean; failedLoad?: FailedLoad };
 
 export interface ChatTurn {
   role: "user" | "assistant";

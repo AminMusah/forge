@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ThinkingOrb } from "thinking-orbs";
 
 import { Button } from "@/components/ui/button";
+import { BenchmarkOffer } from "@/components/benchmark/benchmark-offer";
 import { ChatInput } from "@/components/chat/chat-input";
 import { CodeBlock } from "@/components/chat/code-block";
 import { useChatMessages, useChatStore } from "@/hooks/use-chat-store";
@@ -76,7 +77,11 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   const [wallMessage, setWallMessage] = React.useState<string | null>(null);
 
   const { onOpen } = useModal();
-  const perf = useModelPerfStore((s) => (model ? s.stats[model.id] : undefined));
+  const { loadMs, inferenceMs } = useModelPerfStore((s) => (model ? s.stats[model.id] : undefined)) ?? {};
+  const perf = [
+    loadMs !== undefined && `loaded ${(loadMs / 1000).toFixed(1)}s`,
+    inferenceMs !== undefined && `last run ${Math.round(inferenceMs)}ms`,
+  ].filter(Boolean);
   const hasCodegenProvider = useCodegenProviderStore((s) => s.hasProvider);
   const hasToken = useTokenStore((s) => s.hasToken);
   // Self-healing: saving a codegen connection OR an HF token changes the
@@ -272,12 +277,8 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               ))}
             {/* What the model costs on THIS machine. Only appears once it has
                 actually run — the playground's own UI decides when that is. */}
-            {perf && (perf.loadMs > 0 || perf.inferenceMs > 0) && (
-              <span className="ml-auto text-xs text-muted-foreground">
-                {perf.loadMs > 0 && `loaded ${(perf.loadMs / 1000).toFixed(1)}s`}
-                {perf.loadMs > 0 && perf.inferenceMs > 0 && " · "}
-                {perf.inferenceMs > 0 && `last run ${Math.round(perf.inferenceMs)}ms`}
-              </span>
+            {perf.length > 0 && (
+              <span className="ml-auto text-xs text-muted-foreground">{perf.join(" · ")}</span>
             )}
             {/* View the generated TSX itself — copy it, hand it to someone, or
                 just see what the model wrote when a playground misbehaves. */}
@@ -287,7 +288,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               className={cn(
                 "rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40",
                 // Only claim the spacer when the perf readout hasn't.
-                !(perf && (perf.loadMs > 0 || perf.inferenceMs > 0)) && "ml-auto"
+                perf.length === 0 && "ml-auto"
               )}
             >
               {showCode ? "Preview" : "Code"}
@@ -385,6 +386,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
       </div>
 
       <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-stack-md">
+        <BenchmarkOffer modelId={modelId} />
         {/* The same composer chat uses — its model chip (with live tok/s), voice
             input and grow-with-content textarea, rather than a bare one-liner.
             Attachments stay off: a modify instruction has nothing to attach to. */}

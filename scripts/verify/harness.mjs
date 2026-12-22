@@ -160,7 +160,12 @@ export function isAlive(pid) {
 export function killTree(pid) {
   if (!isAlive(pid)) return;
   if (process.platform === "win32") {
-    execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    try {
+      execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    } catch (error) {
+      // It also fails when a child exited while it was walking the tree.
+      if (isAlive(pid)) throw error;
+    }
     return;
   }
   try {
@@ -240,7 +245,8 @@ export async function build(reason) {
 }
 
 function serverEnv() {
-  const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
+  // A developer's .env.local can name a real benchmark store, and no check may write to it. Next keeps a variable that is set, even to nothing.
+  const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1", NEXT_PUBLIC_CONVEX_URL: "", BENCHMARK_WRITE_SECRET: "" };
   delete env.NODE_ENV;
   return env;
 }

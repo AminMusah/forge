@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Box, Plus, Search, Sparkles } from "reicon-react";
+import { Box, ChartBar, Plus, Search, Sparkles } from "reicon-react";
 
 import { CollapsibleMenuGroup } from "@/components/sidebar/collapsible-menu-group";
 import {
@@ -19,7 +19,7 @@ import { useCommandPaletteStore } from "@/hooks/use-command-palette-store";
 /** Model sources; custom and uploaded models will join Hugging Face here. */
 const modelSources = [{ name: "Hugging Face", url: "/models" }];
 
-export function NavMain() {
+export function NavMain({ benchmark }: { benchmark: boolean }) {
   const pathname = usePathname();
   const { onOpen } = useModal();
   const openCommand = useCommandPaletteStore((state) => state.open);
@@ -72,6 +72,14 @@ export function NavMain() {
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
         </CollapsibleMenuGroup>
+        {benchmark && (
+          <SidebarMenuItem>
+            <SidebarMenuButton render={<Link href="/benchmark" />} isActive={pathname === "/benchmark"}>
+              <ChartBar />
+              <span>Benchmark</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )}
       </SidebarMenu>
     </SidebarGroup>
   );

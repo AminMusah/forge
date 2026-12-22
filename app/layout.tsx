@@ -3,6 +3,8 @@ import { Geist, Geist_Mono, Raleway } from "next/font/google";
 import "./globals.css";
 import { policy } from "@/lib/deployment/server";
 import { cn } from "@/lib/utils";
+import { leaderboardUrl, runStoreAttributes } from "@/lib/benchmark/store";
+import { RunSharingNotice } from "@/components/benchmark/run-sharing-notice";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { ModalProvider } from "@/components/modals/modal-provider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -42,6 +44,7 @@ export default function RootLayout({
     <html
       lang="en"
       {...policy.pageAttributes}
+      {...runStoreAttributes()}
       suppressHydrationWarning
       className={cn(
         "h-full",
@@ -72,13 +75,14 @@ export default function RootLayout({
           <TooltipProvider>
             <SidebarProvider>
               <ModalProvider />
-              <AppSidebar />
+              <AppSidebar benchmark={leaderboardUrl() !== null} />
               <div className="h-svh overflow-hidden lg:p-stack-xs pl-0 w-full">
                 <div className="lg:border lg:rounded-lg overflow-hidden flex flex-col items-center justify-start bg-background h-full w-full">
                   <header className="w-full flex items-center gap-2 border-b px-4 h-10 shrink-0">
                     <SidebarTrigger />
                   </header>
-                  <div className="overflow-auto w-full h-[calc(100svh-40px)] lg:h-[calc(100svh-56px)]">
+                  <RunSharingNotice />
+                  <div className="overflow-auto w-full min-h-0 flex-1">
                     {children}
                   </div>
                 </div>

@@ -1,46 +1,34 @@
 import { create } from "zustand";
 
+import type { RunStats } from "@/lib/browser-models";
+
 /**
- * Live performance signals for browser (WebGPU) models, keyed by model id — how
- * long the cold load took and how fast it generates. Not persisted: these are
- * measured on this device this session, so a stored number would just be a stale
- * guess about different hardware. Written by the browser chat transport, read by
- * the model chip.
+ * What a browser model last measured on this device, keyed by model id. Not
+ * persisted: a stored number would just be a stale guess about different
+ * hardware. Absent means not measured yet. Written by whatever runs the model,
+ * read by the model chip and the playground.
  */
-export interface ModelStats {
-  /** Cold-load/compile time in ms (0 when the model was already warm). */
-  loadMs: number;
-  /** Generation rate. 0 for pipeline tasks, which emit no tokens. */
-  tokensPerSecond: number;
-  /** Wall time of the last pipeline run. 0 for streamed generation. */
-  inferenceMs: number;
+export interface ModelPerf {
+  loadMs?: number;
+  decodeTokensPerSecond?: number;
+  inferenceMs?: number;
 }
 
 interface ModelPerfStore {
-  stats: Record<string, ModelStats>;
-  setStats: (modelId: string, stats: ModelStats) => void;
+  stats: Record<string, ModelPerf>;
+  setStats: (modelId: string, stats: RunStats) => void;
 }
 
 export const useModelPerfStore = create<ModelPerfStore>((set) => ({
   stats: {},
-  setStats: (modelId, next) =>
-    set((state) => ({
-      stats: {
-        ...state.stats,
-        [modelId]: {
-          // Zero means "not applicable to this run", never "it was instant" — so
-          // a reported 0 keeps whatever was last measured rather than erasing it.
-          // That's what keeps the cold-load time on screen once a model is warm.
-          loadMs: next.loadMs > 0 ? next.loadMs : state.stats[modelId]?.loadMs ?? 0,
-          tokensPerSecond:
-            next.tokensPerSecond > 0
-              ? next.tokensPerSecond
-              : state.stats[modelId]?.tokensPerSecond ?? 0,
-          inferenceMs:
-            next.inferenceMs > 0
-              ? next.inferenceMs
-              : state.stats[modelId]?.inferenceMs ?? 0,
-        },
-      },
-    })),
+  setStats: (modelId, run) =>
+    set((state) => {
+      // A run on a warm model measures no load, and a one-token reply no rate, so
+      // the last real number stays on screen.
+      const perf = { ...state.stats[modelId] };
+      if (run.load.source !== "memory") perf.loadMs = run.load.ms;
+      if (run.kind === "inference") perf.inferenceMs = run.inferenceMs;
+      if (run.kind === "generation" && run.decodeTokensPerSecond !== null) perf.decodeTokensPerSecond = run.decodeTokensPerSecond;
+      return { stats: { ...state.stats, [modelId]: perf } };
+    }),
 }));
