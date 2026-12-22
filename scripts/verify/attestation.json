@@ -37,7 +37,7 @@
       }
     ],
     "sources": {
-      "lib/browser-models/worker.ts": "sha256:9de92751f9b38fa9d2d53158bf5da93b251efac3ddef8e40a841047b7071aa3e",
+      "lib/browser-models/worker.ts": "sha256:a486ab99b0f2fa9e9e9313438af7bca9e2ffc51490c46eb4ab17c49928b96662",
       "lib/tasks.ts": "sha256:0e69411e62e71460810557aae53490859cc8ba2eab3eda33297865f910fe843b"
     }
   },
@@ -48,6 +48,7 @@
   "checks": [
     "benchmark.record-holds-no-text",
     "benchmark.standard-chat",
+    "chat.long-prompt-can-stop",
     "chat.stop-settles",
     "chat.stop-while-loading",
     "chat.survives-a-lost-gpu",
@@ -57,6 +58,6 @@
     "tasks.outputs-match-contract",
     "worker.recovers"
   ],
-  "head": "8a9d2b8b0e64e7e6a61a93ed1ed3d7177d6a9ffb",
+  "head": "bdc9aa8bba1eae7567945ba87c5390d3d66503fb",
   "at": "2026-12-22"
 }
