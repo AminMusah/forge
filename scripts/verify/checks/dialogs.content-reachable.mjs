@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { SCREENS, cutOffIn, seedDialogs } from "../dialogs.mjs";
+import { BENCHMARK_STATES, SCREENS, cutOffIn, seedDialogs } from "../dialogs.mjs";
 
 export const id = "dialogs.content-reachable";
 export const feature = "layout";
@@ -14,12 +14,13 @@ export const files = [
   "app/globals.css",
   "scripts/verify/dialogs.mjs",
   "scripts/verify/layout.mjs",
+  "scripts/verify/stand-in-model.mjs",
 ];
 export const asserts =
-  "On a phone (390x844), on one with a short screen (390x480) and on one held sideways (844x390), every row, field and button of the Providers, rename, delete, remove-model and command dialogs can be brought fully on screen; so can the search dialog's on the tall one";
-export const timeoutMs = 300_000;
+  "On a phone (390x844), on one with a short screen (390x480) and on one held sideways (844x390), every row, field and button of the Providers, rename, delete, remove-model and command dialogs, and of the benchmark dialog in each of its states, can be brought fully on screen; so can the search dialog's on the tall one";
+export const timeoutMs = 480_000;
 
-const EVERY_SCREEN = ["Providers", "Rename chat", "Delete chat", "Remove downloaded model", "Command palette"];
+const EVERY_SCREEN = ["Providers", "Rename chat", "Delete chat", "Remove downloaded model", "Command palette", ...BENCHMARK_STATES];
 
 export async function run(ctx) {
   await seedDialogs(ctx.page, ctx.context);

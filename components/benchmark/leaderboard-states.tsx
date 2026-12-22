@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 
+import { Stack } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useModal } from "@/hooks/use-modal-store";
@@ -13,10 +14,10 @@ import { taskLabel, type HfTask } from "@/lib/tasks";
 
 function Message({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="flex flex-col items-start gap-2 rounded-lg border border-dashed p-4">
+    <section className="flex flex-col items-start gap-stack-xs rounded-lg border border-dashed p-stack-md">
       <h2 className="text-sm font-medium">{title}</h2>
       <p className="text-sm text-muted-foreground">{children}</p>
-      {actions && <div className="flex flex-wrap gap-2 pt-1">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-stack-xs pt-stack-2xs">{actions}</div>}
     </section>
   );
 }
@@ -39,12 +40,12 @@ export function NoStore() {
 
 export function Loading({ offline }: { offline: boolean }) {
   return (
-    <div className="flex flex-col gap-2">
+    <Stack gap="xs">
       <p role="status" className="text-sm text-muted-foreground">
         {offline ? "Can't reach the benchmark store. Trying again." : "Loading results…"}
       </p>
       {!offline && Array.from({ length: 4 }, (_, row) => <Skeleton key={row} aria-hidden className="h-12 w-full" />)}
-    </div>
+    </Stack>
   );
 }
 

@@ -33,7 +33,7 @@ function Notice() {
   return (
     <section
       aria-label="Sharing benchmark results"
-      className="flex flex-col gap-2 border-b bg-muted/40 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4"
+      className="flex flex-col gap-stack-xs border-b bg-muted/40 px-4 py-stack-xs sm:flex-row sm:items-center sm:gap-x-4"
     >
       <p className="text-xs text-muted-foreground">
         <span className="font-medium text-foreground">Forge shares how models run with a community benchmark.</span>{" "}

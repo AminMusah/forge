@@ -97,7 +97,7 @@ function Explorer({ initialTask }: { initialTask: HfTask }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-stack-xs">
         <Picker label="Task" value={task} onChange={setTask} options={TASKS.map((value) => ({ value, label: taskLabel(value) }))} />
         <Picker
           label="GPU group"

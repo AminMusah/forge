@@ -22,7 +22,7 @@ function Offer({ model }: { model: Model }) {
   React.useEffect(() => markBenchmarkOffered(model.id), [model.id]);
 
   return (
-    <section aria-label="Benchmark offer" className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2">
+    <section aria-label="Benchmark offer" className="mb-stack-xs flex flex-wrap items-center gap-stack-xs rounded-lg border border-dashed px-3 py-stack-xs">
       <p className="min-w-0 flex-1 basis-56 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{model.name} is loaded.</span> See how fast it runs on this device.
       </p>

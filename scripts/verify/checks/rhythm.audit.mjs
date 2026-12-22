@@ -1,21 +1,30 @@
 import assert from "node:assert/strict";
 
+import { SECRET, liveStore, startBuild } from "../benchmark-server.mjs";
 import { importApp } from "../harness.mjs";
 import { stubHubSearch } from "../hub-search.mjs";
 import { pretendWebGPU, seedBrowser, settle } from "../layout.mjs";
 import { curatedPlaygroundModels, playgroundChat } from "../playground.mjs";
 import { SCALE, appSpacing, classLiterals, groupSpacing, measureSpacing, onScale } from "../rhythm.mjs";
+import { chatRun } from "../run-record.mjs";
 
 export const id = "rhythm.audit";
 export const feature = "layout";
 export const layer = "ci";
 export const mode = "hosted";
 export const guards = ["de05c3c7af1a17cc52b26d68ac7a043540a71d84"];
-export const files = ["app/**", "components/**", "scripts/verify/rhythm.mjs", "scripts/verify/layout.mjs", "scripts/verify/hub-search.mjs", "scripts/verify/playground.mjs"];
-export const asserts = `On the landing page, model search, downloaded models, a chat, a playground and a share link, at 1280 and 390 px, every vertical margin, padding and row gap above 4 px that Forge sets is on the spacing scale (${SCALE.join(", ")} px)`;
+export const files = ["app/**", "components/**", "scripts/verify/rhythm.mjs", "scripts/verify/layout.mjs", "scripts/verify/hub-search.mjs", "scripts/verify/playground.mjs", "scripts/verify/benchmark-server.mjs", "scripts/verify/run-record.mjs"];
+export const asserts = `On the landing page, model search, downloaded models, a chat, a playground, a share link and the benchmark with results, without any and without a store, at 1280 and 390 px, every vertical margin, padding and row gap above 4 px that Forge sets is on the spacing scale (${SCALE.join(", ")} px)`;
 export const timeoutMs = 300_000;
 
 const WIDTHS = [1280, 390];
+const STORE_URL = "https://verify-only-store.convex.cloud";
+/** Ranked, unranked and unreliable, on the adapter pretendWebGPU() names. */
+const RECORDS = [
+  ...Array(6).fill({ modelId: "org/ranked", origin: { kind: "standard", workload: "chat-v1" }, work: { newTokens: 128 } }),
+  { modelId: "org/one-run" },
+  ...Array(25).fill({ modelId: "org/breaks", outcome: { result: "failed", phase: "load", code: "out-of-memory" } }),
+].map((fields) => chatRun({ ...fields, gpu: { vendor: null, architecture: null } }));
 
 const REPLY = `Two of them fit.
 
@@ -81,6 +90,32 @@ export async function run({ page, context, stub, evidence }) {
     share: { url: "/p?task=object-detection&model=Xenova/detr-resnet-50", ready: page.getByText("This share link is broken or incomplete.") },
   };
 
+  const spacings = await spacingOn(page, evidence, views);
+  // Judged before the benchmark, which the commit this guards against doesn't have.
+  assertOnScale(spacings);
+
+  const store = await liveStore(context, STORE_URL);
+  await store.write(RECORDS);
+  const server = await startBuild({ env: { NEXT_PUBLIC_CONVEX_URL: STORE_URL, BENCHMARK_WRITE_SECRET: SECRET }, hubURL: STORE_URL });
+  try {
+    const benchmark = {
+      "benchmark-no-store": { url: "/benchmark", ready: page.getByRole("heading", { name: "No results here" }) },
+      "benchmark-results": { url: `${server.baseURL}/benchmark`, ready: page.getByText("Low reliability").first() },
+      "benchmark-empty": { url: `${server.baseURL}/benchmark?task=object-detection`, ready: page.getByRole("heading", { name: /^No Object Detection results/ }) },
+    };
+    spacings.push(...(await spacingOn(page, evidence, benchmark)));
+  } finally {
+    server.stop();
+  }
+
+  const groups = groupSpacing(spacings);
+  const values = Object.groupBy(groups, (g) => g.px);
+  evidence.note("values", Object.fromEntries(Object.entries(values).map(([px, of]) => [px, { places: of.length, elements: of.reduce((n, g) => n + g.elements, 0), onScale: onScale(Number(px)) }])));
+  evidence.note("spacing", groups);
+  assertOnScale(spacings);
+}
+
+async function spacingOn(page, evidence, views) {
   const literals = classLiterals();
   const spacings = [];
   for (const [name, { url, ready }] of Object.entries(views)) {
@@ -96,14 +131,11 @@ export async function run({ page, context, stub, evidence }) {
       spacings.push(...found);
     }
   }
+  return spacings;
+}
 
-  const groups = groupSpacing(spacings);
-  const offScale = groups.filter((g) => !onScale(g.px));
-  const values = Object.groupBy(groups, (g) => g.px);
-  evidence.note("values", Object.fromEntries(Object.entries(values).map(([px, of]) => [px, { places: of.length, elements: of.reduce((n, g) => n + g.elements, 0), onScale: onScale(Number(px)) }])));
-  evidence.note("offScale", offScale);
-  evidence.note("spacing", groups);
-
+function assertOnScale(spacings) {
+  const offScale = groupSpacing(spacings).filter((g) => !onScale(g.px));
   const lines = offScale.map((g) => `${g.at} ${g.utility} = ${g.px}px (${g.properties.join(", ")}) on ${g.elements} <${g.element}> in ${g.views.join(", ")}; first: ${g.example}`);
   assert.equal(offScale.length, 0, `${offScale.length} places set vertical spacing off the scale (${SCALE.join(", ")} px):\n${lines.join("\n")}`);
 }

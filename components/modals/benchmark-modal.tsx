@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { Stack } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { closeBenchmarkOffer } from "@/hooks/use-benchmark-offer-store";
@@ -27,7 +28,9 @@ export function BenchmarkModal() {
       // A stray click beside the dialog would throw away a minute of work.
       disablePointerDismissal
     >
-      <DialogContent>{type === "benchmark" && model && <Benchmark key={model.id} model={model} onClose={onClose} />}</DialogContent>
+      <DialogContent className="max-h-[85vh] grid-rows-[auto_1fr_auto] overflow-hidden">
+        {type === "benchmark" && model && <Benchmark key={model.id} model={model} onClose={onClose} />}
+      </DialogContent>
     </Dialog>
   );
 }
@@ -83,14 +86,18 @@ function Benchmark({ model, onClose }: { model: Model; onClose: () => void }) {
         <DialogDescription>{model.name}</DialogDescription>
       </DialogHeader>
 
-      {view.at === "offer" && <Plan model={model} work={work} />}
-      {view.at === "running" && <Progress step={view.step} detail={view.detail} work={work} />}
-      {view.at === "result" && <Result result={view.result} work={work} />}
-      {view.at === "stopped" && (
-        <p ref={takeFocus} tabIndex={-1} className="outline-none">
-          {view.why}
-        </p>
-      )}
+      {/* On a short screen this scrolls and the buttons stay. */}
+      <div className="min-w-0 overflow-y-auto">
+        {view.at === "offer" && <Plan model={model} work={work} />}
+        {view.at === "running" && <Progress step={view.step} detail={view.detail} work={work} />}
+        {view.at === "result" && <Result result={view.result} work={work} />}
+        {view.at === "stopped" && (
+          // A runtime's error can hold a path or a name too long for any line.
+          <p ref={takeFocus} tabIndex={-1} className="wrap-anywhere outline-none">
+            {view.why}
+          </p>
+        )}
+      </div>
 
       <DialogFooter>
         {view.at === "running" ? (
@@ -132,7 +139,7 @@ function Plan({ model, work }: { model: Model; work: StandardWork }) {
   const estimate = estimateMs(work, perf);
 
   return (
-    <div className="flex flex-col gap-2">
+    <Stack gap="xs">
       <p>
         Forge runs the model on {sampleOf(work)} once to warm up, then {work.measured} more times
         {work.workload === "chat-v1" && `, writing ${work.newTokens} tokens each time`}. You get the median.
@@ -148,7 +155,7 @@ function Plan({ model, work }: { model: Model; work: StandardWork }) {
           ? "The result is shared with the community benchmark: the model, its speed, your GPU family, browser engine and operating system family. No identifier."
           : "The result is not shared. It stays on this device."}
       </p>
-    </div>
+    </Stack>
   );
 }
 
@@ -162,7 +169,7 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
   const label = step.kind === "load" ? "Getting the model ready" : step.kind === "warm-up" ? "Warming up" : `Measured run ${step.run} of ${step.of}`;
 
   return (
-    <div className="flex flex-col gap-2">
+    <Stack gap="xs">
       <div className="flex items-center gap-2">
         <p role="status" ref={takeFocus} tabIndex={-1} className="font-medium outline-none">
           {label}
@@ -183,7 +190,7 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
       </div>
       {/* Not announced: a download reports every percent. */}
       <p className="text-muted-foreground">{(step.kind === "load" && detail) || "Keep this tab in front. Cancel records nothing."}</p>
-    </div>
+    </Stack>
   );
 }
 
@@ -200,11 +207,11 @@ function Result({ result: { measured, device, gpu, shared }, work }: { result: B
         ];
 
   return (
-    <div className="flex flex-col gap-3">
+    <Stack gap="sm">
       <p ref={takeFocus} tabIndex={-1} className="font-medium outline-none">
         Median of {work.measured} runs on {sampleOf(work)}
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg border bg-card p-3">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-stack-xs rounded-lg border bg-card p-stack-sm">
         {rows.map(([name, value]) => (
           <React.Fragment key={name}>
             <dt className="text-muted-foreground">{name}</dt>
@@ -219,7 +226,7 @@ function Result({ result: { measured, device, gpu, shared }, work }: { result: B
           <Shared shared={shared} />
         </React.Suspense>
       </p>
-    </div>
+    </Stack>
   );
 }
 

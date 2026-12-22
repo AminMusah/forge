@@ -138,10 +138,10 @@ function ModelRows({
   return (
     <>
       <tr className="align-top @3xl:border-b">
-        <td className="py-3 pr-2">
+        <td className="py-stack-sm pr-2">
           <Rank {...row} />
         </td>
-        <th scope="row" className="py-3 pr-4 font-normal">
+        <th scope="row" className="py-stack-sm pr-4 font-normal">
           <span className="block font-medium wrap-anywhere">{measured.modelId}</span>
           <span className="block text-xs text-muted-foreground">
             {dtype} · {measured.device === "webgpu" ? "WebGPU" : "CPU"} · <DownloadSize model={model} dtype={dtype} />
@@ -152,16 +152,16 @@ function ModelRows({
             </span>
           )}
         </th>
-        <td className="py-3 @3xl:pr-4">{speed.cell(row)}</td>
+        <td className="py-stack-sm @3xl:pr-4">{speed.cell(row)}</td>
         {others.map((column) => (
-          <td key={column.name} className={`${WIDE} py-3 pr-4`}>
+          <td key={column.name} className={`${WIDE} py-stack-sm pr-4`}>
             {column.cell(row)}
           </td>
         ))}
-        <td className={`${WIDE} py-3`}>{open}</td>
+        <td className={`${WIDE} py-stack-sm`}>{open}</td>
       </tr>
       <tr className="border-b @3xl:hidden">
-        <td colSpan={3} className="pb-3">
+        <td colSpan={3} className="pb-stack-sm">
           <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1">
             {others.map((column) => (
               <React.Fragment key={column.name}>
@@ -172,7 +172,7 @@ function ModelRows({
               </React.Fragment>
             ))}
           </dl>
-          <div className="pt-2">{open}</div>
+          <div className="pt-stack-xs">{open}</div>
         </td>
       </tr>
     </>
@@ -187,7 +187,7 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
   const canOpen = useHasWebGPU() !== false;
 
   return (
-    <div className="@container flex flex-col gap-6">
+    <div className="@container flex flex-col gap-stack-lg">
       {!canOpen && <p className="text-sm text-muted-foreground">This browser has no WebGPU, so you can&apos;t open these models here.</p>}
       <table className="w-full text-left text-sm">
         <caption className="sr-only">
@@ -195,19 +195,19 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
         </caption>
         <thead className="border-b text-xs text-muted-foreground">
           <tr className="align-bottom">
-            <th scope="col" className="w-16 pr-2 pb-2 font-medium">
+            <th scope="col" className="w-16 pr-2 pb-stack-xs font-medium">
               Rank
             </th>
-            <th scope="col" className="pr-4 pb-2 font-medium">
+            <th scope="col" className="pr-4 pb-stack-xs font-medium">
               Model
             </th>
             {[speed, ...others].map((column) => (
-              <th key={column.name} scope="col" className={column === speed ? "w-28 pb-2 font-medium @3xl:w-auto @3xl:pr-4" : `${WIDE} pr-4 pb-2 font-medium`}>
+              <th key={column.name} scope="col" className={column === speed ? "w-28 pb-stack-xs font-medium @3xl:w-auto @3xl:pr-4" : `${WIDE} pr-4 pb-stack-xs font-medium`}>
                 <span className="block text-foreground">{column.name}</span>
                 <span className="block font-normal">{column.note}</span>
               </th>
             ))}
-            <th scope="col" className={`${WIDE} pb-2`}>
+            <th scope="col" className={`${WIDE} pb-stack-xs`}>
               <span className="sr-only">Open</span>
             </th>
           </tr>
@@ -233,7 +233,7 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
 function Legend({ task, isChat, ranking, complete }: { task: HfTask; isChat: boolean; ranking: ReturnType<typeof rankModels>; complete: boolean }) {
   const { transformers, workload, outdated } = ranking;
   return (
-    <section aria-labelledby="how-to-read" className="flex max-w-3xl flex-col gap-2 text-sm text-muted-foreground">
+    <section aria-labelledby="how-to-read" className="flex max-w-3xl flex-col gap-stack-xs text-sm text-muted-foreground">
       <h2 id="how-to-read" className="font-medium text-foreground">
         How to read this
       </h2>
