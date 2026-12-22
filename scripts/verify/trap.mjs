@@ -141,11 +141,49 @@ export function channelRepoFiles({ labels = { 0: "red", 1: "green", 2: "blue" },
   return { ...files, "config.json": JSON.stringify({ ...JSON.parse(files["config.json"]), id2label: labels }), "onnx/model_quantized.onnx": modelProto(graph, 0) };
 }
 
+/** A stubbed Hub model whose session refuses its input when it runs: an ordinary error, not a trap. */
+export const REFUSING_MODEL = { ...TRAP_MODEL, id: "verify-fixtures/segformer-refuses-input", name: "Refusing Segmenter" };
+
+/** pixel_values -> logits, through a Reshape into fewer values than any image has. */
+export function refusingRepoFiles() {
+  const shape = Buffer.alloc(32);
+  [1, 3, 7, 7].forEach((size, i) => shape.writeBigInt64LE(BigInt(size), 8 * i));
+  const graph = [
+    ...node(["pixel_values", "small"], ["logits"], "Reshape"),
+    ...str(2, "refusing-segmenter"),
+    ...bytes(5, [...str(8, "small"), ...int(1, 4), ...int(2, INT64), ...bytes(9, [...shape])]),
+    ...PIXELS,
+    ...bytes(12, valueInfo("logits", FLOAT, ["batch", 3, "rows", "columns"])),
+  ];
+  return { ...trapRepoFiles(), "onnx/model_quantized.onnx": modelProto(graph, 0) };
+}
+
+/** A speech model that hears `caption` in every recording, as Whisper hears "[BLANK_AUDIO]" in silence. */
+export function captioningRepoFiles(caption) {
+  const logits = Buffer.alloc(8);
+  logits.writeFloatLE(1, 0);
+  const graph = [
+    ...node(["heard"], ["logits"], "Identity"),
+    ...str(2, "captioner"),
+    ...bytes(5, [...str(8, "heard"), ...[1, 1, 2].flatMap((size) => int(1, size)), ...int(2, FLOAT), ...bytes(9, [...logits])]),
+    ...bytes(11, valueInfo("input_values", FLOAT, ["batch", "samples"])),
+    ...bytes(12, valueInfo("logits", FLOAT, [1, 1, 2])),
+  ];
+  return {
+    "config.json": JSON.stringify({ architectures: ["Wav2Vec2ForCTC"], model_type: "wav2vec2", vocab_size: 2 }),
+    "preprocessor_config.json": JSON.stringify({ feature_extractor_type: "Wav2Vec2FeatureExtractor", processor_class: "Wav2Vec2Processor", do_normalize: true, sampling_rate: 16_000 }),
+    "tokenizer_config.json": JSON.stringify({ tokenizer_class: "PreTrainedTokenizerFast", unk_token: "<unk>" }),
+    "tokenizer.json": JSON.stringify({ version: "1.0", added_tokens: [], normalizer: null, pre_tokenizer: null, post_processor: null, decoder: null, model: { type: "WordLevel", vocab: { [caption]: 0, "<unk>": 1 }, unk_token: "<unk>" } }),
+    "onnx/model_quantized.onnx": modelProto(graph, 0),
+  };
+}
+
 /** Serves the trap model's repo in place of the Hub. */
 export const stubTrapRepo = (stub) => stubHubRepo(stub, TRAP_MODEL.id, trapRepoFiles());
 
 export const TRAP_CHAT = playgroundChat(TRAP_MODEL, "trap");
 export const CHANNEL_CHAT = playgroundChat(CHANNEL_MODEL, "channels");
+export const REFUSING_CHAT = playgroundChat(REFUSING_MODEL, "refusing");
 
 /**
  * Writes v1 stores once: the curated models plus `opened`, one the user opened,
