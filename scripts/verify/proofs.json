@@ -273,7 +273,7 @@
     ]
   },
   "models.persisted-catalog": {
-    "module": "sha256:d70c2c0e9eca2ba491c397b798c503a8edc734544eff4dec8fefac3c1245bd40",
+    "module": "sha256:1030b42838aebc6828152db460f6776dbeb8984b1c79aa897b8fa887cf347980",
     "proofs": [
       {
         "guard": "69f7771dddcd164dd1be1ef33750c539dbb35ce6",
@@ -281,8 +281,8 @@
         "redOnParent": true,
         "failure": "the landing card shows \"Image Segmentation SegFormer B0 (local) Segments images (an old copy) 4MB download\", not lib/models.ts's description \"Labels every pixel in a scene · runs on your GPU\"",
         "greenOnHead": true,
-        "head": "645e1e8dbee1ed4883a8d25f479cf4c1e11a2b34",
-        "at": "2026-12-20"
+        "head": "61ef9b468989300b280baada7c55b80f105026e8",
+        "at": "2026-12-22"
       }
     ]
   },
