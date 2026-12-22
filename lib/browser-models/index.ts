@@ -19,10 +19,12 @@ export {
   preload,
   route,
   run,
-  subscribeHealth,
+  subscribeJobs,
+  subscribeUse,
   transcribe,
-  type HealthReport,
+  type JobReport,
   type Run,
 } from "./client";
-export type { ChatTurn, RouteTurn, RunInput, RunStats } from "./protocol";
-export { hasWebGPU, webgpuAdapter, type GpuAdapter } from "./webgpu";
+export type { ChatTurn, RouteTurn, RunInput } from "./protocol";
+export type { Device, GenerationStats, InferenceStats, LoadStats, RunStats } from "./stats";
+export { webgpuAdapter, type GpuAdapter } from "./webgpu";

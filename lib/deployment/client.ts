@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { isLocalBaseURL } from "@/lib/connection";
 import { ForgeError, classify } from "@/lib/forge-error";
 
-import { LOCAL_ENDPOINTS_ATTRIBUTE } from "./page-policy";
+import { LOCAL_ENDPOINTS_ATTRIBUTE, RUN_STORE_ATTRIBUTE } from "./page-policy";
 
 /**
  * Whether a localhost endpoint works from this page. Both halves are needed.
@@ -24,6 +24,9 @@ const never = () => () => {};
 export function useLocalEndpoints(): boolean {
   return useSyncExternalStore(never, localEndpointsWork, () => false);
 }
+
+/** Whether the server this page came from stores run records. Browser only. */
+export const serverStoresRuns = (): boolean => document.documentElement.hasAttribute(RUN_STORE_ATTRIBUTE);
 
 /**
  * A model on the user's own localhost endpoint, called straight from the page:

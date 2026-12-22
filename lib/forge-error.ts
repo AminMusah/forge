@@ -7,6 +7,10 @@
  */
 export type FailureCode =
   | "no-webgpu"
+  /** The browser has WebGPU but gives no GPU: it can't use this one, or it withholds it for a while after GPU crashes. */
+  | "gpu-withheld"
+  /** The GPU went away under a running model: the driver was reset or the browser's GPU process ended. */
+  | "gpu-lost"
   | "gpu-limits"
   | "no-architecture"
   | "bad-export"
@@ -14,6 +18,12 @@ export type FailureCode =
   | "runtime-trap"
   /** A run's output broke its task's Shape in lib/tasks.ts. */
   | "output-contract"
+  /** The Hub, or the CDN with ONNX Runtime, stopped answering while a model loaded. */
+  | "download-failed"
+  /** The user's image isn't one this browser can decode. */
+  | "unreadable-image"
+  /** Transcription ran and heard nobody speak. */
+  | "no-speech"
   /** A response without Forge's marker: a CDN, firewall or proxy answered, not a Forge route. */
   | "edge-rejected"
   /** The request never got an answer: offline, DNS, a dropped connection. */
@@ -35,6 +45,8 @@ export type FailureCode =
   | "local-when-hosted"
   | "local-unreachable"
   | "model-not-installed"
+  /** A run record that no browser could have measured, or whose model isn't public. */
+  | "run-refused"
   | "unknown";
 
 interface Failure {
@@ -49,6 +61,14 @@ const FAILURES: Record<FailureCode, Failure> = {
   // miss means an out-of-date browser, and on iOS every browser is WebKit.
   "no-webgpu": {
     copy: "This model needs WebGPU, which this browser doesn't support. Update your browser — on iPhone or iPad that means iOS 26 or later.",
+    quarantines: false,
+  },
+  "gpu-withheld": {
+    copy: "Your browser isn't giving Forge a GPU. If models worked here before, the GPU probably crashed: wait two minutes or restart the browser, then try again.",
+    quarantines: false,
+  },
+  "gpu-lost": {
+    copy: "The GPU stopped responding, which ended the model's run. Try again. If it keeps happening, close other heavy apps or use a smaller model.",
     quarantines: false,
   },
   "gpu-limits": {
@@ -71,6 +91,15 @@ const FAILURES: Record<FailureCode, Failure> = {
   "runtime-trap": { quarantines: true },
   // The task's adapter, not the model, is what broke the contract.
   "output-contract": { quarantines: false },
+  "download-failed": {
+    copy: "The model's download was interrupted. Check your connection and try again.",
+    quarantines: false,
+  },
+  "unreadable-image": { copy: "That image couldn't be read. Try a JPEG, PNG or WebP.", quarantines: false },
+  "no-speech": {
+    copy: "No speech was heard in that audio. Check your microphone, or try a clearer recording.",
+    quarantines: false,
+  },
   "edge-rejected": {
     copy: "The request was refused before it reached Forge. Try again in a moment.",
     quarantines: false,
@@ -97,8 +126,11 @@ const FAILURES: Record<FailureCode, Failure> = {
     copy: "That model isn't installed on your local server. Pull it (for Ollama, `ollama pull <model id>`) or pick another from the list.",
     quarantines: false,
   },
+  "run-refused": { quarantines: false },
   unknown: { quarantines: false },
 };
+
+export const FAILURE_CODES = Object.keys(FAILURES) as [FailureCode, ...FailureCode[]];
 
 export function failureMessage(code: FailureCode, detail: string): string {
   return FAILURES[code].copy ?? detail;
@@ -150,6 +182,8 @@ function isWire(body: unknown): body is WireFailure {
  */
 const PATTERNS = {
   ort: [
+    // First, because what ONNX Runtime was doing when the GPU went is noise around it.
+    ["gpu-lost", /device (was|is) lost|device lost|external Instance reference no longer exists/i],
     // A valid model whose shader exceeds this GPU's per-stage storage-buffer cap.
     ["gpu-limits", /storage\s*buffers|maxStorageBuffersPerShaderStage/i],
     // The repo's config.json names no architecture, so transformers.js can't build it.
@@ -157,6 +191,11 @@ const PATTERNS = {
     // A malformed ONNX export, or a graph WebGPU's provider can't place.
     ["bad-export", /can't create a session|invalid model|InitializeStateFromModelFileGraphProto|Subgraph output/i],
     ["out-of-memory", /out of memory|OOM|failed to allocate/i],
+    // What fetch and a body cut off half way say in each engine, then transformers.js on a busy or broken Hub.
+    [
+      "download-failed",
+      /failed to fetch|network ?error|load failed|error in input stream|(timeout|server error|gateway|unavailable) error occurred while trying to load|Error \((429|5\d\d)\) occurred while trying to load/i,
+    ],
   ],
   // An OpenAI-compatible server on the user's machine (Ollama), called from the browser.
   "local-endpoint": [

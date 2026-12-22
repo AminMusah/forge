@@ -1,5 +1,6 @@
 import { importApp } from "./harness.mjs";
 import { outOfReach, pretendWebGPU, seedBrowser, settle } from "./layout.mjs";
+import { standInModel, steerModel } from "./stand-in-model.mjs";
 
 /** `short` is a phone with its keyboard up, `landscape` a phone on its side. */
 export const SCREENS = {
@@ -15,6 +16,7 @@ export async function seedDialogs(page, context) {
   const { defaultModels } = await importApp("lib/models.ts");
   const chatModel = defaultModels.find((m) => m.task === "text-generation" && m.runtime === "browser");
   await pretendWebGPU(context);
+  await standInModel(context);
   await seedBrowser(page, {
     chats: Array.from({ length: 30 }, (_, i) => ({
       id: `verify-${i}`,
@@ -41,7 +43,22 @@ async function chooseChatOption(page, option) {
   await page.getByRole("menuitem", { name: option }).click();
 }
 
-/** How a user opens each dialog, by the dialog's title. */
+const BENCHMARK = "Benchmark on my device";
+
+async function openBenchmark(page) {
+  await page.goto("/c/verify-0");
+  await page.locator("form").getByRole("button", { name: /\(local\)/ }).click();
+  await page.getByRole("menuitem", { name: BENCHMARK }).click();
+}
+
+async function startBenchmark(page, plays, shows) {
+  await openBenchmark(page);
+  await steerModel(page, "play", plays);
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("dialog").getByText(shows).waitFor();
+}
+
+/** How a user opens each dialog, by the dialog's title. `title, state` is one that looks different as it goes. */
 const OPEN = {
   Providers: (page) => clickInSidebar(page, "Providers"),
   "Rename chat": (page) => chooseChatOption(page, "Rename"),
@@ -52,16 +69,22 @@ const OPEN = {
   },
   "Search chats": (page) => clickInSidebar(page, "Search chats"),
   "Command palette": (page) => clickInSidebar(page, /^Command/),
+  [`${BENCHMARK}, plan`]: openBenchmark,
+  [`${BENCHMARK}, running`]: (page) => startBenchmark(page, "hangs", "Warming up"),
+  [`${BENCHMARK}, result`]: (page) => startBenchmark(page, "works", "Median of 3 runs"),
+  [`${BENCHMARK}, stopped`]: (page) => startBenchmark(page, "fails", "failed to call"),
 };
+
+export const BENCHMARK_STATES = Object.keys(OPEN).filter((title) => title.startsWith(BENCHMARK));
 
 /** Opens the dialog on that screen and returns what a user can't reach in it, as sentences. */
 export async function cutOffIn({ page, evidence }, title, screen) {
   await page.setViewportSize(SCREENS[screen]);
   await OPEN[title](page);
-  const dialog = page.getByRole("dialog", { name: title });
+  const dialog = page.getByRole("dialog", { name: title.split(", ")[0] });
   await dialog.waitFor();
   await settle(page);
-  const label = `${title.toLowerCase().replaceAll(" ", "-")}-${screen}`;
+  const label = `${title.toLowerCase().replaceAll(/\W+/g, "-")}-${screen}`;
   await evidence.screenshot(label);
   const { targets, problems } = await outOfReach(dialog);
   if (!targets) throw new Error(`the ${title} dialog has no text or controls, so nothing was checked`);

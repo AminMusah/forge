@@ -3,12 +3,13 @@ import type { InterruptableStoppingCriteria, ProgressInfo, TextGenerationPipelin
 
 import { ForgeError, classify } from "@/lib/forge-error";
 import { checkShape } from "@/lib/output-shape";
-import { TASKS, playgroundContract, taskSpec } from "@/lib/tasks";
+import { TASKS, playgroundContract } from "@/lib/tasks";
 
-import type { WorkerRequest, WorkerResponse } from "./protocol";
+import type { ModelJob, ReleaseJob, WorkerRequest, WorkerResponse } from "./protocol";
 import { transformers } from "./runtime";
 import type { LoadSpec } from "./spec";
-import { webgpuAdapter } from "./webgpu";
+import { generationMeter, loadMeter, type LoadStats, type RunStats, type Work } from "./stats";
+import { knowsWebGPU, watchForLostDevice, webgpuAdapter } from "./webgpu";
 
 /**
  * Runs a Hugging Face model locally, on the user's GPU. Lives in a worker
@@ -33,13 +34,17 @@ type GenericPipe = {
   dispose(): Promise<void>;
 };
 
-let loaded: GenericPipe | null = null;
-let loadedKey: string | null = null;
-// The model id of the warm model, stored rather than parsed out of loadedKey:
-// release() matches on the model alone (the caller doesn't know the task/dtype),
-// and a string split of `${task}:${modelId}:${dtype}` is a trap waiting for the
-// first id with a colon in it.
-let loadedModelId: string | null = null;
+/** The warm model. */
+interface Loaded {
+  key: string;
+  modelId: string;
+  pipe: GenericPipe;
+  hasRun: boolean;
+}
+
+let loaded: Loaded | null = null;
+
+const deviceWasLost = watchForLostDevice();
 
 // Cancellation is per-request. The running generate job owns its own stopping
 // criteria; an interrupt that arrives while its job is still QUEUED lands here
@@ -50,45 +55,73 @@ const interruptedIds = new Set<string>();
 
 const post = (message: WorkerResponse) => self.postMessage(message);
 
-let device: "webgpu" | "wasm" = "webgpu";
-
 // Jobs run one at a time, so this says which step the current job's failure
-// came from. A failed load has already evicted the warm model, so the client
-// starts a fresh worker rather than reuse this one.
+// came from.
 let phase: "load" | "run" = "run";
+let loadInProgress: ReturnType<typeof loadMeter> | null = null;
 
-async function load({ task, modelId, dtype }: LoadSpec, id: string): Promise<GenericPipe> {
-  const key = JSON.stringify([task, modelId, dtype]);
-  if (loaded && loadedKey === key) return loaded;
+type Job<T extends ModelJob["type"]> = Extract<ModelJob, { type: T }>;
+
+/** A job's model, and `stats()` to report what the job did with it. */
+interface Ready {
+  pipe: GenericPipe;
+  stats(work: Work): RunStats;
+}
+
+function ready(model: Loaded, { dtype, device }: LoadSpec, load: LoadStats): Ready {
+  return {
+    pipe: model.pipe,
+    stats(work) {
+      if (work.kind === "load") return { load, device, dtype, ...work };
+      const firstRun = !model.hasRun;
+      model.hasRun = true;
+      return { load, device, dtype, firstRun, ...work };
+    },
+  };
+}
+
+async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
+  const { task, modelId, dtype, device } = spec;
+  const key = JSON.stringify([task, modelId, dtype, device]);
+  if (loaded?.key === key) return ready(loaded, spec, { source: "memory" });
   phase = "load";
 
   // Fail fast: on WASM a 0.5B model runs at a few tokens/sec, which is
   // indistinguishable from a hang.
   if (device === "webgpu" && !(await webgpuAdapter())) {
-    throw new ForgeError("no-webgpu", "navigator.gpu.requestAdapter() returned no adapter");
+    throw knowsWebGPU()
+      ? new ForgeError("gpu-withheld", "navigator.gpu.requestAdapter() returned no adapter")
+      : new ForgeError("no-webgpu", "navigator.gpu is missing");
   }
 
   // One warm model. Swapping tasks (chat → transcribe) evicts the old one
   // explicitly — holding both would double the GPU memory for no benefit, since
   // the user is doing one or the other.
   if (loaded) {
-    await loaded.dispose();
+    await loaded.pipe.dispose();
     loaded = null;
-    loadedKey = null;
-    loadedModelId = null;
   }
 
-  post({ type: "progress", id, text: "Loading model…" });
+  post({ type: "progress", id, text: earlier ? "WebGPU couldn't run this model — using CPU…" : "Loading model…" });
 
+  const { pipeline, env } = await transformers();
+  const meter = loadMeter(earlier);
+  loadInProgress = meter;
   let lastPercent = -1;
+  let served = false;
 
   const options = {
     device,
     dtype,
     progress_callback: (event: ProgressInfo) => {
       if (event.status === "ready") {
-        post({ type: "progress", id, text: "Preparing model (WebGPU)…" });
+        post({ type: "progress", id, text: `Preparing model (${device === "webgpu" ? "WebGPU" : "CPU"})…` });
         return;
+      }
+      if (event.status === "done") {
+        meter.fileReady();
+        if (!served) post({ type: "served", id });
+        served = true;
       }
       // The library sizes every file before it downloads any, so this total is
       // complete from the first event. Summing the per-file events instead counts
@@ -104,38 +137,35 @@ async function load({ task, modelId, dtype }: LoadSpec, id: string): Promise<Gen
     },
   };
 
-  const { pipeline } = await transformers();
+  // The library's events look the same for a cached file and a downloaded one, so
+  // watch what it fetches. Its one-byte range requests only size files.
+  const libraryFetch = env.fetch;
+  const hub = new URL(env.remoteHost).origin;
+  env.fetch = async (input, init) => {
+    const response = await libraryFetch(input, init);
+    if (response.ok && !new Headers(init?.headers).has("range")) {
+      meter.fetched(new URL(input).origin === hub ? "model" : "runtime");
+    }
+    return response;
+  };
+
   // `pipeline()` is typed with a literal-union first arg; an HfTask isn't
   // narrowed to it, so cast. The string is a real task name either way.
-  const create = (device: "webgpu" | "wasm") =>
-    pipeline(task as "object-detection", modelId, { ...options, device });
   let pipe;
   try {
-    pipe = await create(device);
-  } catch (error) {
-    if (device !== "webgpu" || taskSpec(task).surface !== "playground") throw error;
-    // Some valid graphs can't be placed on the WebGPU provider: RT-DETR-style
-    // detectors fail in ORT's partitioner ("Provider type for Cast node … is
-    // not set"). Unlike chat, a one-shot playground model is fine on CPU, so
-    // retry there rather than calling a working model broken. Weights are cached
-    // by now, so the retry doesn't download again.
-    if (classify(error, "ort").code !== "bad-export") throw error;
-    console.warn("[browser-model] WebGPU session failed, retrying on WASM", error);
-    post({ type: "progress", id, text: "WebGPU couldn't run this model — using CPU…" });
-    pipe = await create("wasm");
+    pipe = await pipeline(task as "object-detection", modelId, options);
+  } finally {
+    env.fetch = libraryFetch;
   }
-  loaded = pipe as unknown as GenericPipe;
-  loadedKey = key;
-  loadedModelId = modelId;
+  const loadStats = meter.stats();
+  loaded = { key, modelId, pipe: pipe as unknown as GenericPipe, hasRun: false };
   phase = "run";
-  return loaded;
+  return ready(loaded, spec, loadStats);
 }
 
-async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }>) {
+async function transcribe(request: Job<"transcribe">) {
   const { id, spec, audio } = request;
-  const loadStart = performance.now();
-  const pipe = await load(spec, id);
-  const loadMs = performance.now() - loadStart;
+  const { pipe, stats } = await load(request);
   // Dictation and the ASR playground transcribe the same way.
   const { runDefaults, adaptOutput } = TASKS["automatic-speech-recognition"].playground;
 
@@ -144,10 +174,10 @@ async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }
   const inferStart = performance.now();
   const output = await pipe(audio, runDefaults);
   const inferenceMs = performance.now() - inferStart;
-  post({ type: "stats", id, loadMs, tokensPerSecond: 0, inferenceMs });
 
   const transcript = adaptOutput(output).text;
-  if (!transcript) throw new Error("No speech was found in that audio.");
+  if (!transcript) throw new ForgeError("no-speech");
+  post({ type: "stats", id, stats: stats({ kind: "inference", inferenceMs }) });
 
   // One shot, not a stream — Whisper yields the whole transcript at once. The
   // transport still presents it as a stream, so everything downstream is blind
@@ -162,19 +192,21 @@ async function transcribe(request: Extract<WorkerRequest, { type: "transcribe" }
  * task's contract in lib/tasks.ts; decoding the input and calling the pipe is
  * uniform.
  */
-async function run(request: Extract<WorkerRequest, { type: "run" }>) {
+async function run(request: Job<"run">) {
   const { id, spec, input } = request;
   const contract = playgroundContract(spec.task);
-  const loadStart = performance.now();
-  const pipe = await load(spec, id);
-  const loadMs = performance.now() - loadStart;
+  const { pipe, stats } = await load(request);
 
   post({ type: "progress", id, text: "Running…" });
 
   // RawImage handles a data URL in-worker (no main-thread decode). Audio was
   // decoded to samples by the bridge. Text passes straight through.
   const { RawImage } = await transformers();
-  const image = input.image ? await RawImage.fromURL(input.image) : undefined;
+  const image = input.image
+    ? await RawImage.fromURL(input.image).catch((error: unknown) => {
+        throw new ForgeError("unreadable-image", String(error));
+      })
+    : undefined;
   const primary = input.audioSamples ?? image ?? input.text;
   const text = input.text;
 
@@ -217,7 +249,7 @@ async function run(request: Extract<WorkerRequest, { type: "run" }>) {
     );
   }
 
-  post({ type: "stats", id, loadMs, tokensPerSecond: 0, inferenceMs });
+  post({ type: "stats", id, stats: stats({ kind: "inference", inferenceMs }) });
   post({ type: "result", id, data });
 }
 
@@ -228,8 +260,8 @@ async function run(request: Extract<WorkerRequest, { type: "run" }>) {
 const CHATML_FALLBACK =
   "{% for message in messages %}{{'<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>' + '\\n'}}{% endfor %}{% if add_generation_prompt %}{{'<|im_start|>assistant\\n'}}{% endif %}";
 
-async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
-  const { id, spec, messages } = request;
+async function generate(request: Job<"generate">) {
+  const { id, spec, messages, exactNewTokens } = request;
   const { InterruptableStoppingCriteria, TextStreamer } = await transformers();
 
   // Interrupted before it ever dequeued. Still answer `done`: the client listens
@@ -246,9 +278,8 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
   running = { id, stopper };
 
   try {
-    const loadStart = performance.now();
-    const model = (await load(spec, id)) as unknown as TextGenerationPipeline;
-    const loadMs = performance.now() - loadStart;
+    const { pipe, stats } = await load(request);
+    const model = pipe as unknown as TextGenerationPipeline;
     // Stopping criteria run after a step, so an already stopped reply would still cost its prompt and a token.
     if (stopper.interrupted) {
       post({ type: "done", id });
@@ -262,21 +293,20 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
       tokenizer.chat_template = CHATML_FALLBACK;
     }
 
-    // Time generation from the FIRST token (excluding load) so tokens/sec is the
-    // steady-state rate, not diluted by the cold-start compile.
-    let genStart = 0;
-    let tokens = 0;
-
-    // The pipeline applies the tokenizer's own chat template to this.
-    const streamer = new TextStreamer(model.tokenizer, {
+    // Counts ids, not the text callbacks below: a callback can carry several
+    // ids, and an id that shows no text gets none.
+    class MeteredStreamer extends TextStreamer {
+      override put(ids: bigint[][]) {
+        meter.put(ids);
+        super.put(ids);
+      }
+    }
+    const meter = generationMeter();
+    const streamer = new MeteredStreamer(model.tokenizer, {
       skip_prompt: true,
       skip_special_tokens: true,
       callback_function: (delta: string) => {
-        if (delta) {
-          if (genStart === 0) genStart = performance.now();
-          tokens++;
-          post({ type: "token", id, delta });
-        }
+        if (delta) post({ type: "token", id, delta });
       },
     });
 
@@ -284,27 +314,17 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
     // tokenizer's own chat template already establishes the assistant role.
     // Greedy decoding makes a small model loop, so sample — with a
     // repetition penalty — using the settings Qwen itself recommends.
-    await model(messages, {
-      max_new_tokens: 512,
-      do_sample: true,
-      temperature: 0.7,
-      top_p: 0.8,
-      top_k: 20,
-      repetition_penalty: 1.1,
-      streamer,
-      stopping_criteria: stopper,
-    });
+    const decoding =
+      exactNewTokens === undefined
+        ? { max_new_tokens: 512, do_sample: true, temperature: 0.7, top_p: 0.8, top_k: 20, repetition_penalty: 1.1 }
+        : // The penalty is spelled out because a model's own generation_config can set one.
+          { min_new_tokens: exactNewTokens, max_new_tokens: exactNewTokens, do_sample: false, repetition_penalty: 1 };
 
-    const genMs = genStart > 0 ? performance.now() - genStart : 0;
-    post({
-      type: "stats",
-      id,
-      loadMs,
-      tokensPerSecond: genMs > 0 ? (tokens / genMs) * 1000 : 0,
-      // Streamed generation has no single "run" to time — the rate above is the
-      // meaningful figure.
-      inferenceMs: 0,
-    });
+    // The pipeline applies the tokenizer's own chat template to the messages.
+    await model(messages, { ...decoding, streamer, stopping_criteria: stopper });
+
+    const work = meter.stats();
+    if (work) post({ type: "stats", id, stats: stats(work) });
     post({ type: "done", id });
   } finally {
     running = null;
@@ -319,9 +339,10 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
  * the main thread to parse. Parsing lives there, not here, so the call DSL can be
  * iterated on without touching the worker.
  */
-async function route(request: Extract<WorkerRequest, { type: "route" }>) {
+async function route(request: Job<"route">) {
   const { id, spec, messages, tools } = request;
-  const pipe = (await load(spec, id)) as unknown as TextGenerationPipeline;
+  const { pipe: warm, stats } = await load(request);
+  const pipe = warm as unknown as TextGenerationPipeline;
 
   post({ type: "progress", id, text: "Interpreting…" });
 
@@ -346,11 +367,13 @@ async function route(request: Extract<WorkerRequest, { type: "route" }>) {
 
   // Greedy: a routed command wants the single call the model is most sure of, not
   // sampled variety.
+  const inferStart = performance.now();
   const output = await model.generate({
     ...inputs,
     max_new_tokens: 256,
     do_sample: false,
   });
+  const inferenceMs = performance.now() - inferStart;
 
   // Keep special tokens: the call is fenced by <start_function_call> /
   // <end_function_call> and its string args by <escape>. Strip them and there is
@@ -361,6 +384,7 @@ async function route(request: Extract<WorkerRequest, { type: "route" }>) {
     tokenizer.batch_decode(output, { skip_special_tokens: false })[0] ?? "";
   const turn = raw.split("<start_of_turn>model").pop() ?? "";
 
+  post({ type: "stats", id, stats: stats({ kind: "inference", inferenceMs }) });
   post({ type: "result", id, data: turn });
 }
 
@@ -378,26 +402,43 @@ async function route(request: Extract<WorkerRequest, { type: "route" }>) {
  * dispose() racing a running generation would pull the weights out from under
  * it, which is the hazard the queue exists to prevent.
  */
-async function release(request: Extract<WorkerRequest, { type: "release" }>) {
+async function release(request: ReleaseJob) {
   const { id, modelId } = request;
-  if (loaded && loadedModelId === modelId) {
-    await loaded.dispose();
+  if (loaded?.modelId === modelId) {
+    await loaded.pipe.dispose();
     loaded = null;
-    loadedKey = null;
-    loadedModelId = null;
   }
   post({ type: "done", id });
+}
+
+async function preload(request: Job<"preload">) {
+  const { id } = request;
+  const { stats } = await load(request);
+  post({ type: "stats", id, stats: stats({ kind: "load" }) });
+  post({ type: "done", id });
+}
+
+/**
+ * transformers.js 4.2.0 chains every session run on one promise, as it chains
+ * creating them (backends/onnx.js), so after one run rejects all later ones in
+ * this worker reject with the same error. A trap also corrupts ONNX Runtime, and
+ * a failed load has already evicted the warm model. Only a failure Forge itself
+ * found, with the model loaded, leaves something worth keeping.
+ */
+function postFailure(id: string, error: unknown): void {
+  // The copy the user sees is chosen from the code, and the patterns are
+  // broad, so keep the raw trace findable.
+  console.error("[browser-model]", error);
+  const failure = classify(error, "ort");
+  const { code, detail } = failure.code === "unknown" && deviceWasLost() ? new ForgeError("gpu-lost", failure.detail) : failure;
+  const reusable = phase === "run" && error instanceof ForgeError;
+  post({ type: "error", id, code, phase, detail, reusable, failedLoad: phase === "load" ? loadInProgress?.failed() : undefined });
 }
 
 let queue: Promise<void> = Promise.resolve();
 
 self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
   const request = event.data;
-
-  if (request.type === "configure") {
-    device = request.device;
-    return;
-  }
 
   // Not queued: interrupting is what UNBLOCKS the running job, so it must not
   // wait behind it.
@@ -413,11 +454,11 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
 
   queue = queue.then(async () => {
     phase = "run";
+    loadInProgress = null;
     try {
       switch (request.type) {
         case "preload":
-          await load(request.spec, request.id);
-          post({ type: "done", id: request.id });
+          await preload(request);
           break;
         case "release":
           await release(request);
@@ -436,11 +477,7 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
           break;
       }
     } catch (error) {
-      // The copy the user sees is chosen from the code, and the patterns are
-      // broad, so keep the raw trace findable.
-      console.error("[browser-model]", error);
-      const { code, detail } = classify(error, "ort");
-      post({ type: "error", id: request.id, code, phase, detail });
+      postFailure(request.id, error);
     }
   });
 });

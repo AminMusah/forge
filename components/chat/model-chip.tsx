@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Box, Check, ChevronExpandY, Sparkles } from "reicon-react";
+import { Box, Check, ChevronExpandY, Gauge3, Sparkles } from "reicon-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,8 +15,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
+import { useModal } from "@/hooks/use-modal-store";
 import { selectModel, useCatalog, useSelectedModel } from "@/hooks/use-model-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
+import { canBenchmark } from "@/lib/benchmark/workloads";
+import { useHasWebGPU } from "@/lib/client-env";
 import { rebindConversation } from "@/lib/conversation";
 import type { HfTask } from "@/lib/tasks";
 import { selectTransport } from "@/lib/transport-kind";
@@ -62,8 +65,14 @@ export function ModelChip({ task }: ModelChipProps) {
   const router = useRouter();
   const pathname = usePathname();
   const selectedModel = useSelectedModel();
+  const { onOpen } = useModal();
+  const benchmarkable = useHasWebGPU() !== false && canBenchmark(selectedModel);
   // Live perf for the active browser model, if it's generated at least once.
-  const stats = useModelPerfStore((state) => state.stats[selectedModel.id]);
+  const { loadMs, decodeTokensPerSecond } = useModelPerfStore((state) => state.stats[selectedModel.id]) ?? {};
+  const perf = [
+    loadMs !== undefined && `${(loadMs / 1000).toFixed(1)}s`,
+    decodeTokensPerSecond !== undefined && `${Math.round(decodeTokensPerSecond)} tok/s`,
+  ].filter(Boolean);
 
   // Includes the BYO-chat model (when a chat connection is set) alongside the
   // catalog, filtered to the open chat's task.
@@ -99,11 +108,8 @@ export function ModelChip({ task }: ModelChipProps) {
       >
         <Sparkles className="size-3.5" />
         <span className="max-w-44 truncate">{selectedModel.name}</span>
-        {stats && (
-          <span className="hidden shrink-0 text-muted-foreground sm:inline">
-            {stats.loadMs > 0 && `${(stats.loadMs / 1000).toFixed(1)}s · `}
-            {Math.round(stats.tokensPerSecond)} tok/s
-          </span>
+        {perf.length > 0 && (
+          <span className="hidden shrink-0 text-muted-foreground sm:inline">{perf.join(" · ")}</span>
         )}
         <ChevronExpandY className="size-3.5" />
       </DropdownMenuTrigger>
@@ -133,6 +139,12 @@ export function ModelChip({ task }: ModelChipProps) {
           </React.Fragment>
         ))}
         <DropdownMenuSeparator />
+        {benchmarkable && (
+          <DropdownMenuItem onClick={() => onOpen("benchmark", { model: selectedModel })}>
+            <Gauge3 className="text-muted-foreground" />
+            <span>Benchmark on my device</span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={() => router.push("/models")}>
           <Box className="text-muted-foreground" />
           <span>Browse models…</span>

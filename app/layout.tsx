@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Raleway } from "next/font/google";
 import "./globals.css";
 import { policy } from "@/lib/deployment/server";
 import { cn } from "@/lib/utils";
+import { RunSharingNotice } from "@/components/benchmark/run-sharing-notice";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { ModalProvider } from "@/components/modals/modal-provider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -65,20 +66,22 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <Toaster />
+          {/* Not at the bottom, where an error about a reply covered the Send button. */}
+          <Toaster position="top-right" />
           <HydrationGate />
           {/* App-wide so the delay group spans every tooltip in the shell —
               the composer toolbar and the sidebar share one timer. */}
           <TooltipProvider>
             <SidebarProvider>
               <ModalProvider />
-              <AppSidebar />
+              <AppSidebar benchmark={policy.leaderboardUrl !== null} />
               <div className="h-svh overflow-hidden lg:p-stack-xs pl-0 w-full">
                 <div className="lg:border lg:rounded-lg overflow-hidden flex flex-col items-center justify-start bg-background h-full w-full">
                   <header className="w-full flex items-center gap-2 border-b px-4 h-10 shrink-0">
                     <SidebarTrigger />
                   </header>
-                  <div className="overflow-auto w-full h-[calc(100svh-40px)] lg:h-[calc(100svh-56px)]">
+                  <RunSharingNotice />
+                  <div className="overflow-auto w-full min-h-0 flex-1">
                     {children}
                   </div>
                 </div>

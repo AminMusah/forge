@@ -61,10 +61,22 @@ export function verifyWorktrees() {
     .filter((dir) => dir.toLowerCase().startsWith(prefix));
 }
 
+/** What the harness itself imports. Loading any check loads them all, so a commit from before one of these needs it too. */
+const HARNESS_PACKAGES = ["playwright-core", "convex", "convex-test"];
+
+/** Links the packages a worktree's own install lacks from this checkout. */
+export function linkHarnessPackages(dir) {
+  for (const name of HARNESS_PACKAGES) {
+    const link = path.join(dir, "node_modules", name);
+    if (!fs.existsSync(link)) fs.symlinkSync(fs.realpathSync(path.join(ROOT, "node_modules", name)), link, "junction");
+  }
+}
+
 export function removeWorktree(dir) {
-  // The playwright-core link points into this checkout's store; unlink it so removal never follows it.
-  const link = path.join(dir, "node_modules", "playwright-core");
-  if (fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) {
+  // The links point into this checkout's store; unlink them so removal never follows one.
+  for (const name of HARNESS_PACKAGES) {
+    const link = path.join(dir, "node_modules", name);
+    if (!fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) continue;
     try {
       fs.unlinkSync(link);
     } catch {
@@ -160,7 +172,12 @@ export function isAlive(pid) {
 export function killTree(pid) {
   if (!isAlive(pid)) return;
   if (process.platform === "win32") {
-    execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    try {
+      execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    } catch (error) {
+      // It also fails when a child exited while it was walking the tree.
+      if (isAlive(pid)) throw error;
+    }
     return;
   }
   try {
@@ -240,7 +257,8 @@ export async function build(reason) {
 }
 
 function serverEnv() {
-  const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
+  // A developer's .env.local can name a real benchmark store, and no check may write to it. Next keeps a variable that is set, even to nothing.
+  const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1", NEXT_PUBLIC_CONVEX_URL: "", BENCHMARK_WRITE_SECRET: "" };
   delete env.NODE_ENV;
   return env;
 }

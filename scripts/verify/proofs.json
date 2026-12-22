@@ -23,7 +23,7 @@
     ]
   },
   "api.own-failures-carry-marker": {
-    "module": "sha256:d95a29652914b7c1b353f9555bc4cefb1f972a8184de1210fa5f915ea1d131f7",
+    "module": "sha256:70736a94b2bdd00bae596dc646e6bbf1caa7c2e32792273fbdb22b7d69171e7c",
     "proofs": [
       {
         "guard": "6b85c110e437f2a32f0a95465642b7927a762022",
@@ -31,8 +31,8 @@
         "redOnParent": true,
         "failure": "these failures from our own routes read as edge rejections, because they lack {forge: 1, code}",
         "greenOnHead": true,
-        "head": "41f7cb65f413a522f76db959f92092a1d5317155",
-        "at": "2026-12-21"
+        "head": "b0f7b622556fafa8a2d91b4159ca132ff6a5020a",
+        "at": "2026-12-22"
       }
     ]
   },
@@ -45,7 +45,7 @@
         "redOnParent": true,
         "failure": "the chat shows the file's contents as if the user had typed them",
         "greenOnHead": true,
-        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "head": "b0f7b622556fafa8a2d91b4159ca132ff6a5020a",
         "at": "2026-12-22"
       }
     ]
@@ -60,6 +60,20 @@
         "failure": "the endpoint had sent the first words, but the reply showed none of them until it ended, in a chat switched to another model and in one opened by its URL",
         "greenOnHead": true,
         "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "chat.silence-is-not-a-failed-model": {
+    "module": "sha256:8e879c90618a1531e53744d524ee6515d05a5b7d2fcd1d846e5047949c233e02",
+    "proofs": [
+      {
+        "guard": "445c7dbe81c1e55ffae3ceec4792f527ddc56910",
+        "parent": "a2f105e1e6f3100f6cc0ae0ef8eadf1c307fdef6",
+        "redOnParent": true,
+        "failure": "silence is told apart from a model that failed",
+        "greenOnHead": true,
+        "head": "a39dc0bf3a8b97367c99f595954c8024f41df270+dirty",
         "at": "2026-12-22"
       }
     ]
@@ -101,6 +115,20 @@
       }
     ]
   },
+  "chat.survives-a-lost-gpu": {
+    "module": "sha256:e614093e0376a53124fd285a1d8908ffb81e4db9ddbbdfe577d984e7ff5d0a33",
+    "proofs": [
+      {
+        "guard": "105ef75211e3c7837d8633bcea2120dda4e5631d",
+        "parent": "67f3ff3b16ae229d3bf6748924f742ee402aa8f7",
+        "redOnParent": true,
+        "failure": "gpu-lost: the chat says []",
+        "greenOnHead": true,
+        "head": "ed3d2f2728a5be496735efc06593c76077f612d6",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "chat.switch-mid-reply": {
     "module": "sha256:6cbfdd616de8063a5b37b3634bfbb25b7ba1a4ba85f9f45fa1c50a791cd9fb42",
     "proofs": [
@@ -116,7 +144,7 @@
     ]
   },
   "dialogs.content-reachable": {
-    "module": "sha256:adace45671702adf787fa8a303a29c2994e2cac5b513f903b6df03879ca7f0c5",
+    "module": "sha256:a7a0eee308c0d9609a5e4ca1e099065c321c1016c7889fe298591ad02ac9e032",
     "proofs": [
       {
         "guard": "7c13150a0dff07c7492505a2f683cf087aabe2d0",
@@ -124,7 +152,7 @@
         "redOnParent": true,
         "failure": "Providers at 390x480: h2 \"Providers\": its top edge stays 136px outside the screen",
         "greenOnHead": true,
-        "head": "c848372ae1d1145ed68ef2b4e76d68a01de5db8a",
+        "head": "b0f7b622556fafa8a2d91b4159ca132ff6a5020a",
         "at": "2026-12-22"
       }
     ]
@@ -272,6 +300,20 @@
       }
     ]
   },
+  "models.cpu-fallback-is-reported": {
+    "module": "sha256:f47f6e4d2bd35a56a6cc60fa1d5c294aeee53a9894133fc5040bf71394804a41",
+    "proofs": [
+      {
+        "guard": "04ab8eb0c95b13d258cd094676824be43c2183fe",
+        "parent": "67c02b234fadefb982669aec8cf3c3e12ac98699",
+        "redOnParent": true,
+        "failure": "refused run: forge.run rejected: This model couldn't be loaded — its ONNX file looks broken (a bad export). Try a different model for this task.",
+        "greenOnHead": true,
+        "head": "a767aff1279e6bb268cba802c452c47d4fab7a02",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "models.load-progress": {
     "module": "sha256:04a84b18664841e009d1adbaaebec8dbe5d1e8bba2125a39021ab73881d30e9e",
     "proofs": [
@@ -371,7 +413,7 @@
     ]
   },
   "rhythm.audit": {
-    "module": "sha256:ac0333ded46bab28abf9746c4ef52cc63c73c707406de9928a797876305b6749",
+    "module": "sha256:d94b88581379c8874608118b51e10c4307a3c1f7d3778e5f885f902406625cb5",
     "proofs": [
       {
         "guard": "de05c3c7af1a17cc52b26d68ac7a043540a71d84",
@@ -379,7 +421,7 @@
         "redOnParent": true,
         "failure": "4 places set vertical spacing off the scale (8, 12, 16, 24, 32, 40 px):",
         "greenOnHead": true,
-        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "head": "b0f7b622556fafa8a2d91b4159ca132ff6a5020a",
         "at": "2026-12-22"
       }
     ]
@@ -418,6 +460,20 @@
         "greenOnHead": true,
         "head": "7d55f5feb9ef29215e6656f7004369d90ed72f44",
         "at": "2026-12-20"
+      }
+    ]
+  },
+  "worker.survives-a-failed-run": {
+    "module": "sha256:66f3505ea45e7f1ad5ffc94f354f14e2de5a70e40ef6f0461d691d327390136c",
+    "proofs": [
+      {
+        "guard": "a2f105e1e6f3100f6cc0ae0ef8eadf1c307fdef6",
+        "parent": "08868810d60a67f57f6c9e3f1c90146a6113ef6e",
+        "redOnParent": true,
+        "failure": "verify-fixtures/segformer-channels failed in the same tab after verify-fixtures/segformer-refuses-input's run failed: failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: /mnt/vss/_work/1/s/onnxruntime/core/providers/cpu/tensor/reshape_helper.h:47 onnxruntime::ReshapeHelper::ReshapeHelper(const TensorShape &, TensorShapeVector &, bool) input_shape_size == size was false. The input tensor cannot be reshaped to the requested shape. Input shape:{1,3,64,64}, requested shape:{1,3,7,7}",
+        "greenOnHead": true,
+        "head": "a39dc0bf3a8b97367c99f595954c8024f41df270",
+        "at": "2026-12-22"
       }
     ]
   }
