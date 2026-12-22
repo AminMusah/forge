@@ -67,7 +67,7 @@ export function Failed({ onRetry }: { onRetry: () => void }) {
 export function NoMatch({ onClear }: { onClear: () => void }) {
   return (
     <Message
-      title="No runs match these filters"
+      title="No results match these filters"
       actions={
         <Button size="lg" variant="outline" onClick={onClear}>
           Clear filters
