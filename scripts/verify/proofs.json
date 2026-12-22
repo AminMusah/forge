@@ -115,6 +115,20 @@
       }
     ]
   },
+  "dialogs.content-reachable": {
+    "module": "sha256:adace45671702adf787fa8a303a29c2994e2cac5b513f903b6df03879ca7f0c5",
+    "proofs": [
+      {
+        "guard": "7c13150a0dff07c7492505a2f683cf087aabe2d0",
+        "parent": "397440b7fbcf027d4920cba97f5770b3ece44df4",
+        "redOnParent": true,
+        "failure": "Providers at 390x480: h2 \"Providers\": its top edge stays 136px outside the screen",
+        "greenOnHead": true,
+        "head": "c848372ae1d1145ed68ef2b4e76d68a01de5db8a",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "home.gallery-is-curated": {
     "module": "sha256:6743f9f17a41e6df6865b0dd4f6aef30c279a671956d1e058600392b7937dd7f",
     "proofs": [
