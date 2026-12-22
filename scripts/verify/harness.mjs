@@ -369,6 +369,9 @@ export async function launchBrowser({ kind = defaultBrowserKind(), headed = fals
     const executablePath = systemChrome();
     if (!executablePath) throw new Error("No system Chrome found. Install Chrome, or pass --browser bundled after `pnpm exec playwright-core install chromium`.");
     options.executablePath = executablePath;
+  } else {
+    // Playwright's default, the headless shell, ignores --unsafely-treat-insecure-origin-as-secure, so hosted pages had no Cache Storage.
+    options.channel = "chromium";
   }
   if (profileDir) {
     mkdirp(profileDir);
