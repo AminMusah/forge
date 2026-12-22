@@ -13,7 +13,6 @@ import {
   baseURLFor,
   buildState,
   changedFiles,
-  checksForFiles,
   defaultBrowserKind,
   fakeOpenAI,
   headSha,
@@ -27,6 +26,7 @@ import {
   serverLog,
   stopServer,
 } from "./harness.mjs";
+import { selectChecks, unmetRequest, withoutAdapter } from "./selection.mjs";
 
 const USAGE = `Usage: node scripts/verify/run.mjs [check-id ...] [options]
 
@@ -35,10 +35,14 @@ Selection (default: every ci-layer check):
   --changed            checks whose files match \`git diff --name-only\` against the merge base with origin/main
   --base <ref>         compare --changed against <ref> instead
   --layer <name>       checks of one layer: ci, gpu or catalog (pnpm verify:catalog is --layer catalog)
-  --gpu                include the gpu layer (system Chrome with --enable-unsafe-webgpu, warm profile)
-  --hub                only checks that download from the Hugging Face Hub (hub: true). Those run only
-                       when named, selected by --layer or selected by --changed, so a Hub outage can't
-                       fail unrelated work. The catalog layer is all Hub checks run in Node
+  --gpu                include the gpu layer (system Chrome with --enable-unsafe-webgpu, warm profile).
+                       Naming a gpu check or passing --layer gpu implies it
+  --hub                only checks that download from the Hugging Face Hub (hub: true). Without it they
+                       run only when named, selected by --layer or selected by --changed, so a Hub
+                       outage can't fail unrelated work. The catalog layer is all Hub checks run in Node
+
+Exit 1 when a gating check fails, when a check you named did not run, when --gpu found no adapter,
+or when every selected check was skipped. --changed exits 0 when no check covers what you changed.
 
 Browser:
   --browser system|bundled   system Chrome locally; bundled chromium when CI is set
@@ -82,31 +86,17 @@ const checks = await loadChecks();
 
 if (opts.map) process.exit(featureMap(checks));
 
-let hubSkipped = [];
-const selected = select(checks);
-const notRun = [{ layer: "static", reason: "run.mjs does not run it; run `pnpm check` (typecheck, lint, lint:proofs, build)" }];
-const catalogSkipped = hubSkipped.filter((c) => c.layer === "catalog").map((c) => c.id);
-const browserHubSkipped = hubSkipped.filter((c) => c.layer !== "catalog").map((c) => c.id);
-if (!selected.some((c) => c.layer === "catalog")) {
-  notRun.push({ layer: "catalog", reason: catalogSkipped.length ? `${catalogSkipped.join(", ")} read the Hub; run \`pnpm verify:catalog\` or use --changed` : "not selected" });
-}
-if (browserHubSkipped.length) notRun.push({ layer: "hub", reason: `${browserHubSkipped.join(", ")} download from the Hub; name them or use --changed` });
-let runnable = selected;
-if (!opts.gpu) {
-  const gpuChecks = selected.filter((c) => c.layer === "gpu");
-  runnable = selected.filter((c) => c.layer !== "gpu");
-  notRun.push({ layer: "gpu", reason: gpuChecks.length ? `not requested; pass --gpu to run ${gpuChecks.map((c) => c.id).join(", ")}` : "not requested (--gpu)" });
-}
 const kind = opts.browser ?? defaultBrowserKind();
+let selection = selectChecks(checks, selectionRequest());
 let gpu = null;
-if (opts.gpu && runnable.some((c) => c.layer === "gpu")) {
-  const probe = await probeWebGPU({ kind: "system", headed: opts.headed });
-  gpu = probe;
-  if (!probe.adapter) {
-    notRun.push({ layer: "gpu", reason: `no WebGPU adapter (${probe.reason}); run node scripts/verify/doctor.mjs` });
-    runnable = runnable.filter((c) => c.layer !== "gpu");
-  }
+if (selection.runnable.some((c) => c.layer === "gpu")) {
+  gpu = await probeWebGPU({ kind: "system", headed: opts.headed });
+  if (!gpu.adapter) selection = withoutAdapter(selection);
 }
+const { runnable } = selection;
+const unmet = unmetRequest(selection);
+const notRun = layersNotRun(selection);
+const selected = [...runnable, ...selection.skipped.map((s) => s.check)];
 const unselected = checks.filter((c) => !selected.includes(c));
 
 const runDir = mkdirp(path.join(RUNS_DIR, new Date().toISOString().replace(/[:.]/g, "-")));
@@ -120,6 +110,7 @@ const report = {
   checks: [],
   notRun,
   unselected: unselected.map((c) => c.id),
+  unmet,
 };
 
 const servers = {};
@@ -178,36 +169,38 @@ if (opts.json) fs.writeFileSync(path.resolve(opts.json), JSON.stringify(report, 
 printSummary(report, runDir);
 
 const gatingFailure = report.checks.some((r) => r.status !== "pass" && r.gating);
-process.exit(report.harnessError || gatingFailure ? 1 : 0);
+process.exit(report.harnessError || gatingFailure || unmet.length ? 1 : 0);
 
-function select(all) {
-  let picked = all;
-  if (ids.length) {
-    const unknown = ids.filter((id) => !all.some((c) => c.id === id));
-    if (unknown.length) {
-      console.error(`Unknown check(s): ${unknown.join(", ")}. Known: ${all.map((c) => c.id).join(", ")}`);
-      process.exit(2);
-    }
-    picked = all.filter((c) => ids.includes(c.id));
+function selectionRequest() {
+  const unknown = ids.filter((id) => !checks.some((c) => c.id === id));
+  if (unknown.length) {
+    console.error(`Unknown check(s): ${unknown.join(", ")}. Known: ${checks.map((c) => c.id).join(", ")}`);
+    process.exit(2);
   }
-  if (opts.feature) picked = picked.filter((c) => c.feature === opts.feature);
-  if (opts.layer) {
-    if (!LAYERS.includes(opts.layer)) {
-      console.error(`Unknown layer ${opts.layer}. Known: ${LAYERS.join(", ")}`);
-      process.exit(2);
-    }
-    picked = picked.filter((c) => c.layer === opts.layer);
+  if (opts.layer && !LAYERS.includes(opts.layer)) {
+    console.error(`Unknown layer ${opts.layer}. Known: ${LAYERS.join(", ")}`);
+    process.exit(2);
   }
-  if (opts.hub) picked = picked.filter((c) => c.hub);
-  if (opts.changed) {
-    const files = changedFiles(opts.base);
-    picked = checksForFiles(picked, files);
-    console.log(`--changed: ${files.length} changed file(s) select ${picked.length} check(s)`);
-  } else if (!ids.length && !opts.layer) {
-    hubSkipped = picked.filter((c) => c.hub);
-    picked = picked.filter((c) => !c.hub);
+  const changed = opts.changed ? changedFiles(opts.base) : undefined;
+  if (changed) console.log(`--changed: ${changed.length} changed file(s)`);
+  return { ids, feature: opts.feature, layer: opts.layer, hub: opts.hub, gpu: opts.gpu, changed };
+}
+
+function layersNotRun({ runnable, skipped }) {
+  const names = (test) => skipped.filter(test).map((s) => s.check.id).join(", ");
+  const rows = [{ layer: "static", reason: "run.mjs does not run it; run `pnpm check` (typecheck, lint, lint:proofs, build)" }];
+  if (!runnable.some((c) => c.layer === "catalog")) {
+    const ids = names((s) => s.check.layer === "catalog");
+    rows.push({ layer: "catalog", reason: ids ? `${ids} read the Hub; run \`pnpm verify:catalog\` or use --changed` : "not selected" });
   }
-  return picked;
+  const hub = names((s) => s.why === "hub" && s.check.layer !== "catalog");
+  if (hub) rows.push({ layer: "hub", reason: `${hub} download from the Hub; name them or use --changed` });
+  if (!runnable.some((c) => c.layer === "gpu")) {
+    const ids = names((s) => s.check.layer === "gpu");
+    const reason = gpu && !gpu.adapter ? `no WebGPU adapter (${gpu.reason}); run node scripts/verify/doctor.mjs` : ids ? `not requested; pass --gpu to run ${ids}` : "not selected";
+    rows.push({ layer: "gpu", reason });
+  }
+  return rows;
 }
 
 async function runCheck(check, mode) {
@@ -315,6 +308,8 @@ function printSummary(rep, dir) {
   for (const n of rep.notRun) console.log(`not run: layer ${n.layer}: ${n.reason}`);
   if (rep.unselected.length) console.log(`not selected: ${rep.unselected.join(", ")}`);
   if (rep.harnessError) console.log(`HARNESS ERROR: ${rep.harnessError}`);
+  for (const line of rep.unmet) console.log(`NOT VERIFIED: ${line}`);
+  if (!rep.checks.length && !rep.unmet.length && !rep.harnessError) console.log("Nothing ran, and nothing needed to: no check covers the files you changed.");
   console.log(`evidence: ${path.relative(ROOT, dir)}${path.sep}report.json`);
 }
 

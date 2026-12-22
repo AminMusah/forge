@@ -44,16 +44,17 @@ node scripts/verify/run.mjs home.gallery-is-curated # by id
 node scripts/verify/run.mjs --feature home          # by feature
 node scripts/verify/run.mjs --changed               # checks whose files you touched (vs the merge base with origin/main)
 node scripts/verify/run.mjs --gpu                   # add the gpu layer: system Chrome, WebGPU, warm profile
+node scripts/verify/run.mjs --layer gpu             # only the gpu layer
 node scripts/verify/run.mjs --hub --changed         # only Hub-downloading checks, if your diff touches their files
 node scripts/verify/run.mjs --layer catalog         # the catalog layer, in Node with no server or browser (pnpm verify:catalog)
 node scripts/verify/run.mjs --headed --keep         # watch it; leave servers up for another run
 ```
 
-- Layers: `ci` runs anywhere, CI included (bundled chromium, no GPU). `gpu` runs only with `--gpu` on a machine whose doctor reports an adapter. It uses the persistent profile `.verify/chrome-profile`, so model weights stay cached between runs. The cache is per origin, so a warm run needs the same port (the first free one from 3100). A cold run of `tasks.outputs-match-contract` downloads every curated playground model (about 650 MB) and can take tens of minutes; warm, it takes under a minute.
+- Layers: `ci` runs anywhere, CI included (bundled chromium, no GPU). `gpu` runs only when asked for (`--gpu`, `--layer gpu` or a gpu check's id) on a machine whose doctor reports an adapter. It uses the persistent profile `.verify/chrome-profile`, so model weights stay cached between runs. The cache is per origin, so a warm run needs the same port (the first free one from 3100). A cold run of `tasks.outputs-match-contract` downloads every curated playground model (about 650 MB) and can take tens of minutes; warm, it takes under a minute.
 - `catalog` checks run in Node with transformers.js's `ModelRegistry` (`mode: "node"`, no page). They ask the Hub what each curated model really needs: its architecture is supported, its pipeline files exist, and the sizes Forge shows are within 10% of those files' total. Helpers live in `scripts/verify/catalog.mjs` (`curatedBrowserModels`, `realDownload`, `shownSizes`), and browser checks reuse them for the real numbers. A plain run skips the layer and says `not run: layer catalog`.
-- Hub checks (`hub: true`) download models from the Hugging Face Hub. A plain run skips them and says so. They run when named, selected by `--layer` or selected by `--changed`, and `retries` reruns them after an error (never after a failed assertion). CI runs them only when the diff touches their `files`.
+- Hub checks (`hub: true`) download models from the Hugging Face Hub. A plain run skips them and says so. They run when named, selected by `--hub`, by `--layer` or by `--changed`, and `retries` reruns them after an error (never after a failed assertion). CI runs them only when the diff touches their `files`.
 - Local runs use system Chrome. CI, or `--browser bundled`, uses chromium from `pnpm exec playwright-core install chromium`.
-- Exit 1 when a gating check fails or errors, or the harness breaks.
+- Exit 1 when a gating check fails or errors, or the harness breaks. Also when what you asked for did not run, printed as `NOT VERIFIED`: a check you named was left out, `--gpu` found no adapter, no check matches the options, or every selected check was skipped. `--changed` with no check covering your diff exits 0 and says that nothing ran.
 
 ## Evidence
 
