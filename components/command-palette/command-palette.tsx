@@ -5,12 +5,10 @@ import { Check, Sparkles, Xmark } from "reicon-react";
 import { ThinkingOrb } from "thinking-orbs";
 
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  SpotlightDialog,
+  SpotlightField,
+  SpotlightResults,
+} from "@/components/modals/spotlight-dialog";
 import { Button } from "@/components/ui/button";
 import { useCommandPaletteStore } from "@/hooks/use-command-palette-store";
 import { useToolHandlers, type ToolDescription } from "@/hooks/use-tool-handlers";
@@ -49,21 +47,16 @@ export function CommandPalette() {
   }, [open]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(v) => !v && close()}>
-      <DialogContent
-        className="top-1/4 gap-0 overflow-hidden p-0 sm:max-w-lg"
-        showCloseButton={false}
-      >
-        <DialogHeader className="sr-only">
-          <DialogTitle>Command palette</DialogTitle>
-          <DialogDescription>
-            Type what you want and an on-device model turns it into an action.
-          </DialogDescription>
-        </DialogHeader>
-
-        <PaletteForm key={opening} close={close} />
-      </DialogContent>
-    </Dialog>
+    <SpotlightDialog
+      title="Command palette"
+      description="Type what you want and an on-device model turns it into an action."
+      centre="quarter"
+      open={isOpen}
+      onClose={close}
+      className="sm:max-w-lg"
+    >
+      <PaletteForm key={opening} close={close} />
+    </SpotlightDialog>
   );
 }
 
@@ -117,25 +110,21 @@ function PaletteForm({ close }: { close: () => void }) {
 
   return (
     <>
-      <div className="flex h-12 items-center gap-2 border-b px-4">
-        <Sparkles className="size-4 shrink-0 text-muted-foreground" />
-        <input
-          autoFocus
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void submit();
-            }
-          }}
-          disabled={phase === "routing" || phase === "running"}
-          placeholder="Try: download qwen coder in fp16"
-          className="h-full flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:opacity-60"
-        />
-      </div>
+      <SpotlightField
+        icon={<Sparkles className="size-4 shrink-0 text-muted-foreground" />}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void submit();
+          }
+        }}
+        disabled={phase === "routing" || phase === "running"}
+        placeholder="Try: download qwen coder in fp16"
+      />
 
-      <div className="p-3">
+      <SpotlightResults className="p-3">
         {phase === "routing" && (
           <div className="flex items-center gap-2.5 px-1 py-2 text-sm text-muted-foreground">
             <ThinkingOrb state="working" size={20} aria-hidden />
@@ -181,7 +170,7 @@ function PaletteForm({ close }: { close: () => void }) {
         {error && (
           <p className="px-1 py-2 text-xs text-destructive">{error}</p>
         )}
-      </div>
+      </SpotlightResults>
     </>
   );
 }
