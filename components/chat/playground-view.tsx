@@ -241,7 +241,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   if (!exists) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-stack-xs px-4 text-center">
         <h1 className="text-lg font-semibold">Playground not found</h1>
         <p className="text-sm text-muted-foreground">
           It may have been deleted. Start a new one from the sidebar.
@@ -252,9 +252,9 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col gap-2 px-4 py-4">
+      <div className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col gap-stack-xs px-4 py-stack-md">
         {versions.length >= 1 && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-stack-xs">
             {versions.length > 1 &&
               versions.map((v, i) => (
                 <button
@@ -299,7 +299,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               disabled={busy || !firstRequest || blocked}
               title="Regenerate from the original prompt"
               aria-label="Regenerate"
-              className="inline-flex items-center rounded-full border p-1.5 text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
             >
               <ArrowsRotate className="size-3.5" />
             </button>
@@ -310,7 +310,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               disabled={!currentCode}
               title="Copy a shareable link"
               aria-label="Share"
-              className="inline-flex items-center rounded-full border p-1.5 text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
             >
               <Share className="size-3.5" />
             </button>
@@ -324,7 +324,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
           // A dead end deserves the way out, not a reason. Stated next to the
           // disabled controls rather than in a title tooltip: a disabled button
           // swallows its own tooltip, so the explanation has to be visible.
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3">
+          <div className="flex flex-wrap items-center gap-stack-xs rounded-lg border border-dashed p-stack-sm">
             <p className="text-sm text-muted-foreground">
               {wallMessage ??
                 "You've used your free playgrounds. Add your Hugging Face token — it powers cloud chat and unlimited codegen, on your own account."}
@@ -384,7 +384,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-stack-md">
         {/* The same composer chat uses — its model chip (with live tok/s), voice
             input and grow-with-content textarea, rather than a bare one-liner.
             Attachments stay off: a modify instruction has nothing to attach to. */}

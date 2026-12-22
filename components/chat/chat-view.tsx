@@ -35,7 +35,7 @@ export function ChatView({ chatId }: ChatViewProps) {
 
   if (!exists) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-stack-xs px-4 text-center">
         <h1 className="text-lg font-semibold">Chat not found</h1>
         <p className="text-sm text-muted-foreground">
           It may have been deleted. Start a new one from the sidebar.
@@ -61,7 +61,7 @@ export function ChatView({ chatId }: ChatViewProps) {
           </div>
         )}
       </div>
-      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-stack-md">
         <ChatInput
           onSend={send}
           autoFocus

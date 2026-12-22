@@ -5,8 +5,13 @@ import ts from "typescript";
 import { ROOT } from "./harness.mjs";
 
 /** The vertical spacing scale in px. Up to INSET is a control's own inset (a pill's py-0.5), not rhythm. */
-export const SCALE = [8, 12, 16, 24, 40];
+export const SCALE = [8, 12, 16, 24, 32, 40];
 export const INSET = 4;
+
+/** The px of each --spacing-* token in app/globals.css, by name. None before Forge had any. */
+export const TOKENS = Object.fromEntries(
+  [...fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8").matchAll(/--spacing-([\w-]+):\s*([\d.]+)rem/g)].map(([, name, rem]) => [name, rem * 16])
+);
 
 const PREFIXES = {
   "margin-top": ["mt", "my", "m"],
@@ -16,12 +21,13 @@ const PREFIXES = {
   "row-gap": ["gap-y", "gap"],
 };
 
-/** The px a spacing class sets, e.g. sm:mt-1.5 -> 6. Null for any other class. */
-function spacingOf(token, prefixes) {
+/** The px a spacing class sets, e.g. sm:mt-1.5 -> 6 and gap-stack-xs -> 8. Null for any other class. */
+export function spacingOf(token, prefixes) {
   const utility = token.slice(token.lastIndexOf(":") + 1);
-  const [, sign, prefix, step, arbitrary, unit] = /^(-?)([a-z]+(?:-y)?)-(?:([\d.]+)|\[([\d.]+)(px|rem)\])$/.exec(utility) ?? [];
+  const [, sign, prefix, step, arbitrary, unit, name] = /^(-?)([a-z]+(?:-y)?)-(?:([\d.]+)|\[([\d.]+)(px|rem)\]|([a-z][\w-]*))$/.exec(utility) ?? [];
   if (!prefix || !prefixes.includes(prefix)) return null;
-  const px = step === undefined ? Number(arbitrary) * (unit === "rem" ? 16 : 1) : Number(step) * 4;
+  if (name && !(name in TOKENS)) return null;
+  const px = name ? TOKENS[name] : step ? Number(step) * 4 : Number(arbitrary) * (unit === "rem" ? 16 : 1);
   return sign ? -px : px;
 }
 

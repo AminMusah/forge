@@ -15,6 +15,21 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
+  /* Vertical rhythm on a 4px baseline. Pick the token that names the
+     relationship, not the one with the right number of pixels. */
+  --spacing-stack-2xs: 0.25rem; /* a label and its value */
+  --spacing-stack-xs: 0.5rem; /* items in a group, rows of a list */
+  --spacing-stack-sm: 0.75rem; /* blocks in a card or a message */
+  --spacing-stack-md: 1rem; /* page header and content, parts of a dialog */
+  --spacing-stack-lg: 1.5rem; /* sections of a page */
+  --spacing-stack-xl: 2.5rem; /* a landing title and its content */
+  --spacing-page-y: 1.5rem; /* above and below a page */
+  --spacing-empty-y: 2rem; /* around an empty list's message */
+
+  --radius-control: 0.625rem;
+  --text-composer: 0.9375rem;
+  --text-2xs: 0.625rem;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);

@@ -54,7 +54,7 @@ export function ProvidersModal() {
         {/* The three sections can outgrow the viewport; scroll them, not the
             dialog. Negative margin + padding keeps input focus rings from
             being clipped by the overflow. */}
-        <div className="-mx-1 space-y-4 overflow-y-auto px-1">
+        <div className="-mx-1 space-y-stack-md overflow-y-auto px-1">
           <HfTokenSection onClose={onClose} />
           <Separator />
           <ConnectionSection
@@ -122,13 +122,13 @@ function HfTokenSection({ onClose }: { onClose: () => void }) {
         <StatusDot on={hasToken} />
         <span className="ml-auto text-xs text-muted-foreground">chat & codegen</span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-stack-2xs text-xs text-muted-foreground">
         Cloud chat and codegen via the HF router, billed to your account. Local
         models need no token.
       </p>
 
       <form
-        className="mt-2 flex gap-2"
+        className="mt-stack-xs flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void handleSave();
@@ -150,7 +150,7 @@ function HfTokenSection({ onClose }: { onClose: () => void }) {
           {saving ? "Verifying…" : "Save"}
         </Button>
       </form>
-      <p className="mt-1.5 text-xs text-muted-foreground">
+      <p className="mt-stack-xs text-xs text-muted-foreground">
         Create one at{" "}
         <a
           href="https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained"
@@ -287,10 +287,10 @@ function ConnectionSection({
         <StatusDot on={hasProvider} />
         <span className="ml-auto text-xs text-muted-foreground">{purpose}</span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{blurb}</p>
+      <p className="mt-stack-2xs text-xs text-muted-foreground">{blurb}</p>
 
       <form
-        className="mt-2 space-y-2"
+        className="mt-stack-xs space-y-stack-xs"
         onSubmit={(e) => {
           e.preventDefault();
           void handleSave();
@@ -370,7 +370,7 @@ function ConnectionSection({
         </div>
       </form>
       {activePreset?.keyUrl && (
-        <p className="mt-1.5 text-xs text-muted-foreground">
+        <p className="mt-stack-xs text-xs text-muted-foreground">
           Get a key at{" "}
           <a
             href={activePreset.keyUrl}

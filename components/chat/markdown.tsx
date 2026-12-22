@@ -30,35 +30,35 @@ function textOf(node: React.ReactNode): string {
  */
 const components = {
         p: ({ className, node: _node, ...props }) => (
-          <p className={cn("mb-3 last:mb-0", className)} {...props} />
+          <p className={cn("mb-stack-sm last:mb-0", className)} {...props} />
         ),
         h1: ({ className, node: _node, ...props }) => (
           <h2
-            className={cn("mt-4 mb-2 text-base font-semibold first:mt-0", className)}
+            className={cn("mt-stack-md mb-stack-xs text-base font-semibold first:mt-0", className)}
             {...props}
           />
         ),
         h2: ({ className, node: _node, ...props }) => (
           <h3
-            className={cn("mt-4 mb-2 text-base font-semibold first:mt-0", className)}
+            className={cn("mt-stack-md mb-stack-xs text-base font-semibold first:mt-0", className)}
             {...props}
           />
         ),
         h3: ({ className, node: _node, ...props }) => (
           <h4
-            className={cn("mt-3 mb-1.5 text-sm font-semibold first:mt-0", className)}
+            className={cn("mt-stack-sm mb-stack-xs text-sm font-semibold first:mt-0", className)}
             {...props}
           />
         ),
         ul: ({ className, node: _node, ...props }) => (
           <ul
-            className={cn("mb-3 ml-5 list-disc space-y-1 last:mb-0", className)}
+            className={cn("mb-stack-sm ml-5 list-disc space-y-stack-2xs last:mb-0", className)}
             {...props}
           />
         ),
         ol: ({ className, node: _node, ...props }) => (
           <ol
-            className={cn("mb-3 ml-5 list-decimal space-y-1 last:mb-0", className)}
+            className={cn("mb-stack-sm ml-5 list-decimal space-y-stack-2xs last:mb-0", className)}
             {...props}
           />
         ),
@@ -76,17 +76,17 @@ const components = {
         blockquote: ({ className, node: _node, ...props }) => (
           <blockquote
             className={cn(
-              "mb-3 border-l-2 border-border pl-3 text-muted-foreground last:mb-0",
+              "mb-stack-sm border-l-2 border-border pl-3 text-muted-foreground last:mb-0",
               className
             )}
             {...props}
           />
         ),
         hr: ({ className, node: _node, ...props }) => (
-          <hr className={cn("my-4 border-border", className)} {...props} />
+          <hr className={cn("my-stack-md border-border", className)} {...props} />
         ),
         table: ({ className, node: _node, ...props }) => (
-          <div className="mb-3 overflow-x-auto last:mb-0">
+          <div className="mb-stack-sm overflow-x-auto last:mb-0">
             <table
               className={cn("w-full border-collapse text-xs", className)}
               {...props}

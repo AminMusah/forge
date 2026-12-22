@@ -130,7 +130,7 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
   return (
     <li
       ref={rowRef}
-      className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors duration-150 hover:bg-muted/40"
+      className="flex items-center gap-3 rounded-lg border bg-card p-stack-sm transition-colors duration-150 hover:bg-muted/40"
     >
       <div className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate text-sm font-medium">{model.id}</span>

@@ -4,6 +4,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Trash5 } from "reicon-react";
 
+import { Page, Stack } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
@@ -143,15 +144,11 @@ export default function DownloadedPage() {
     });
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl min-h-0 flex-col gap-4 px-4 py-6">
-      <div>
-        <h1 className="text-lg font-semibold">Downloaded</h1>
-        <p className="text-sm text-muted-foreground">
-          Models on your machine{total > 0 ? ` · ${formatBytes(total)} total` : ""}.
-        </p>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4">
+    <Page
+      title="Downloaded"
+      description={`Models on your machine${total > 0 ? ` · ${formatBytes(total)} total` : ""}.`}
+    >
+      <Stack gap="lg" className="min-h-0 flex-1 overflow-y-auto pb-stack-md">
         <Section
           title="Browser · WebGPU"
           entries={browser}
@@ -173,15 +170,15 @@ export default function DownloadedPage() {
           // deploy this section is omitted entirely rather than pointing at a
           // Providers option that isn't offered there.
           <div>
-            <h2 className="mb-2 text-sm font-medium">Ollama</h2>
+            <h2 className="mb-stack-xs text-sm font-medium">Ollama</h2>
             <p className="text-sm text-muted-foreground">
               Configure a local (Ollama) provider in Providers to see and manage
               its models here.
             </p>
           </div>
         ) : null}
-      </div>
-    </div>
+      </Stack>
+    </Page>
   );
 }
 
@@ -204,17 +201,17 @@ function Section({
 }) {
   return (
     <div>
-      <h2 className="mb-2 text-sm font-medium">{title}</h2>
+      <h2 className="mb-stack-xs text-sm font-medium">{title}</h2>
       {entries === null ? (
         <p className="text-sm text-muted-foreground">Checking…</p>
       ) : entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-stack-xs">
           {entries.map((entry) => (
             <li
               key={entry.id}
-              className="flex items-center gap-3 rounded-lg border bg-card p-3"
+              className="flex items-center gap-3 rounded-lg border bg-card p-stack-sm"
             >
               <div className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-sm font-medium">{entry.label}</span>

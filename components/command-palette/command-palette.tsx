@@ -124,9 +124,9 @@ function PaletteForm({ close }: { close: () => void }) {
         placeholder="Try: download qwen coder in fp16"
       />
 
-      <SpotlightResults className="p-3">
+      <SpotlightResults className="p-stack-sm">
         {phase === "routing" && (
-          <div className="flex items-center gap-2.5 px-1 py-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2.5 px-1 py-stack-xs text-sm text-muted-foreground">
             <ThinkingOrb state="working" size={20} aria-hidden />
             <span>{status ?? "Interpreting…"}</span>
           </div>
@@ -134,7 +134,7 @@ function PaletteForm({ close }: { close: () => void }) {
 
         {phase === "proposed" && proposed && (
           <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1 rounded-md border bg-muted/40 px-3 py-2">
+            <div className="min-w-0 flex-1 rounded-md border bg-muted/40 px-3 py-stack-xs">
               <p className="text-xs font-medium text-muted-foreground">
                 {proposed.desc.title}
               </p>
@@ -154,21 +154,21 @@ function PaletteForm({ close }: { close: () => void }) {
         )}
 
         {phase === "running" && (
-          <div className="flex items-center gap-2.5 px-1 py-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2.5 px-1 py-stack-xs text-sm text-muted-foreground">
             <ThinkingOrb state="solving" size={20} aria-hidden />
             <span>Running…</span>
           </div>
         )}
 
         {phase === "idle" && !error && (
-          <p className="px-1 py-2 text-xs text-muted-foreground">
+          <p className="px-1 py-stack-xs text-xs text-muted-foreground">
             Runs on your GPU. Download a model, open one in chat, jump to a page,
             or switch theme — just say it.
           </p>
         )}
 
         {error && (
-          <p className="px-1 py-2 text-xs text-destructive">{error}</p>
+          <p className="px-1 py-stack-xs text-xs text-destructive">{error}</p>
         )}
       </SpotlightResults>
     </>

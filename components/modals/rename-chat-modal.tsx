@@ -65,7 +65,7 @@ function RenameChatForm({ chat, onClose }: { chat: ChatSummary; onClose: () => v
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Chat title"
       />
-      <DialogFooter className="mt-4">
+      <DialogFooter className="mt-stack-md">
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>

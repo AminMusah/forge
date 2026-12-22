@@ -43,7 +43,7 @@ export function NavMain() {
           <SidebarMenuButton onClick={openCommand}>
             <Sparkles />
             <span>Command</span>
-            <kbd className="ml-auto text-[10px] tracking-wide text-muted-foreground">
+            <kbd className="ml-auto text-2xs tracking-wide text-muted-foreground">
               ⌘K
             </kbd>
           </SidebarMenuButton>

@@ -48,7 +48,7 @@ export function SharedPlayground() {
   }, [webgpu, router]);
 
   return (
-    <div className="flex h-svh items-center justify-center p-6 text-center text-sm text-muted-foreground">
+    <div className="flex h-svh items-center justify-center px-6 py-page-y text-center text-sm text-muted-foreground">
       {webgpu === false
         ? "This playground runs a model on your GPU. Open it in Chrome or Edge."
         : broken

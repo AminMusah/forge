@@ -43,9 +43,9 @@ export function SearchChatsModal() {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search chats..."
       />
-      <SpotlightResults className="max-h-80 p-2">
+      <SpotlightResults className="max-h-80 p-stack-xs">
         {results.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
+          <p className="py-empty-y text-center text-sm text-muted-foreground">
             No chats found.
           </p>
         ) : (
@@ -53,7 +53,7 @@ export function SearchChatsModal() {
             <button
               key={chat.id}
               type="button"
-              className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none"
+              className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-stack-xs text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none"
               onClick={() => {
                 router.push(`/c/${chat.id}`);
                 handleClose();

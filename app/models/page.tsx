@@ -13,6 +13,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Page } from "@/components/layout";
 import { BrowserModelRow } from "@/components/models/browser-model-row";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { formatBytes, listDownloads } from "@/lib/browser-models";
@@ -133,25 +134,23 @@ function ModelsBrowser() {
   }, [query, task, sort, runtime, search]);
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl min-h-0 flex-col gap-4 px-4 py-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-semibold">Models</h1>
-          <p className="text-sm text-muted-foreground">
-            {runtime === "browser"
-              ? "Models that run on your GPU — no token, no credits."
-              : "Browse Hugging Face models and pick one to chat with."}
-          </p>
-        </div>
-        {cacheUsed > 0 && (
+    <Page
+      title="Models"
+      description={
+        runtime === "browser"
+          ? "Models that run on your GPU — no token, no credits."
+          : "Browse Hugging Face models and pick one to chat with."
+      }
+      actions={
+        cacheUsed > 0 && (
           <p className="shrink-0 text-xs text-muted-foreground">
             {formatBytes(cacheUsed)} of models downloaded to this browser
           </p>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex h-9 min-w-60 flex-1 items-center gap-2 rounded-[10px] border px-3 text-muted-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+        )
+      }
+    >
+      <div className="flex flex-wrap items-center gap-stack-xs">
+        <div className="flex h-9 min-w-60 flex-1 items-center gap-2 rounded-control border px-3 text-muted-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
           <Search className="size-3.5 shrink-0" />
           <input
             ref={searchRef}
@@ -166,7 +165,7 @@ function ModelsBrowser() {
             render={
               <Button
                 variant="outline"
-                className="h-9 gap-1.5 rounded-[10px] px-3 text-sm font-normal"
+                className="h-9 gap-1.5 rounded-control px-3 text-sm font-normal"
               />
             }
           >
@@ -192,7 +191,7 @@ function ModelsBrowser() {
             render={
               <Button
                 variant="outline"
-                className="h-9 gap-1.5 rounded-[10px] px-3 text-sm font-normal"
+                className="h-9 gap-1.5 rounded-control px-3 text-sm font-normal"
               />
             }
           >
@@ -217,7 +216,7 @@ function ModelsBrowser() {
             render={
               <Button
                 variant="outline"
-                className="h-9 gap-1.5 rounded-[10px] px-3 text-sm font-normal"
+                className="h-9 gap-1.5 rounded-control px-3 text-sm font-normal"
               />
             }
           >
@@ -243,17 +242,17 @@ function ModelsBrowser() {
         {/* Only show the searching state on a cold list — otherwise the results
             stay put and dim, so the list never flashes empty mid-typing. */}
         {loading && results.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
+          <p className="py-empty-y text-center text-sm text-muted-foreground">
             Searching Hugging Face…
           </p>
         ) : results.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
+          <p className="py-empty-y text-center text-sm text-muted-foreground">
             No models found. Try a different search or filters.
           </p>
         ) : (
           <ul
             className={cn(
-              "flex flex-col gap-2 pb-4 transition-opacity duration-150 ease-out",
+              "flex flex-col gap-stack-xs pb-stack-md transition-opacity duration-150 ease-out",
               loading && "opacity-50"
             )}
           >
@@ -266,7 +265,7 @@ function ModelsBrowser() {
               return (
               <li
                 key={model.id}
-                className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors duration-150 hover:bg-muted/40"
+                className="flex items-center gap-3 rounded-lg border bg-card p-stack-sm transition-colors duration-150 hover:bg-muted/40"
               >
                 <div className="grid min-w-0 flex-1 leading-tight">
                   <span className="truncate text-sm font-medium">
@@ -300,6 +299,6 @@ function ModelsBrowser() {
           </ul>
         )}
       </div>
-    </div>
+    </Page>
   );
 }

@@ -67,14 +67,14 @@ export function ChatPlaceholder() {
 
   if (composing) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 px-4">
+      <div className="flex h-full flex-col items-center justify-center gap-stack-sm px-4">
         <div className="w-full max-w-2xl">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => setComposing(false)}
-            className="mb-2 gap-1 text-muted-foreground"
+            className="mb-stack-xs gap-1 text-muted-foreground"
           >
             <ChevronLeft className="size-3.5" />
             Back
@@ -88,18 +88,18 @@ export function ChatPlaceholder() {
   }
 
   return (
-    <div className="flex h-full flex-col items-center gap-8 overflow-y-auto px-4 py-10">
+    <div className="flex h-full flex-col items-center gap-stack-xl overflow-y-auto px-4 py-stack-xl">
       <div className="text-center">
         <h1 className="text-2xl font-semibold tracking-tight">
           Test open models without the setup
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-stack-xs text-sm text-muted-foreground">
           Hugging Face models running on your GPU, in the browser. No install, no
           account.
         </p>
       </div>
 
-      <div className="grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid w-full max-w-3xl grid-cols-1 gap-stack-sm sm:grid-cols-2">
         {demos.map((model) => {
           const unavailable = webgpu === false;
           return (
@@ -109,7 +109,7 @@ export function ChatPlaceholder() {
               disabled={unavailable}
               onClick={() => handleCardClick(model)}
               className={cn(
-                "flex flex-col gap-1 rounded-lg border bg-card p-4 text-left transition-colors duration-150 ease-out",
+                "flex flex-col gap-stack-2xs rounded-lg border bg-card p-stack-md text-left transition-colors duration-150 ease-out",
                 unavailable
                   ? "cursor-default opacity-60"
                   : "hover:bg-muted/40"
@@ -122,7 +122,7 @@ export function ChatPlaceholder() {
               <span className="text-xs text-muted-foreground">
                 {model.description}
               </span>
-              <span className="mt-1 text-xs text-muted-foreground">
+              <span className="mt-stack-2xs text-xs text-muted-foreground">
                 {unavailable
                   ? "Needs WebGPU — update your browser (iOS 26+ on iPhone)"
                   : `${formatBytes(model.downloadBytes)} download`}

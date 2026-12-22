@@ -33,7 +33,7 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
   );
 
   return (
-    <div className="my-3 overflow-hidden rounded-lg border bg-card">
+    <div className="my-stack-sm overflow-hidden rounded-lg border bg-card">
       <div className="flex h-8 items-center justify-between border-b px-3">
         <span className="text-xs text-muted-foreground">{language}</span>
         <Button

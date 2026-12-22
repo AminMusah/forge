@@ -26,7 +26,7 @@ export function TaskSurface({ task, chatId }: { task: HfTask; chatId: string }) 
       return <PlaygroundView chatId={chatId} />;
     case null:
       return (
-        <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+        <div className="flex h-full flex-col items-center justify-center gap-stack-xs px-4 text-center">
           <h1 className="text-lg font-semibold">
             {taskLabel(task)} isn&apos;t supported yet
           </h1>

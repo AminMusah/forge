@@ -6,6 +6,7 @@ import { ThinkingOrb } from "thinking-orbs";
 
 import { ConversationRail } from "@/components/chat/conversation-rail";
 import { Markdown } from "@/components/chat/markdown";
+import { Stack } from "@/components/layout";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { IconSwap } from "@/components/ui/icon-swap";
@@ -137,7 +138,7 @@ const MessageRow = React.memo(
         >
           <MessageContent>
             {message.role === "user" ? (
-              <div className="flex flex-col items-end gap-1.5">
+              <Stack gap="xs" className="items-end">
                 {/* The file's text went to the model, not the screen: rendering it
                   would bury the question under its own context. */}
                 {message.file && (
@@ -155,9 +156,9 @@ const MessageRow = React.memo(
                     {message.content}
                   </BubbleContent>
                 </Bubble>
-              </div>
+              </Stack>
             ) : (
-              <div className="flex flex-col gap-2">
+              <Stack gap="xs">
                 {message.reasoning && (
                   <Reasoning isStreaming={isReasoning}>
                     <ReasoningTrigger />
@@ -177,7 +178,7 @@ const MessageRow = React.memo(
                     onRegenerate={onRegenerate}
                   />
                 )}
-              </div>
+              </Stack>
             )}
           </MessageContent>
         </Message>
@@ -204,7 +205,7 @@ export function MessageList({
     <MessageScrollerProvider>
       <MessageScroller>
         <MessageScrollerViewport>
-          <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 py-6">
+          <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 py-page-y">
             {messages.map((message) => (
               <MessageRow
                 key={message.id}

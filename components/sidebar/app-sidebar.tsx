@@ -31,7 +31,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="offcanvas" variant="floating" {...props}>
       <SidebarHeader>
-        <div className="flex items-center gap-2 p-1 pt-2">
+        <div className="flex items-center gap-2 p-1 pt-stack-xs">
           {/* The mark + wordmark are the way home. Wraps only these two, not
               the GitHub/theme buttons beside them, so those keep their own
               actions. Same mark as app/icon.svg — a letterform rather than a
