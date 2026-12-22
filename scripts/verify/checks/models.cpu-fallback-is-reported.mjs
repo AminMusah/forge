@@ -9,13 +9,10 @@ export const id = "models.cpu-fallback-is-reported";
 export const feature = "models";
 export const layer = "gpu";
 export const mode = "hosted";
-export const guards = [];
-// Red because of transformers.js 4.2.0: backends/onnx.js chains session creation on one promise, so after a
-// failed WebGPU session the WASM retry rejects with the same error without running. Make this gating once it can pass.
-export const gating = false;
+export const guards = ["04ab8eb0c95b13d258cd094676824be43c2183fe"];
 export const files = ["lib/browser-models/**", "lib/forge-error.ts", "scripts/verify/playground.mjs", "scripts/verify/trap.mjs", "scripts/verify/worker-traffic.mjs", "package.json"];
 export const asserts =
-  "When WebGPU can't create a playground model's session and Forge retries on the CPU, every run on that model reports that it ran on WASM, and the load reports its whole time without a split";
+  "When WebGPU can't create a playground model's session, the run finishes on the CPU with nothing for the user to do, a run queued behind it finishes too, both report that they ran on WASM, and the load reports its whole time without a split";
 export const timeoutMs = 5 * 60_000;
 
 const GRAPH = "onnx/model_quantized.onnx";
@@ -34,13 +31,15 @@ export async function run({ page, context, evidence, stub }) {
   await uncache(page, CHANNEL_MODEL.id);
 
   const frame = await openPlayground(page, `/c/${CHANNEL_CHAT.id}`);
-  for (const label of ["first run", "second run"]) {
-    const { error } = await runInPlayground(frame, FIXTURE_INPUTS[CHANNEL_MODEL.task]());
+  const input = FIXTURE_INPUTS[CHANNEL_MODEL.task]();
+  const results = await Promise.all([runInPlayground(frame, input), runInPlayground(frame, input)]);
+  for (const [index, label] of ["refused run", "run queued behind it"].entries()) {
+    const { error } = results[index];
     assert.equal(error, undefined, `${label}: forge.run rejected: ${error}`);
-    const { stats, sentAt, endedAt } = await endedJob(page, -1, { timeout: 120_000 });
+    const { stats, sentAt, endedAt } = await endedJob(page, index, { timeout: 120_000 });
     evidence.note(label, { ...stats, seenMs: endedAt - sentAt });
     assert.equal(stats.device, "wasm", `${label}: the model ran on the CPU and the stats say ${stats.device}`);
-    if (label === "first run") {
+    if (index === 0) {
       assert.equal(stats.load.source, "download");
       assert.equal(stats.load.phases, null, "a load tried twice can't be split into one download and one session");
       assert.ok(stats.load.ms + stats.inferenceMs <= endedAt - sentAt);
