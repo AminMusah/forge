@@ -72,7 +72,8 @@ export async function run({ page: home, context, evidence, stub, console: consol
   let hangUp;
   await stub(/\/api\/runs$/, async (route) => {
     sent.push(route.request().postData());
-    const answer = await answerWith(route.request());
+    // A failed check stops the store with posts still under way.
+    const answer = await answerWith(route.request()).catch(() => "dropped");
     return answer === "dropped" ? route.abort() : route.fulfill(answer);
   });
   // The dev server has no store of its own; benchmark.asks-only-with-a-store covers the server that has one.
@@ -158,10 +159,12 @@ export async function run({ page: home, context, evidence, stub, console: consol
     await notice(running.tab).waitFor();
     const lateRecords = await sentBy(running.tab, async () => {
       const result = running.segment();
+      result.catch(() => {});
       await held.requested(GRAPH);
       await home.reload();
       await notice(home).getByRole("button", { name: "Turn off" }).click();
-      await notice(running.tab).waitFor({ state: "detached" });
+      const heard = await notice(running.tab).waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false);
+      assert.ok(heard, "turning it off in one tab doesn't reach another");
       held.release(GRAPH);
       worked(await result, "turned off in another tab meanwhile");
     });
@@ -212,13 +215,13 @@ export async function run({ page: home, context, evidence, stub, console: consol
     });
     assert.equal(whileHanging.length, 1, "a store that hangs must hold one connection at most");
     const bad502 = { status: 502, contentType: "text/html", body: "<html>bad gateway</html>" };
-    answerWith = () => bad502;
+    answerWith = async () => bad502;
     assert.equal((await sentBy(unlucky.tab, async () => hangUp("dropped"))).length, 2, "the runs that waited are sent once each");
     for (const answer of [bad502, "dropped"]) {
-      answerWith = () => answer;
+      answerWith = async () => answer;
       assert.equal((await sentBy(unlucky.tab, async () => worked(await unlucky.segment(), "with a failing store"))).length, 1, "a failed post was retried");
     }
-    answerWith = () => ({ status: 200, contentType: "application/json", body: JSON.stringify({ result: "not-configured" }) });
+    answerWith = async () => ({ status: 200, contentType: "application/json", body: JSON.stringify({ result: "not-configured" }) });
     assert.equal((await sentBy(unlucky.tab, async () => worked(await unlucky.segment(), "without a store"))).length, 1);
     assert.deepEqual(await sentBy(unlucky.tab, async () => worked(await unlucky.segment(), "without a store, again")), [], "a server with no store is asked again");
     // Chrome itself logs a request that failed, and an adapter option it ignores on Windows. Nothing else may speak up.
