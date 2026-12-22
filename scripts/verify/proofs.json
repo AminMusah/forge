@@ -36,6 +36,34 @@
       }
     ]
   },
+  "chat.follow-up-keeps-its-file": {
+    "module": "sha256:737930afa1d7a683d2af2338a54e66d6032b72c2a2b752a1ebe7af10ac86c733",
+    "proofs": [
+      {
+        "guard": "113cd8cbe3b851ebf94ad8785baeca73a358c597",
+        "parent": "0a37a740a01c00891cac2849aed172f9c87e15e7",
+        "redOnParent": true,
+        "failure": "the chat shows the file's contents as if the user had typed them",
+        "greenOnHead": true,
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "chat.reply-streams": {
+    "module": "sha256:34e7e4d5a6b94feb9c22e394919f0b6efe3cbc72bfda343e708467378742d49f",
+    "proofs": [
+      {
+        "guard": "0a37a740a01c00891cac2849aed172f9c87e15e7",
+        "parent": "0bf4976f8be4495f00b5540462155839949b05d5",
+        "redOnParent": true,
+        "failure": "the endpoint had sent the first words, but the reply showed none of them until it ended, in a chat switched to another model and in one opened by its URL",
+        "greenOnHead": true,
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "chat.stop-settles": {
     "module": "sha256:b246d4adec79245667327b69f15a501c3cb38724eb2c29733bfbeb560b32886a",
     "proofs": [
@@ -73,6 +101,20 @@
       }
     ]
   },
+  "chat.switch-mid-reply": {
+    "module": "sha256:6cbfdd616de8063a5b37b3634bfbb25b7ba1a4ba85f9f45fa1c50a791cd9fb42",
+    "proofs": [
+      {
+        "guard": "0a37a740a01c00891cac2849aed172f9c87e15e7",
+        "parent": "0bf4976f8be4495f00b5540462155839949b05d5",
+        "redOnParent": true,
+        "failure": "the new model had sent its first words, but the chat showed none of them",
+        "greenOnHead": true,
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "home.gallery-is-curated": {
     "module": "sha256:6743f9f17a41e6df6865b0dd4f6aef30c279a671956d1e058600392b7937dd7f",
     "proofs": [
@@ -88,7 +130,7 @@
     ]
   },
   "hosted.local-offer-is-honoured": {
-    "module": "sha256:cd5847c67aac6bbddbbf2faf4c4ac2d395e4ce2a7a730e92ced6d1a8f8c92cf7",
+    "module": "sha256:c88b78fcee870b9996d058a2f33cdd097f3afdb5505ff637d39976142631844e",
     "proofs": [
       {
         "guard": "27465e980ca058cdc685ccb8b7d2224e566cf0a2",
@@ -96,7 +138,7 @@
         "redOnParent": true,
         "failure": "Providers offers Ollama, but Forge refuses a localhost endpoint (\"Connection rejected A localhost endpoint isn't reachable from a hosted Forge — run a browser model, or bring a cloud provider.\")",
         "greenOnHead": true,
-        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c",
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
         "at": "2026-12-22"
       }
     ]
@@ -125,24 +167,33 @@
     ]
   },
   "hosted.policy": {
-    "module": "sha256:6e98687666f7966b12094fea2393639c02731de9da27a565c29224869d99ba9a",
+    "module": "sha256:47e5a6e8c759b21063c772e1b3d03c18246937f94d985236febb6f3a3e83bca5",
     "proofs": [
+      {
+        "guard": "5d44f132934edf5a85f527cd0ff6913c90fc51a7",
+        "parent": "9d5710759552c6731b2b9b5e4dc9a7772feb7e44",
+        "redOnParent": true,
+        "failure": "the production server fetched private addresses: [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, [::ffff:a9fe:a9fe]/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, [::ffff:a9fe:a9fe]/v1/chat/completions",
+        "greenOnHead": true,
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
+        "at": "2026-12-22"
+      },
       {
         "guard": "9bb56d02cebbed3b7a881231578063565575b810",
         "parent": "50a59c60d5fb57cc017a600661e60892975cd35c",
         "redOnParent": true,
-        "failure": "the production server fetched private addresses: 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions",
+        "failure": "the production server fetched private addresses: 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions",
         "greenOnHead": true,
-        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
         "at": "2026-12-22"
       },
       {
         "guard": "f154210ac340e8a5dc4878b5c0154f062608eaf2",
         "parent": "da14604ff580f2b62de2c4c262c0f00c0f6fe6de",
         "redOnParent": true,
-        "failure": "the production server fetched private addresses: 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions",
+        "failure": "the production server fetched private addresses: 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions, 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions",
         "greenOnHead": true,
-        "head": "b9a3d37f87fb255a8009bac3eca16f0474d9279c+dirty",
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
         "at": "2026-12-22"
       }
     ]
@@ -231,6 +282,20 @@
         "failure": "the finished code block was thrown away and rebuilt 200 times while the reply rendered 573 times",
         "greenOnHead": true,
         "head": "772fd282f3f3d623ff9edc0ce8615c18da5d3aad+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.search-dialog-renders": {
+    "module": "sha256:c84676fecda05147c63964156afeec2434c2d5c3eac49f4b5b83f0b89185789b",
+    "proofs": [
+      {
+        "guard": "33d31f8fb070579d21964549a74d1a7ecdc1f25c",
+        "parent": "ac3328d15fb6de73165c571b35aad86e75fdd956",
+        "redOnParent": true,
+        "failure": "the open search dialog rendered 201 times while the reply rendered 599 times; the budget is 3",
+        "greenOnHead": true,
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09+dirty",
         "at": "2026-12-22"
       }
     ]
