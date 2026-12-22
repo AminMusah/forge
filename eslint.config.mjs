@@ -32,14 +32,12 @@ export default [
   ...next,
   {
     /**
-     * react-hooks v7 (bundled by eslint-config-next 16) ships a batch of new
-     * rules as errors that fire on pre-existing, often-deliberate patterns —
-     * mount-guard setState and the like. They stay WARNINGS until the change
-     * that removes each one's hits promotes it.
+     * eslint-config-next's own severities can change with an upgrade, so the
+     * react-hooks rules this codebase relies on are set here.
      */
     rules: {
       "react-hooks/exhaustive-deps": "error",
-      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/set-state-in-effect": "error",
       "react-hooks/static-components": "error",
       "react-hooks/use-memo": "warn",
       "react-hooks/rules-of-hooks": "error",
@@ -82,6 +80,12 @@ export default [
     // lib/deployment owns the answer, and lib/connection-policy.ts is its address guard.
     ignores: ["lib/deployment/**", "lib/connection-policy.ts"],
     rules: { "forge/no-env-branching": "error", "forge/endpoint-via-policy": "error" },
+  },
+  {
+    // UI code only: lib is where the browser gets read. The vendored
+    // components/ui is ignored above.
+    files: ["app/**", "components/**", "hooks/**"],
+    rules: { "forge/browser-globals-via-client-env": "error" },
   },
   {
     // The one place zustand's persist is wrapped.

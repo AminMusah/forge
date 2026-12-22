@@ -13,6 +13,11 @@ const envName = "/^(NODE_ENV|VERCEL|VERCEL_ENV)$/";
 // Building a link from it (origin + path) decides nothing.
 const isPageOrigin = `MemberExpression:matches([object.name="location"], [object.property.name="location"])[property.name=/^(origin|host|hostname)$/]`;
 
+const browserGlobal = "/^(window|navigator|document)$/";
+const pageRead = "/^(innerWidth|matchMedia|location|navigator)$/";
+// useClientSnapshot is how a component reads one of these, so its reader may.
+const inSnapshot = '[callee.name="useClientSnapshot"] *';
+
 const forge = {
   meta: { name: "forge" },
   rules: {
@@ -47,6 +52,17 @@ const forge = {
       selector: 'NewExpression:matches([callee.name="AbortController"], [callee.property.name="AbortController"])',
       message:
         "A hand-made AbortController has no owner: nothing aborts it when a newer run starts or the component unmounts. That is how codegen kept billing after the user left the page (d0ef1bd), how StrictMode's second mount never restarted an aborted generation (99913be), and how a superseded run wrote \"Stopped\" over the live one (397440b). In a component or hook, use useLatestRun(run, handlers) from \"@/lib/lifetime\": it aborts the previous run and on unmount, and only the current run's result reaches your handlers. In a route, use the signal serve() or serveStream() from lib/api/server.ts passes you. For work that must outlive the page, pass DETACHED from \"@/lib/lifetime\".",
+    }),
+    "browser-globals-via-client-env": restricted({
+      selector: [
+        `UnaryExpression[operator="typeof"][argument.name=${browserGlobal}]`,
+        'BinaryExpression[operator="in"][left.value="gpu"]',
+        `MemberExpression[object.name="window"][property.name=${pageRead}]:not(${inSnapshot})`,
+        `CallExpression[callee.name="matchMedia"]:not(${inSnapshot})`,
+        'ImportSpecifier[imported.name=/^(hasWebGPU|webgpuAdapter)$/]',
+      ].join(", "),
+      message:
+        "Only the browser has this value. Read during render, it breaks hydration; copied into state from an effect, it shows the wrong thing first and is the mount flag react-hooks/set-state-in-effect rejects. Each hand-made reader differed, and some asked for navigator.gpu instead of an adapter, so a blocklisted GPU was offered models it couldn't run (5283c4d, f86be5b). Use a hook from \"@/lib/client-env\": useHasWebGPU(), useMounted(), useMediaQuery(query), or useClientSnapshot(read, server, subscribe) for something new. For a value only an event handler needs, read it in the lib function that does the work, as buildShareLink() in lib/playground/share.ts does.",
     }),
     "no-env-branching": restricted({
       selector: [
