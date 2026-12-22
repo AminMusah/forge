@@ -30,7 +30,7 @@ export const files = [
   "package.json",
 ];
 export const asserts =
-  "The benchmark page opens on the visitor's GPU group and ranks models by standard runs of the newest workload and library only: near ties share a range of places, four runs get no place, an unreliable model is flagged and last, and real use is shown unranked. Filters, another group and a new run change it live. An empty group offers a benchmark, a store that fails or can't be reached says so, and a Forge without a store shows a message and no menu entry. It fits 390 px and works from the keyboard";
+  "The benchmark page opens on the visitor's GPU group and ranks models by standard runs of the newest workload and library only: near ties share a range of places, one benchmark shows its speed but gets no place, an unreliable model is flagged and last, and real use is shown unranked. Filters, another group and a new run change it live. An empty group offers a benchmark, a store that fails or can't be reached says so, and a Forge without a store shows a message and no menu entry. It fits 390 px and works from the keyboard";
 
 const STORE_URL = "https://verify-only-store.convex.cloud";
 const INTEL = { vendor: "intel", architecture: "gen-12lp" };
@@ -52,8 +52,8 @@ const RECORDS = [
   ...times(8, chatRun({ modelId: QWEN, work: { decodeTokensPerSecond: 300 } })),
   ...standardChat("org/near-tie", 23, 5),
   ...standardChat("org/firefox-only", 5, 5, { engine: "gecko", os: "linux" }),
-  ...standardChat("org/four-runs", 200, 4),
-  chatRun({ modelId: "org/four-runs", work: { firstRun: true } }),
+  ...standardChat("org/one-benchmark", 200, 1),
+  chatRun({ modelId: "org/one-benchmark", work: { firstRun: true } }),
   ...standardChat("org/breaks", 90, 6),
   ...loads("org/breaks", 14, 11),
   // Only the store sees these versions: /api/runs refuses a library it doesn't run.
@@ -118,8 +118,8 @@ export async function run({ page, context, baseURL, evidence, stub }) {
       ["2–3 2 to 3", QWEN, "20 7 benchmarks"],
       ["2–3 2 to 3", "org/near-tie", "23 5 benchmarks"],
       ["4", "org/firefox-only", "5.1 5 benchmarks"],
-      ["1 more benchmark to rank", "org/four-runs", "4 of 5 benchmarks"],
-      ["5 more benchmarks to rank", "org/old-workload", "0 of 5 benchmarks"],
+      ["1 more benchmark to rank", "org/one-benchmark", "203 1 of 2 benchmarks"],
+      ["2 more benchmarks to rank", "org/old-workload", "0 of 2 benchmarks"],
       ["Not ranked", "org/breaks", "89 6 benchmarks"],
     ];
     await until(rows, start, "the visitor's own group, ranked");
@@ -130,7 +130,7 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     assert.match(await rowOf("org/breaks").innerText(), /Low reliability/);
     assert.match(await rowOf("org/breaks").innerText(), /56% of 25 loads/);
     assert.equal(await table.getByText("Low reliability").count(), 1, "a reliable or unknown model is flagged");
-    assert.match(await rowOf("org/four-runs").innerText(), /1 of 5 uses\s+5 of 20 tries/, "the first reply after a load is missing from real use");
+    assert.match(await rowOf("org/one-benchmark").innerText(), /1 of 5 uses\s+2 of 20 tries/, "the first reply after a load is missing from real use");
     assert.match(await rowOf(QWEN).innerText(), /q4 · WebGPU · 756MB download/);
     assert.match(await rowOf(QWEN).innerText(), /30\d 8 uses/, "real use is missing");
     assert.match(await rowOf(QWEN).innerText(), /100% of 30 loads/);
@@ -141,12 +141,12 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     const words = await page.locator("body").innerText();
     assert.match(words, /speeds within 25% of each other aren't put in order/);
     assert.match(words, /transformers\.js 4\.2\.0 and the chat-v1 benchmark\. One result from older versions is left out\./);
-    assert.match(words, /needs 5 benchmarks to get one/);
+    assert.match(words, /needs 2 benchmarks to get one/);
     assert.match(words, /Using a model never changes its rank/);
     assert.ok(!/\d+ (people|users|visitors|devices)/.test(words), "a count of runs is called something else");
 
-    await store.write(standardChat("org/four-runs", 200, 1));
-    await until(async () => (await rows())[0], ["1", "org/four-runs", "203 5 benchmarks"], "a fifth run didn't show without a reload");
+    await store.write(standardChat("org/one-benchmark", 200, 1));
+    await until(async () => (await rows())[0], ["1", "org/one-benchmark", "203 2 benchmarks"], "a second benchmark didn't show without a reload");
 
     await pick("Browser", "Firefox");
     await until(rows, [["1", "org/firefox-only", "5.1 5 benchmarks"]], "the browser filter");

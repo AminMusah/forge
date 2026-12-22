@@ -17,7 +17,7 @@ const model = (modelId, speed, { runs = 5, loads = [0, 0], tries = [0, 0], trans
   runs: tries[0],
   runFailures: tries[0] >= 20 ? tries[1] : null,
   typical: null,
-  standard: runs ? [{ workload, runs, speed: runs >= 5 ? speed : null, ttftMs: null, prefillTokensPerSecond: null }] : [],
+  standard: runs ? [{ workload, runs, speed, ttftMs: null, prefillTokensPerSecond: null }] : [],
   ...rest,
 });
 const places = (models, better = "higher") =>
@@ -54,13 +54,14 @@ test("models on the same places are listed most reliable first", () => {
   assert.deepEqual(places([model("unknown", 20), model("some", 20, { loads: [30, 1] }), model("most", 19, { loads: [300, 1] })]).map(([id]) => id), ["most", "some", "unknown"]);
 });
 
-test("fewer than five standard runs are listed after the ranked ones, without a place", () => {
-  const { rows } = rankModels({ models: [model("four", 90, { runs: 4 }), model("none", 90, { runs: 0 }), model("five", 10)] }, "higher");
-  assert.deepEqual(rows.map((row) => [row.model.modelId, row.standing.kind, row.speeds?.runs]), [["five", "ranked", 5], ["four", "too-few-runs", 4], ["none", "too-few-runs", undefined]]);
+test("one standard run shows its speed but gets no place, and takes nobody's", () => {
+  const { rows } = rankModels({ models: [model("one", 90, { runs: 1 }), model("none", 90, { runs: 0 }), model("two", 10, { runs: 2 })] }, "higher");
+  assert.deepEqual(rows.map((row) => [row.model.modelId, row.standing.kind, row.speeds?.speed]), [["two", "ranked", 10], ["one", "too-few-runs", 90], ["none", "too-few-runs", undefined]]);
+  assert.equal(rows[0].standing.first, 1);
 });
 
 test("a model not shown to work 80% of the time sinks below every other and takes nobody's place", () => {
-  const board = [model("fast", 90, { loads: [25, 11] }), model("slow", 10), model("new", 50, { runs: 2 }), model("worse", 90, { loads: [25, 20] })];
+  const board = [model("fast", 90, { loads: [25, 11] }), model("slow", 10), model("new", 50, { runs: 1 }), model("worse", 90, { loads: [25, 20] })];
   assert.deepEqual(places(board), [["slow", "1-1"], ["new", "too-few-runs"], ["fast", "unreliable"], ["worse", "unreliable"]]);
   assert.equal(places([model("one-in-twenty", 10, { loads: [20, 1] })])[0][1], "1-1");
   assert.equal(places([model("two-in-twenty", 10, { loads: [20, 2] })])[0][1], "unreliable", "90% of 20 could still be 75%");

@@ -8,7 +8,7 @@ import { useOwnBenchmark } from "@/hooks/use-own-benchmark-store";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { duration, rate } from "@/lib/benchmark/format";
 import { gpuName, type Gpu } from "@/lib/benchmark/gpu-group";
-import { ENOUGH_LOADS, ENOUGH_RUNS, rankModels, type Board, type Measured, type Row } from "@/lib/benchmark/ranking";
+import { ENOUGH_LOADS, ENOUGH_TO_RANK, ENOUGH_USES, rankModels, type Board, type Measured, type Row } from "@/lib/benchmark/ranking";
 import { workloadFor } from "@/lib/benchmark/workloads";
 import { DEFAULT_DTYPE, type Dtype } from "@/lib/browser-models";
 import { useHasWebGPU } from "@/lib/client-env";
@@ -49,8 +49,9 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
   const measured = (value: (speeds: NonNullable<Row["speeds"]>) => number | null, format: (value: number) => string) =>
     function MeasuredCell({ speeds }: Row) {
       const shown = speeds && value(speeds);
-      if (shown) return <Value count={counted(speeds.runs, "benchmark")}>{format(shown)}</Value>;
-      return <Missing>{hasStandardRun ? `${speeds?.runs ?? 0} of ${ENOUGH_RUNS} benchmarks` : "No benchmark"}</Missing>;
+      const soFar = `${speeds?.runs ?? 0} of ${ENOUGH_TO_RANK} benchmarks`;
+      if (shown) return <Value count={speeds.runs < ENOUGH_TO_RANK ? soFar : counted(speeds.runs, "benchmark")}>{format(shown)}</Value>;
+      return <Missing>{hasStandardRun ? soFar : "No benchmark"}</Missing>;
     };
   /** A second number of the same benchmarks, whose count the speed already gives. */
   const alsoMeasured = (value: (speeds: NonNullable<Row["speeds"]>) => number | null, format: (value: number) => string) =>
@@ -65,7 +66,7 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
     cell: ({ model: { typical } }) => {
       if (!typical?.tries) return <Missing>No uses yet</Missing>;
       // Past five uses, fewer than five had a speed, and "6 of 5 uses" would explain nothing.
-      if (!typical.speed) return <Missing>{typical.tries < ENOUGH_RUNS ? `${typical.tries} of ${ENOUGH_RUNS} uses` : `${typical.runs} of ${ENOUGH_RUNS} timed`}</Missing>;
+      if (!typical.speed) return <Missing>{typical.tries < ENOUGH_USES ? `${typical.tries} of ${ENOUGH_USES} uses` : `${typical.runs} of ${ENOUGH_USES} timed`}</Missing>;
       return <Value count={counted(typical.runs, "use")}>{show(typical.speed)}</Value>;
     },
   };
@@ -94,7 +95,7 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
 
 function Rank({ standing, speeds, hasStandardRun }: Row & { hasStandardRun: boolean }) {
   if (standing.kind === "too-few-runs" && hasStandardRun) {
-    return <Missing>{counted(ENOUGH_RUNS - (speeds?.runs ?? 0), "more benchmark")} to rank</Missing>;
+    return <Missing>{counted(ENOUGH_TO_RANK - (speeds?.runs ?? 0), "more benchmark")} to rank</Missing>;
   }
   if (standing.kind !== "ranked") return <Missing>Not ranked</Missing>;
   const { first, last } = standing;
@@ -269,7 +270,7 @@ function Legend({ task, isChat, ranking, complete }: { task: HfTask; isChat: boo
       {workloadFor(task) ? (
         <p>
           Ranks come only from Benchmark on my device, which gives every model the same input. A model needs{" "}
-          {ENOUGH_RUNS} benchmarks to get one, and each browser can share one a day per model. Using a model never changes
+          {ENOUGH_TO_RANK} benchmarks to get one, and each browser can share one a day per model. Using a model never changes
           its rank: that counts as real use, the middle speed on whatever each model was given. Real use leaves out the
           first use after a model loads, which is always slow. Yours is
           your last benchmark of that model, kept in this browser only.

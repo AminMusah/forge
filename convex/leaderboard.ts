@@ -5,7 +5,7 @@ import { dtypeKey, type RunRecord } from "@/lib/browser-models/run-record";
 
 import { query } from "./_generated/server";
 import { oneOf, type Workload } from "./schema";
-import { mergeTallies, published, publishedSpeeds, type Tally } from "./summary";
+import { mergeTallies, published, publishedSpeeds, publishedUse, type Tally } from "./summary";
 
 /** At most this many summaries per read. Convex stops a query at 16 MiB, and a summary is at most about 40 KB. */
 const MAX_SUMMARIES = 300;
@@ -75,8 +75,7 @@ export const forGroup = query({
           device: of.device,
           transformers: of.transformers,
           ...published(all),
-          /** Median speed in real use, whatever the prompt or input. Shown as typical, never ranked. `tries` has the runs without a speed too, like the first after a load. */
-          typical: use ? { tries: use.runs, runs: publishedSpeeds(use).runs, speed: publishedSpeeds(use).speed } : null,
+          typical: use ? publishedUse(use) : null,
           /** The comparable speeds, per workload version. */
           standard: [...byWorkload].flatMap(([workload, tally]) => (workload ? [{ workload, ...publishedSpeeds(tally) }] : [])),
         };
