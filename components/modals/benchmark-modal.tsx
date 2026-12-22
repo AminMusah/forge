@@ -12,7 +12,6 @@ import { duration, rate } from "@/lib/benchmark/format";
 import { gpuName } from "@/lib/benchmark/gpu-group";
 import { BenchmarkInterrupted, runBenchmark, type BenchmarkResult, type Interruption, type Step } from "@/lib/benchmark/standard-run";
 import { estimateMs, workloadFor, type StandardWork } from "@/lib/benchmark/workloads";
-import { webgpuAdapter, type GpuAdapter } from "@/lib/browser-models";
 import { useLatestRun } from "@/lib/lifetime";
 import type { Model } from "@/lib/types";
 
@@ -36,7 +35,7 @@ export function BenchmarkModal() {
 type View =
   | { at: "offer" }
   | { at: "running"; step: Step; detail: string | null }
-  | { at: "result"; result: BenchmarkResult; gpu: GpuAdapter | null }
+  | { at: "result"; result: BenchmarkResult }
   | { at: "stopped"; why: string };
 
 const INTERRUPTED: Record<Interruption, string> = {
@@ -52,16 +51,14 @@ function Benchmark({ model, onClose }: { model: Model; onClose: () => void }) {
   const work = workloadFor(model.task);
 
   const { start, stop } = useLatestRun(
-    async (signal) => {
-      const result = await runBenchmark(model, {
+    (signal) =>
+      runBenchmark(model, {
         signal,
         onStep: (step) => setView({ at: "running", step, detail: null }),
         onProgress: (detail) => setView((now) => (now.at === "running" ? { ...now, detail } : now)),
-      });
-      return { result, gpu: await webgpuAdapter() };
-    },
+      }),
     {
-      onResult: ({ result, gpu }) => setView({ at: "result", result, gpu }),
+      onResult: (result) => setView({ at: "result", result }),
       onError: (error) =>
         setView({ at: "stopped", why: error instanceof BenchmarkInterrupted ? INTERRUPTED[error.by] : error instanceof Error ? error.message : String(error) }),
     }
@@ -88,7 +85,7 @@ function Benchmark({ model, onClose }: { model: Model; onClose: () => void }) {
 
       {view.at === "offer" && <Plan model={model} work={work} />}
       {view.at === "running" && <Progress step={view.step} detail={view.detail} work={work} />}
-      {view.at === "result" && <Result {...view} work={work} />}
+      {view.at === "result" && <Result result={view.result} work={work} />}
       {view.at === "stopped" && (
         <p ref={takeFocus} tabIndex={-1} className="outline-none">
           {view.why}
@@ -192,7 +189,7 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
 
 const speed = (perSecond: number | null) => (perSecond === null ? "Not measured" : `${rate(perSecond)} tokens per second`);
 
-function Result({ result: { measured, device, shared }, gpu, work }: { result: BenchmarkResult; gpu: GpuAdapter | null; work: StandardWork }) {
+function Result({ result: { measured, device, gpu, shared }, work }: { result: BenchmarkResult; work: StandardWork }) {
   const rows =
     measured.kind === "inference"
       ? [["One run", duration(measured.inferenceMs)]]

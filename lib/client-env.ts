@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-import { hasWebGPU } from "@/lib/browser-models";
+import { webgpuAdapter, type GpuAdapter } from "@/lib/browser-models";
 
 const never = () => () => {};
 
@@ -18,19 +18,25 @@ export function useClientSnapshot<T>(
   return useSyncExternalStore(subscribe, read, () => server);
 }
 
-let webgpu: boolean | undefined;
+let adapter: GpuAdapter | null | undefined;
 
 function probeWebGPU(onAnswer: () => void) {
-  void hasWebGPU().then((has) => {
-    webgpu = has;
+  void webgpuAdapter().then((found) => {
+    adapter = found;
     onAnswer();
   });
   return () => {};
 }
 
+/** The adapter WebGPU would use in this browser, null without one, undefined until the async probe answers. */
+export function useWebGPUAdapter(): GpuAdapter | null | undefined {
+  return useClientSnapshot(() => adapter, undefined, probeWebGPU);
+}
+
 /** Whether this browser has a WebGPU adapter: undefined until the async probe answers. */
 export function useHasWebGPU(): boolean | undefined {
-  return useClientSnapshot(() => webgpu, undefined, probeWebGPU);
+  const found = useWebGPUAdapter();
+  return found === undefined ? undefined : found !== null;
 }
 
 /** False on the server and while hydrating, true after. */

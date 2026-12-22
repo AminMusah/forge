@@ -66,7 +66,7 @@ const forge = {
         'ImportSpecifier[imported.name=/^(hasWebGPU|webgpuAdapter)$/]',
       ].join(", "),
       message:
-        "Only the browser has this value. Read during render, it breaks hydration; copied into state from an effect, it shows the wrong thing first and is the mount flag react-hooks/set-state-in-effect rejects. Each hand-made reader differed, and some asked for navigator.gpu instead of an adapter, so a blocklisted GPU was offered models it couldn't run (5283c4d, f86be5b). Use a hook from \"@/lib/client-env\": useHasWebGPU(), useMounted(), useMediaQuery(query), or useClientSnapshot(read, server, subscribe) for something new. For a value only an event handler needs, read it in the lib function that does the work, as buildShareLink() in lib/playground/share.ts does.",
+        "Only the browser has this value. Read during render, it breaks hydration; copied into state from an effect, it shows the wrong thing first and is the mount flag react-hooks/set-state-in-effect rejects. Each hand-made reader differed, and some asked for navigator.gpu instead of an adapter, so a blocklisted GPU was offered models it couldn't run (5283c4d, f86be5b). Use a hook from \"@/lib/client-env\": useHasWebGPU(), useWebGPUAdapter(), useMounted(), useMediaQuery(query), or useClientSnapshot(read, server, subscribe) for something new. For a value only an event handler needs, read it in the lib function that does the work, as buildShareLink() in lib/playground/share.ts does.",
     }),
     "no-env-branching": restricted({
       selector: [

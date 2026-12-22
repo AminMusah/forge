@@ -17,10 +17,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/convex/_generated/api";
 import { useConvexClient } from "@/hooks/use-convex-client";
-import { useVisitorGpu } from "@/hooks/use-visitor-gpu";
 import { gpuGroup, gpuName, gpuOf, type Gpu } from "@/lib/benchmark/gpu-group";
 import type { Board } from "@/lib/benchmark/ranking";
-import type { RunRecord } from "@/lib/browser-models/run-record";
+import { recordedGpu, type RunRecord } from "@/lib/browser-models/run-record";
+import { useWebGPUAdapter } from "@/lib/client-env";
 import { defaultChatModel } from "@/lib/models";
 import { hfTasks, taskLabel, taskSpec, type HfTask } from "@/lib/tasks";
 
@@ -73,7 +73,7 @@ export function Leaderboard({ url, task }: { url: string; task?: string | string
 type Groups = FunctionReturnType<typeof api.leaderboard.groups>;
 
 function Explorer({ initialTask }: { initialTask: HfTask }) {
-  const own = useVisitorGpu();
+  const adapter = useWebGPUAdapter();
   const [task, setTask] = React.useState(initialTask);
   /** A group picked by hand. Until then it is the visitor's own. */
   const [picked, setPicked] = React.useState<string>();
@@ -86,7 +86,8 @@ function Explorer({ initialTask }: { initialTask: HfTask }) {
   const { groups } = useQueries(queries) as { groups: Groups | Error | undefined };
   const measured = groups && !(groups instanceof Error) ? groups.groups.map(gpuGroup) : [];
 
-  if (own === undefined) return <Loading offline={false} />;
+  if (adapter === undefined) return <Loading offline={false} />;
+  const own = recordedGpu(adapter);
   const ownGroup = gpuGroup(own);
   const group = picked ?? ownGroup;
   const clear = () => {

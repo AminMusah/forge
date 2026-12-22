@@ -4,13 +4,13 @@ import * as React from "react";
 
 import { DownloadSize } from "@/components/benchmark/download-size";
 import { Button } from "@/components/ui/button";
-import { useHasWebGPU } from "@/lib/client-env";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { duration, rate } from "@/lib/benchmark/format";
 import { gpuName, type Gpu } from "@/lib/benchmark/gpu-group";
 import { ENOUGH_LOADS, ENOUGH_RUNS, rankModels, type Board, type Measured, type Row } from "@/lib/benchmark/ranking";
 import { workloadFor } from "@/lib/benchmark/workloads";
 import { DEFAULT_DTYPE, type Dtype } from "@/lib/browser-models";
+import { useHasWebGPU } from "@/lib/client-env";
 import { defaultModels } from "@/lib/models";
 import { openLabel, taskLabel, taskSpec, type HfTask } from "@/lib/tasks";
 import type { Model } from "@/lib/types";

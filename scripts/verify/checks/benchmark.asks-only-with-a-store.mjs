@@ -19,6 +19,7 @@ export const files = [
   "components/ui/switch.tsx",
   "hooks/use-run-sharing-store.ts",
   "lib/benchmark/**",
+  "lib/deployment/**",
   "lib/persisted.ts",
   "scripts/verify/benchmark-server.mjs",
   "package.json",

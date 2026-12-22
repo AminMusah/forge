@@ -5,7 +5,7 @@ import { routes } from "@/lib/api/routes";
 import { serveAnonymous } from "@/lib/api/server";
 import { askHub } from "@/lib/benchmark/hub-model";
 import { implausible } from "@/lib/benchmark/plausible";
-import { runStore } from "@/lib/benchmark/store";
+import { policy } from "@/lib/deployment/server";
 
 /**
  * Stores one run record for the community benchmark. Nothing about who sent it
@@ -13,7 +13,7 @@ import { runStore } from "@/lib/benchmark/store";
  * what is stored.
  */
 export const POST = serveAnonymous(routes.runs, async ({ body: record, fail }) => {
-  const store = runStore();
+  const store = policy.runStore;
   if (!store) return { result: "not-configured" as const };
 
   const problem = implausible(record);

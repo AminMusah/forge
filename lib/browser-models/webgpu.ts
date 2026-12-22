@@ -29,7 +29,3 @@ export function webgpuAdapter(): Promise<GpuAdapter | null> {
   })();
   return adapter;
 }
-
-export async function hasWebGPU(): Promise<boolean> {
-  return (await webgpuAdapter()) !== null;
-}

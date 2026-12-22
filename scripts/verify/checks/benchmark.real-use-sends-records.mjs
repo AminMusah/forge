@@ -22,6 +22,7 @@ export const files = [
   "hooks/use-run-sharing-store.ts",
   "lib/api/**",
   "lib/benchmark/**",
+  "lib/deployment/**",
   "lib/browser-models/**",
   "lib/forge-error.ts",
   "lib/persisted.ts",

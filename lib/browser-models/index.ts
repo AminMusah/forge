@@ -27,4 +27,4 @@ export {
 } from "./client";
 export type { ChatTurn, RouteTurn, RunInput } from "./protocol";
 export type { Device, GenerationStats, InferenceStats, LoadStats, RunStats } from "./stats";
-export { hasWebGPU, webgpuAdapter, type GpuAdapter } from "./webgpu";
+export { webgpuAdapter, type GpuAdapter } from "./webgpu";

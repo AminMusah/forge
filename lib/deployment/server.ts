@@ -4,11 +4,12 @@ import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { z } from "zod";
 
 import { isLocalBaseURL, type Connection } from "@/lib/connection";
 import { ForgeError } from "@/lib/forge-error";
 
-import { LOCAL_ENDPOINTS_ATTRIBUTE } from "./page-policy";
+import { LOCAL_ENDPOINTS_ATTRIBUTE, RUN_STORE_ATTRIBUTE } from "./page-policy";
 
 /**
  * A production build may answer strangers, and then fetching the endpoint they
@@ -16,6 +17,13 @@ import { LOCAL_ENDPOINTS_ATTRIBUTE } from "./page-policy";
  * your own machine IS the feature, and nothing is blocked.
  */
 const hosted = process.env.NODE_ENV === "production";
+
+const storeConfig = z.object({
+  NEXT_PUBLIC_CONVEX_URL: z.url(),
+  BENCHMARK_WRITE_SECRET: z.string().min(32),
+});
+// The whole environment: Next writes a NEXT_PUBLIC_ variable read by name into the build.
+const store = storeConfig.safeParse(process.env).data;
 
 /** One message for every refusal: see assertFetchableBaseURL. */
 const UNREACHABLE = "Couldn't verify that endpoint. Check the base URL.";
@@ -138,7 +146,13 @@ const fetchGuarded: typeof fetch = async (input, init) => {
  */
 export const policy = {
   /** Spread on <html> by app/layout.tsx. */
-  pageAttributes: { [LOCAL_ENDPOINTS_ATTRIBUTE]: !hosted },
+  pageAttributes: { [LOCAL_ENDPOINTS_ATTRIBUTE]: !hosted, ...(store && { [RUN_STORE_ATTRIBUTE]: "" }) },
+
+  /** Where this server stores run records, or null when it doesn't. Never hand it to a page: it holds the write secret. */
+  runStore: store ? { url: store.NEXT_PUBLIC_CONVEX_URL, secret: store.BENCHMARK_WRITE_SECRET } : null,
+
+  /** Where a page reads the leaderboard, or null without a store. Reading needs no secret. */
+  leaderboardUrl: storeConfig.pick({ NEXT_PUBLIC_CONVEX_URL: true }).safeParse(process.env).data?.NEXT_PUBLIC_CONVEX_URL ?? null,
 
   /**
    * The free codegen allowance bounds the operator's bill against anonymous

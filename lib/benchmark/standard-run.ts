@@ -7,7 +7,9 @@ import {
   preload,
   run,
   subscribeUse,
+  webgpuAdapter,
   type GenerationStats,
+  type GpuAdapter,
   type InferenceStats,
   type JobReport,
   type Run,
@@ -46,6 +48,7 @@ export type Measured = Omit<GenerationStats, "promptTokens" | "newTokens"> | Inf
 export interface BenchmarkResult {
   measured: Measured;
   device: JobReport["spec"]["device"];
+  gpu: GpuAdapter | null;
   /** Whether the community benchmark has the record. */
   shared: Promise<boolean>;
 }
@@ -161,11 +164,12 @@ export async function runBenchmark(
     for (let n = 1; n <= work.warmUps; n++) await job(repeat, { kind: "warm-up", run: n, of: work.warmUps });
     const runs: WorkedStats[] = [];
     for (let n = 1; n <= work.measured; n++) runs.push(await job(repeat, { kind: "measured", run: n, of: work.measured }));
+    const gpu = await webgpuAdapter();
     signal.throwIfAborted();
 
     const measured = medianRun(runs);
     const report: JobReport = { ...(last as unknown as JobReport), outcome: { result: "worked", stats: { ...measured, load } } };
-    return { measured: measured as Measured, device: report.spec.device, shared: share(report) };
+    return { measured: measured as Measured, device: report.spec.device, gpu, shared: share(report) };
   } catch (error) {
     const report = last as JobReport | null;
     if (!signal.aborted && report?.outcome.result === "failed") void share(report);

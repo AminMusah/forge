@@ -27,6 +27,7 @@ export const files = [
   "hooks/use-model-store.ts",
   "hooks/use-run-sharing-store.ts",
   "lib/benchmark/**",
+  "lib/deployment/**",
   "lib/browser-models/**",
   "lib/lifetime.ts",
   "public/benchmark/**",

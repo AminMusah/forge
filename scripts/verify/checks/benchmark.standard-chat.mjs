@@ -16,6 +16,7 @@ export const files = [
   "components/modals/benchmark-modal.tsx",
   "hooks/use-run-sharing-store.ts",
   "lib/benchmark/**",
+  "lib/deployment/**",
   "lib/browser-models/**",
   "lib/lifetime.ts",
   "scripts/verify/benchmark-server.mjs",

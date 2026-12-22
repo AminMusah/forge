@@ -178,7 +178,7 @@ export async function startBuild({ env, hubURL }) {
 
 /** Marks pages as coming from a server with a store. The harness's own servers have none; benchmark.asks-only-with-a-store covers one that does. */
 export async function pretendStore(context) {
-  const { RUN_STORE_ATTRIBUTE } = await importApp("lib/benchmark/page-attribute.ts");
+  const { RUN_STORE_ATTRIBUTE } = await importApp("lib/deployment/page-policy.ts");
   await context.addInitScript((attribute) => {
     if (window.top !== window) return;
     const mark = () => document.documentElement?.setAttribute(attribute, "");

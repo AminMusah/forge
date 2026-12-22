@@ -15,11 +15,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import { useHasWebGPU } from "@/lib/client-env";
 import { useModal } from "@/hooks/use-modal-store";
 import { selectModel, useCatalog, useSelectedModel } from "@/hooks/use-model-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
 import { canBenchmark } from "@/lib/benchmark/workloads";
+import { useHasWebGPU } from "@/lib/client-env";
 import { rebindConversation } from "@/lib/conversation";
 import type { HfTask } from "@/lib/tasks";
 import { selectTransport } from "@/lib/transport-kind";

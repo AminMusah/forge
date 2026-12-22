@@ -16,6 +16,7 @@ export const files = [
   "convex.json",
   "lib/api/**",
   "lib/benchmark/**",
+  "lib/deployment/**",
   "lib/browser-models/run-record.ts",
   "lib/forge-error.ts",
   "lib/models.ts",
