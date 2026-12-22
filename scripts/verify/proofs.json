@@ -133,6 +133,20 @@
       }
     ]
   },
+  "models.cpu-fallback-is-reported": {
+    "module": "sha256:f47f6e4d2bd35a56a6cc60fa1d5c294aeee53a9894133fc5040bf71394804a41",
+    "proofs": [
+      {
+        "guard": "04ab8eb0c95b13d258cd094676824be43c2183fe",
+        "parent": "67c02b234fadefb982669aec8cf3c3e12ac98699",
+        "redOnParent": true,
+        "failure": "refused run: forge.run rejected: This model couldn't be loaded — its ONNX file looks broken (a bad export). Try a different model for this task.",
+        "greenOnHead": true,
+        "head": "a767aff1279e6bb268cba802c452c47d4fab7a02",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "models.load-progress": {
     "module": "sha256:94bd8d584855d82e015fbf4c207a73dad5813deb98a23f3cd86538a0c7c7dd55",
     "proofs": [
