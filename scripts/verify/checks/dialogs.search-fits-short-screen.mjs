@@ -6,10 +6,10 @@ export const id = "dialogs.search-fits-short-screen";
 export const feature = "layout";
 export const layer = "ci";
 export const mode = "hosted";
-export const guards = [];
-export const gating = false;
+export const guards = ["2d8caa74a5637c30645643ab136c95101774f03e"];
 export const files = [
   "components/modals/search-chats-modal.tsx",
+  "components/modals/spotlight-dialog.tsx",
   "components/ui/dialog.tsx",
   "app/globals.css",
   "scripts/verify/dialogs.mjs",
