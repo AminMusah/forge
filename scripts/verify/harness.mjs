@@ -532,8 +532,8 @@ export function ledgerProblems(checks, ledger) {
   return problems;
 }
 
-/** A local OpenAI-compatible endpoint with open CORS that streams `tokens` as SSE chunks. */
-export async function fakeOpenAI({ tokens = 20, delayMs = 0, model = "fake-model" } = {}) {
+/** A local OpenAI-compatible endpoint with open CORS that streams `tokens` as SSE chunks. With `gate`, a promise, it sends only the first until that resolves. */
+export async function fakeOpenAI({ tokens = 20, delayMs = 0, model = "fake-model", gate } = {}) {
   const pieces = typeof tokens === "number" ? Array.from({ length: tokens }, (_, i) => `t${i} `) : tokens;
   const requests = [];
   const server = http.createServer(async (req, res) => {
@@ -574,6 +574,7 @@ export async function fakeOpenAI({ tokens = 20, delayMs = 0, model = "fake-model
     for (const piece of pieces) {
       if (record.aborted) return;
       res.write(`data: ${JSON.stringify(chunk({ content: piece }))}\n\n`);
+      await gate;
       if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     }
     res.write(`data: ${JSON.stringify(chunk({}, "stop"))}\n\n`);
