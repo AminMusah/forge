@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -12,6 +11,7 @@ import {
   git,
   headLabel,
   ledgerProblems,
+  linkHarnessPackages,
   loadChecks,
   mkdirp,
   moduleHash,
@@ -66,8 +66,6 @@ if (!shas.length) {
 const uncommitted = uncommittedFiles();
 if (uncommitted.length) console.warn(`warning: the green run uses uncommitted changes, so the proof will say +dirty: ${uncommitted.join(", ")}`);
 
-const playwrightDir = path.dirname(fs.realpathSync(createRequire(path.join(ROOT, "package.json")).resolve("playwright-core/package.json")));
-
 function runCheckIn(cwd, label) {
   const json = path.join(mkdirp(path.join(ROOT, ".verify", "prove")), `${check.id}.${label}.json`);
   fs.rmSync(json, { force: true });
@@ -99,8 +97,7 @@ function prepareWorktree(sha) {
     shell: process.platform === "win32",
   });
   if (install.status !== 0) throw new Error(`pnpm install failed in ${dir}`);
-  const link = path.join(dir, "node_modules", "playwright-core");
-  if (!fs.existsSync(link)) fs.symlinkSync(playwrightDir, link, "junction");
+  linkHarnessPackages(dir);
   return dir;
 }
 
