@@ -1,0 +1,57 @@
+{
+  "key": {
+    "transformers": "4.2.0",
+    "models": [
+      {
+        "modelId": "onnx-community/Qwen2.5-0.5B-Instruct",
+        "task": "text-generation",
+        "dtype": "q4"
+      },
+      {
+        "modelId": "onnx-community/whisper-base",
+        "task": "automatic-speech-recognition",
+        "dtype": {
+          "encoder_model": "fp32",
+          "decoder_model_merged": "q4"
+        }
+      },
+      {
+        "modelId": "Xenova/detr-resnet-50",
+        "task": "object-detection",
+        "dtype": "q4"
+      },
+      {
+        "modelId": "Xenova/segformer-b0-finetuned-ade-512-512",
+        "task": "image-segmentation",
+        "dtype": "q8"
+      },
+      {
+        "modelId": "Xenova/modnet",
+        "task": "background-removal",
+        "dtype": "q4"
+      },
+      {
+        "modelId": "Xenova/clip-vit-base-patch32",
+        "task": "zero-shot-image-classification",
+        "dtype": "q4"
+      }
+    ],
+    "sources": {
+      "lib/browser-models/worker.ts": "sha256:e71b81cdd878f9cd56efba7d8ac37733dc13667d22dee4008b7c43a1c4b8a4c4",
+      "lib/tasks.ts": "sha256:0e69411e62e71460810557aae53490859cc8ba2eab3eda33297865f910fe843b"
+    }
+  },
+  "gpu": {
+    "vendor": "intel",
+    "architecture": "gen-12lp"
+  },
+  "checks": [
+    "chat.stop-settles",
+    "chat.stop-while-loading",
+    "models.broken-is-quarantined",
+    "tasks.outputs-match-contract",
+    "worker.recovers"
+  ],
+  "head": "ff3368db6b9ac4859c3adbdb3a8225982c3ae32a",
+  "at": "2026-12-22"
+}

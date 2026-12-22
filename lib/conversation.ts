@@ -1,21 +1,21 @@
 import { Chat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import { DefaultChatTransport, type ChatTransport, type UIMessage } from "ai";
 import { toast } from "sonner";
 
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useModal } from "@/hooks/use-modal-store";
-import {
-  chatModels,
-  resolveChatModel,
-  useModelStore,
-} from "@/hooks/use-model-store";
+import { markReasoning, modelById } from "@/hooks/use-model-store";
 import { useTokenStore } from "@/hooks/use-token-store";
+import { streamFetch } from "@/lib/api/client";
+import { routes, type RequestOf } from "@/lib/api/routes";
 import { composeWithFile } from "@/lib/attachments";
+import { loadSpecFor } from "@/lib/browser-models";
 import { BrowserTransport } from "@/lib/browser-transport";
+import { ForgeError } from "@/lib/forge-error";
 import { LocalChatTransport } from "@/lib/local-chat-transport";
 import { splitLeakedReasoning } from "@/lib/reasoning";
-import { transportFor } from "@/lib/transport-kind";
+import { selectTransport, type TransportKind } from "@/lib/transport-kind";
 import type { ChatMessage, MessageFile } from "@/lib/types";
 
 /**
@@ -26,35 +26,17 @@ import type { ChatMessage, MessageFile } from "@/lib/types";
  *
  * Callers never see UIMessage, the Chat instance, or the message conversion.
  * The chat store keeps what a turn doesn't cause: titles, recency, rename,
- * delete. Model rebinding is NOT in that list, though it looks like it should
- * be: an instance picks its transport once, so re-pinning a chat to a model on
- * another backend has to rebuild the conversation — see rebindConversation.
- */
-const conversations = new Map<
-  string,
-  { instance: Chat<UIMessage>; identity: string }
->();
-
-/**
- * Instances superseded by a rebuild, waiting to be stopped AFTER commit.
+ * delete.
  *
- * conversationOf runs inside a useMemo, and React may discard a render it never
- * commits (StrictMode's double invocation, a concurrent render, a thrown
- * Suspense). stop() aborts a live stream and can't be undone, so doing it during
- * render risks killing a reply for a render that never happened. Building an
- * instance is safe to repeat — it reseeds from the store — but stopping one is
- * not, so only the stop is deferred.
+ * A chat has ONE instance for as long as it exists, and the instance looks its
+ * transport up for each message. useChat listens to an instance's messages by
+ * its id, so a second instance for the same chat streams unheard: the reply
+ * stays on "Thinking…" until it ends.
  */
-const supersededInstances = new Set<Chat<UIMessage>>();
+const conversations = new Map<string, Chat<UIMessage>>();
 
-/**
- * Stop everything a rebuild replaced. Called from an effect once the render that
- * caused the rebuild has actually committed.
- */
-export function flushSupersededConversations() {
-  for (const instance of supersededInstances) void instance.stop();
-  supersededInstances.clear();
-}
+/** Chats whose model was switched mid-reply, until that reply has stopped. */
+const switchedMidReply = new Set<string>();
 
 /** Turns that failed for want of a token, resent once one is added. */
 const awaitingToken = new Set<string>();
@@ -122,108 +104,112 @@ function toChatMessages(messages: UIMessage[]): ChatMessage[] {
     });
 }
 
+const modelIdOf = (chatId: string) =>
+  useChatStore.getState().chats.find((c) => c.id === chatId)?.modelId;
+
+/**
+ * What answers a chat's next message, decided when it is sent. The model can be
+ * re-pinned, and the provider is fetched after mount (its key is httpOnly, so
+ * only the server knows it's set), so an earlier answer goes stale.
+ *
+ * This serves CHAT (text-generation) only. Every other task runs in a generated
+ * PlaygroundView, which reaches the model through the forge bridge.
+ */
+function transportFor(chatId: string): { kind: TransportKind; transport: ChatTransport<UIMessage> } {
+  const modelId = modelIdOf(chatId);
+  // A BYO-chat model is synthetic (derived from the chat connection), and
+  // modelById matches it even when the connection has since been re-pointed.
+  const model = modelById(modelId);
+  const kind = selectTransport(model, useChatProviderStore.getState().baseURL, modelId);
+
+  // `model &&` narrows for the compiler; selectTransport only answers
+  // "browser" for a model it was given.
+  if (model && kind === "browser") return { kind, transport: new BrowserTransport(loadSpecFor(model)) };
+  if (kind === "local") return { kind, transport: new LocalChatTransport(model?.reasoning === true) };
+  if (kind === "byo") {
+    return {
+      kind,
+      transport: new DefaultChatTransport<UIMessage>({
+        api: routes.chatByo.path,
+        fetch: streamFetch,
+        prepareSendMessagesRequest: ({ messages, body }) => ({
+          body: { ...body, messages, reasoning: model?.reasoning } satisfies RequestOf<typeof routes.chatByo>,
+        }),
+      }),
+    };
+  }
+  return {
+    kind,
+    transport: new DefaultChatTransport<UIMessage>({
+      api: routes.chat.path,
+      fetch: streamFetch,
+      prepareSendMessagesRequest: ({ messages, body }) => {
+        if (!modelId) throw new ForgeError("invalid-request", "This chat has no model.");
+        return {
+          body: {
+            ...body,
+            messages,
+            modelId,
+            provider: model?.provider,
+            reasoning: model?.reasoning,
+          } satisfies RequestOf<typeof routes.chat>,
+        };
+      },
+    }),
+  };
+}
+
 /**
  * The live Chat instance for a chat, created on first use and seeded from the
  * stored transcript. Module-private in spirit — only useConversation should
  * reach for it, so views never handle UIMessage or the instance itself.
  */
 export function conversationOf(chatId: string): Chat<UIMessage> {
-  const modelIdOf = () =>
-    useChatStore.getState().chats.find((c) => c.id === chatId)?.modelId;
-
-  // A BYO-chat model is synthetic (derived from the chat connection), so it
-  // won't be in the persisted store — chatModels adds it, resolveChatModel
-  // matches it even when the connection has since been re-pointed.
-  const modelOf = () => resolveChatModel(chatModels(), modelIdOf());
-
-  // conversationOf serves CHAT (text-generation) — every other task runs in a
-  // generated PlaygroundView, which reaches the model through the forge bridge,
-  // not here. So the transport is one of four peers: a browser model runs on the
-  // user's GPU; a localhost provider is called straight from the browser; a BYO
-  // model goes to /api/chat-byo (their own OpenAI-compatible provider);
-  // everything else goes to /api/chat (the HF router). Downstream is identical.
-  const model = modelOf();
-  // Chosen once, for the life of this instance. onFinish and onError close over
-  // the kind rather than re-deriving it from the model flags.
-  const { kind, identity } = transportFor(
-    model,
-    useChatProviderStore.getState().baseURL,
-    modelIdOf()
-  );
-
-  // An instance is reusable only while the inputs it was built from still hold.
-  // Rebinds evict eagerly, but not every change is a rebind: the chat provider is
-  // fetched AFTER mount (its key is httpOnly, so only the server knows it's set),
-  // so a BYO chat's first conversationOf can land before the connection is known,
-  // resolve to the router, and cache that. Comparing identities rebuilds it once
-  // the connection arrives instead of answering with the stale transport forever.
   const existing = conversations.get(chatId);
-  if (existing?.identity === identity) return existing.instance;
-  // Queue the stop rather than doing it here: this runs inside a useMemo, and a
-  // render React discards would otherwise abort a live stream. The map entry is
-  // replaced by the set() below; useConversation flushes the stop after commit.
-  if (existing) supersededInstances.add(existing.instance);
+  if (existing) return existing;
 
+  let answeredBy: TransportKind | undefined;
   const stored = useChatStore.getState().chats.find((c) => c.id === chatId);
-  const transport =
-    // `model &&` narrows for the compiler; selectTransport only answers
-    // "browser" for a model it was given.
-    model && kind === "browser"
-      ? new BrowserTransport(model.id, model.dtype)
-      : kind === "local"
-        ? new LocalChatTransport(model?.reasoning === true)
-        : kind === "byo"
-          ? new DefaultChatTransport<UIMessage>({
-              api: "/api/chat-byo",
-              prepareSendMessagesRequest: ({ messages, body }) => ({
-                body: { ...body, messages, reasoning: modelOf()?.reasoning },
-              }),
-            })
-          : new DefaultChatTransport<UIMessage>({
-              api: "/api/chat",
-              // Resolve the model at request time so a rebind WITHIN the router
-              // — to another HF model — lands without rebuilding the instance.
-              prepareSendMessagesRequest: ({ messages, body }) => {
-                const current = modelOf();
-                return {
-                  body: {
-                    ...body,
-                    messages,
-                    modelId: modelIdOf(),
-                    provider: current?.provider,
-                    reasoning: current?.reasoning,
-                  },
-                };
-              },
-            });
-
   const instance = new Chat<UIMessage>({
     id: chatId,
     messages: toUIMessages(stored?.messages ?? []),
-    transport,
-    onFinish: () => {
-      // An instance evicted mid-stream (a rebind) still finishes its aborted
-      // stream. Its transcript is stale the moment it was replaced, and its
-      // empty tail is the abort rather than a router failure — so it must
-      // neither write nor toast.
-      if (conversations.get(chatId)?.instance !== instance) return;
+    transport: {
+      sendMessages: (options) => {
+        const { kind, transport } = transportFor(chatId);
+        // This request answers the waiting turn, or the user has moved past it.
+        awaitingToken.delete(chatId);
+        answeredBy = kind;
+        return transport.sendMessages(options);
+      },
+      // No transport keeps a stream to come back to.
+      reconnectToStream: async () => null,
+    },
+    onFinish: ({ message, isAbort, isError }) => {
+      // The half-written reply answers a question the user has just re-aimed at
+      // another model, with nothing to mark it as cut off. Dropped here and not
+      // when the switch happens, because tokens can still land until now.
+      if (switchedMidReply.delete(chatId) && instance.lastMessage?.id === message.id) {
+        instance.messages = instance.messages.slice(0, -1);
+      }
 
       const messages = transcriptOf(chatId, instance.messages);
       const last = messages.at(-1);
 
       // Reasoning that leaked into the text means the server didn't know this
       // model reasons — flag it so the next turn extracts it properly.
-      const modelId = modelIdOf();
+      const modelId = modelIdOf(chatId);
       if (modelId && last?.role === "assistant" && last.reasoning) {
-        useModelStore.getState().markReasoning(modelId);
+        markReasoning(modelId);
       }
 
       // Router failures that end the stream WITHOUT an error event leave no
       // assistant text behind — an empty reply is the only symptom, and only the
-      // HF router does this. Browser and BYO transports surface real errors via
-      // onError, so gating here avoids a confusing second toast on those paths.
+      // HF router does this. Other transports, and a router request that failed
+      // outright, already reported through onError: no second toast for them.
       if (
-        kind === "hf-router" &&
+        answeredBy === "hf-router" &&
+        !isAbort &&
+        !isError &&
         (last?.role !== "assistant" || !last.content)
       ) {
         toast.error("The model returned no response", {
@@ -234,32 +220,20 @@ export function conversationOf(chatId: string): Chat<UIMessage> {
       syncTranscript(chatId, messages);
     },
     onError: (error) => {
-      // Only the HF router needs a token. A browser model runs on the GPU, and
-      // a local or BYO model uses the user's own provider — none of their
-      // failures is a missing token, so don't prompt for one; just surface what
-      // went wrong.
-      if (kind !== "hf-router") {
-        toast.error("Reply failed", { description: error.message });
+      // A missing token is the one failure with an obvious next step: prompt
+      // for it, remember the turn, and resend it once the token lands. The
+      // refresh shows the panel the cookie is gone.
+      if (error instanceof ForgeError && error.code === "needs-token") {
+        awaitingToken.add(chatId);
+        void useTokenStore.getState().refresh();
+        useModal.getState().onOpen("providers");
         return;
       }
-
-      // A missing token is the one failure with an obvious next step: prompt
-      // for it, remember the turn, and resend it once the token lands.
-      void useTokenStore
-        .getState()
-        .refresh()
-        .then(() => {
-          if (useTokenStore.getState().hasToken) {
-            toast.error("Reply failed", { description: error.message });
-          } else {
-            awaitingToken.add(chatId);
-            useModal.getState().onOpen("providers");
-          }
-        });
+      toast.error("Reply failed", { description: error.message });
     },
   });
 
-  conversations.set(chatId, { instance, identity });
+  conversations.set(chatId, instance);
   return instance;
 }
 
@@ -319,41 +293,22 @@ export function sendToConversation(
   text: string,
   file?: MessageFile
 ) {
-  // Recorded in the store for recency and search; the instance owns the stream.
-  useChatStore.getState().sendMessage(chatId, text, file);
-  // The store keeps what was typed; the model gets the file inlined ahead of it.
-  void conversationOf(chatId).sendMessage({
-    text: file ? composeWithFile(text.trim(), file) : text,
-  });
+  const instance = conversationOf(chatId);
+  const message = useChatStore.getState().sendMessage(chatId, text, file);
+  // Under the store's id, or transcriptOf can't find what the user typed.
+  if (message) void instance.sendMessage(toUIMessages([message])[0]);
 }
 
 /**
- * Drops a reply that was still streaming when its conversation was replaced.
- * The transcript syncs every token, so an aborted stream leaves a half-written
- * assistant turn behind — one that answers a question the user has just re-aimed
- * at a different model, with nothing to mark it as cut off.
- */
-function dropPartialReply(chatId: string) {
-  const messages =
-    useChatStore.getState().chats.find((c) => c.id === chatId)?.messages ?? [];
-  if (messages.at(-1)?.role !== "assistant") return;
-  syncTranscript(chatId, messages.slice(0, -1));
-}
-
-/**
- * Re-pins a chat to another model and rebuilds its conversation — one verb, so
- * callers don't have to know that an instance picks its transport once and keeps
- * it. Without the rebuild a rebind across backends keeps talking to the old one:
- * the router transport would post the new model's id to /api/chat, and a
- * BrowserTransport would go on running the model id it froze at construction.
+ * Re-pins a chat to another model. The next message finds the new model's
+ * transport by itself; a reply still being written by the old one is stopped.
  */
 export function rebindConversation(chatId: string, modelId: string) {
-  const status = conversations.get(chatId)?.instance.status;
-  const streaming = status === "streaming" || status === "submitted";
   if (!useChatStore.getState().rebindModel(chatId, modelId)) return;
-  // Evicting stops the stream; useConversation rebuilds on the kind change.
-  evictConversation(chatId);
-  if (streaming) dropPartialReply(chatId);
+  const instance = conversations.get(chatId);
+  if (instance?.status !== "streaming" && instance?.status !== "submitted") return;
+  switchedMidReply.add(chatId);
+  void instance.stop();
 }
 
 /**
@@ -362,19 +317,13 @@ export function rebindConversation(chatId: string, modelId: string) {
  */
 export function retryPendingConversations() {
   for (const chatId of awaitingToken) {
-    void conversations.get(chatId)?.instance.sendMessage();
+    void conversations.get(chatId)?.sendMessage();
   }
   awaitingToken.clear();
 }
 
-/**
- * Stops any in-flight stream and forgets the conversation — because the chat was
- * deleted, or because it must be rebuilt on another transport. The next
- * conversationOf reseeds from the store, so the transcript survives either way.
- */
+/** Stops any in-flight stream and forgets the conversation, because its chat was deleted. */
 export function evictConversation(chatId: string) {
-  const existing = conversations.get(chatId);
-  if (!existing) return;
-  void existing.instance.stop();
+  void conversations.get(chatId)?.stop();
   conversations.delete(chatId);
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { useTheme } from "next-themes";
 import { Display, Moon, Sun } from "reicon-react";
 
@@ -12,16 +11,14 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useMounted } from "@/lib/client-env";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
 
   // next-themes reads localStorage, so `theme` is unknown during SSR;
   // render a placeholder until mounted to avoid a hydration mismatch.
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useMounted();
   if (!mounted) return <div className="size-8 shrink-0" />;
 
   return (

@@ -4,22 +4,23 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Trash5 } from "reicon-react";
 
+import { Page, Stack } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
-import { useModelStore } from "@/hooks/use-model-store";
-import {
-  enumerateCachedModels,
-  formatBytes,
-  removeCachedModel,
-} from "@/lib/model-cache";
-import { releaseModel } from "@/lib/worker-client";
-import { isLocalBaseURL, localProvidersAvailable } from "@/lib/connection";
+import { forgetModel, isBroken, useCatalog, useLearned } from "@/hooks/use-model-store";
+import { formatBytes, listDownloads, removeDownload } from "@/lib/browser-models";
+import { isLocalBaseURL } from "@/lib/connection";
+import { useLocalEndpoints } from "@/lib/deployment/client";
+import { useLatestRun } from "@/lib/lifetime";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
 import { useOpenModel } from "@/hooks/use-open-model";
-import { openActionLabel } from "@/lib/task-support";
+import { openLabel } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
+
+type Downloads = Awaited<ReturnType<typeof listDownloads>>;
+type Installed = Awaited<ReturnType<typeof listOllamaModels>>;
 
 /** A row in the storage list — a model on disk we can measure and free. */
 interface Entry {
@@ -34,6 +35,8 @@ interface Entry {
    * anything cached before it was ever added to the store.
    */
   model?: Model;
+  /** It failed when it ran in this browser, so the catalog hides it everywhere else. */
+  broken?: boolean;
 }
 
 /**
@@ -44,25 +47,24 @@ interface Entry {
 export default function DownloadedPage() {
   const { onOpen } = useModal();
   const openModel = useOpenModel();
-  const models = useModelStore((s) => s.models);
+  const models = useCatalog({ includeBroken: true });
+  const learned = useLearned();
   const chatBase = useChatProviderStore((s) => s.baseURL);
   const codegenBase = useCodegenProviderStore((s) => s.baseURL);
   const refreshChat = useChatProviderStore((s) => s.refresh);
   const refreshCodegen = useCodegenProviderStore((s) => s.refresh);
 
-  const [browser, setBrowser] = React.useState<Entry[] | null>(null);
-  const [ollama, setOllama] = React.useState<Entry[] | null>(null);
+  const [downloads, setDownloads] = React.useState<Downloads | null>(null);
+  const [installed, setInstalled] = React.useState<{ base: string; models: Installed } | null>(null);
 
-  // Resolved after mount to keep SSR and hydration in agreement — see
-  // localProvidersAvailable. False on a deploy, where Ollama is unreachable and
-  // Providers doesn't offer it, so the whole section would be a dead end.
-  const [allowLocal, setAllowLocal] = React.useState(false);
-  React.useEffect(() => setAllowLocal(localProvidersAvailable()), []);
+  const allowLocal = useLocalEndpoints();
 
-  // The Ollama endpoint rides whichever configured connection is local.
+  // The Ollama endpoint rides whichever configured connection is local. The
+  // stored one can be out of reach: localhost cookies are shared across ports,
+  // so `next start` sees what `next dev` saved.
   const localBase = React.useMemo(
-    () => [chatBase, codegenBase].find((b) => b && isLocalBaseURL(b)) ?? null,
-    [chatBase, codegenBase]
+    () => (allowLocal && [chatBase, codegenBase].find((b) => b && isLocalBaseURL(b))) || null,
+    [allowLocal, chatBase, codegenBase]
   );
 
   // The connection cookies are httpOnly, so ask the server what's set.
@@ -71,37 +73,34 @@ export default function DownloadedPage() {
     void refreshCodegen();
   }, [refreshChat, refreshCodegen]);
 
-  const refreshBrowser = React.useCallback(async () => {
-    const cached = await enumerateCachedModels();
-    setBrowser(
-      cached.map(({ modelId, bytes }) => {
-        const known = models.find((m) => m.id === modelId);
-        return {
-          id: modelId,
-          label: known?.name ?? modelId,
-          sub: modelId,
-          bytes,
-          model: known,
-        };
-      })
-    );
-  }, [models]);
+  const { start: readDownloads } = useLatestRun(() => listDownloads(), { onResult: setDownloads });
+  const { start: readOllama, stop: stopOllama } = useLatestRun(
+    async (_signal, base: string) => ({ base, models: await listOllamaModels(base) }),
+    { onResult: setInstalled }
+  );
 
-  const refreshOllama = React.useCallback(async () => {
-    if (!localBase) {
-      setOllama(null);
-      return;
-    }
-    const list = await listOllamaModels(localBase);
-    setOllama(list.map(({ name, bytes }) => ({ id: name, label: name, bytes })));
-  }, [localBase]);
+  React.useEffect(() => readDownloads(), [readDownloads]);
+  React.useEffect(() => {
+    if (!localBase) return;
+    readOllama(localBase);
+    return stopOllama;
+  }, [localBase, readOllama, stopOllama]);
 
-  React.useEffect(() => {
-    void refreshBrowser();
-  }, [refreshBrowser]);
-  React.useEffect(() => {
-    void refreshOllama();
-  }, [refreshOllama]);
+  const browser = React.useMemo(
+    () =>
+      downloads?.map(({ modelId, bytes }): Entry => {
+        const model = models.find((m) => m.id === modelId);
+        return { id: modelId, label: model?.name ?? modelId, sub: modelId, bytes, model, broken: isBroken(learned[modelId]) };
+      }) ?? null,
+    [downloads, models, learned]
+  );
+  const ollama = React.useMemo(
+    () =>
+      installed && installed.base === localBase
+        ? installed.models.map(({ name, bytes }): Entry => ({ id: name, label: name, bytes }))
+        : null,
+    [installed, localBase]
+  );
 
   const total = [...(browser ?? []), ...(ollama ?? [])].reduce(
     (sum, e) => sum + e.bytes,
@@ -114,12 +113,9 @@ export default function DownloadedPage() {
       size: formatBytes(e.bytes),
       location: "this browser",
       onConfirm: async () => {
-        await removeCachedModel(e.id);
-        // The disk copy is gone; drop the GPU copy too, or "removed" is only
-        // half true and the VRAM stays occupied for the life of the tab.
-        await releaseModel(e.id);
+        await removeDownload(e.id);
         toast.success(`${e.label} removed`);
-        await refreshBrowser();
+        setDownloads(await listDownloads());
       },
     });
 
@@ -134,10 +130,11 @@ export default function DownloadedPage() {
         e.bytes
       )}) to use it again.`,
       onConfirm: async () => {
+        const base = localBase!;
         try {
-          await removeOllamaModel(localBase!, e.id);
+          await removeOllamaModel(base, e.id);
           toast.success(`${e.label} removed`);
-          await refreshOllama();
+          setInstalled({ base, models: await listOllamaModels(base) });
         } catch (err) {
           toast.error("Couldn't remove", {
             description: err instanceof Error ? err.message : undefined,
@@ -147,21 +144,18 @@ export default function DownloadedPage() {
     });
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl min-h-0 flex-col gap-4 px-4 py-6">
-      <div>
-        <h1 className="text-lg font-semibold">Downloaded</h1>
-        <p className="text-sm text-muted-foreground">
-          Models on your machine{total > 0 ? ` · ${formatBytes(total)} total` : ""}.
-        </p>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pb-4">
+    <Page
+      title="Downloaded"
+      description={`Models on your machine${total > 0 ? ` · ${formatBytes(total)} total` : ""}.`}
+    >
+      <Stack gap="lg" className="min-h-0 flex-1 overflow-y-auto pb-stack-md">
         <Section
           title="Browser · WebGPU"
           entries={browser}
           empty="No models downloaded to this browser yet."
           onFree={freeBrowser}
           onUse={openModel}
+          onForget={forgetModel}
         />
 
         {localBase ? (
@@ -176,15 +170,15 @@ export default function DownloadedPage() {
           // deploy this section is omitted entirely rather than pointing at a
           // Providers option that isn't offered there.
           <div>
-            <h2 className="mb-2 text-sm font-medium">Ollama</h2>
+            <h2 className="mb-stack-xs text-sm font-medium">Ollama</h2>
             <p className="text-sm text-muted-foreground">
               Configure a local (Ollama) provider in Providers to see and manage
               its models here.
             </p>
           </div>
         ) : null}
-      </div>
-    </div>
+      </Stack>
+    </Page>
   );
 }
 
@@ -194,6 +188,7 @@ function Section({
   empty,
   onFree,
   onUse,
+  onForget,
 }: {
   title: string;
   entries: Entry[] | null;
@@ -201,26 +196,33 @@ function Section({
   onFree: (entry: Entry) => void;
   /** Omitted for sections whose rows aren't openable (Ollama). */
   onUse?: (model: Model) => void;
+  /** Takes a broken model out of Forge's catalog. Its files stay until freed. */
+  onForget?: (modelId: string) => void;
 }) {
   return (
     <div>
-      <h2 className="mb-2 text-sm font-medium">{title}</h2>
+      <h2 className="mb-stack-xs text-sm font-medium">{title}</h2>
       {entries === null ? (
         <p className="text-sm text-muted-foreground">Checking…</p>
       ) : entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-stack-xs">
           {entries.map((entry) => (
             <li
               key={entry.id}
-              className="flex items-center gap-3 rounded-lg border bg-card p-3"
+              className="flex items-center gap-3 rounded-lg border bg-card p-stack-sm"
             >
               <div className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-sm font-medium">{entry.label}</span>
                 {entry.sub && entry.sub !== entry.label && (
                   <span className="truncate text-xs text-muted-foreground">
                     {entry.sub}
+                  </span>
+                )}
+                {entry.broken && (
+                  <span className="truncate text-xs text-destructive">
+                    Failed when it ran in this browser
                   </span>
                 )}
               </div>
@@ -230,13 +232,17 @@ function Section({
               {/* Already downloaded, so opening it is the cheap, obvious next
                   step — this page listed what you have without offering any way
                   to use it. */}
-              {onUse && entry.model && (
+              {entry.broken && onForget ? (
+                <Button size="sm" variant="outline" onClick={() => onForget(entry.id)}>
+                  Remove from Forge
+                </Button>
+              ) : onUse && entry.model && (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => onUse(entry.model!)}
                 >
-                  {openActionLabel(entry.model.task)}
+                  {openLabel(entry.model.task)}
                 </Button>
               )}
               <Button

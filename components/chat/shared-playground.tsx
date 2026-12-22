@@ -3,11 +3,12 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import { parseShareFragment } from "@/lib/playground/share";
+import { useHasWebGPU } from "@/lib/client-env";
+import { openedShareLink } from "@/lib/playground/share";
 import { useChatStore } from "@/hooks/use-chat-store";
-import { useModelStore } from "@/hooks/use-model-store";
-import { taskLabel } from "@/lib/hf-tasks";
-import type { HfTask } from "@/lib/hf-tasks";
+import { openModel } from "@/hooks/use-model-store";
+import { taskLabel } from "@/lib/tasks";
+import type { HfTask } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
 /**
@@ -18,20 +19,17 @@ import type { Model } from "@/lib/types";
  */
 export function SharedPlayground() {
   const router = useRouter();
-  const [error, setError] = React.useState<string | null>(null);
+  const webgpu = useHasWebGPU();
+  const [broken, setBroken] = React.useState(false);
   const started = React.useRef(false);
 
   React.useEffect(() => {
-    if (started.current) return; // StrictMode double-invoke guard
+    if (!webgpu || started.current) return; // started: StrictMode double-invoke guard
     started.current = true;
     (async () => {
-      if (typeof navigator === "undefined" || !("gpu" in navigator)) {
-        setError("This playground runs a model on your GPU. Open it in Chrome or Edge.");
-        return;
-      }
-      const payload = await parseShareFragment(window.location.hash);
+      const payload = await openedShareLink();
       if (!payload) {
-        setError("This share link is broken or incomplete.");
+        setBroken(true);
         return;
       }
       const model: Model = {
@@ -42,16 +40,20 @@ export function SharedPlayground() {
         runtime: "browser",
         dtype: payload.dtype as Model["dtype"],
       };
-      useModelStore.getState().addModel(model);
+      openModel(model);
       const title = `${taskLabel(payload.task)} playground for ${model.name}`;
       const id = useChatStore.getState().createSharedChat(title, payload.modelId, payload.code);
       router.replace(`/c/${id}`);
     })();
-  }, [router]);
+  }, [webgpu, router]);
 
   return (
-    <div className="flex h-svh items-center justify-center p-6 text-center text-sm text-muted-foreground">
-      {error ?? "Opening shared playground…"}
+    <div className="flex h-svh items-center justify-center px-6 py-page-y text-center text-sm text-muted-foreground">
+      {webgpu === false
+        ? "This playground runs a model on your GPU. Open it in Chrome or Edge."
+        : broken
+          ? "This share link is broken or incomplete."
+          : "Opening shared playground…"}
     </div>
   );
 }

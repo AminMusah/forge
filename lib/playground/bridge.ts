@@ -1,10 +1,8 @@
 import { decodeToMono16k } from "@/lib/audio";
-import { transcribeSamples } from "@/lib/browser-transport";
-import type { HfTask } from "@/lib/hf-tasks";
-import type { Dtype } from "@/lib/model-cache";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
-import { request } from "@/lib/worker-client";
-import type { RunInput } from "@/lib/browser-model.worker";
+import { run, type LoadSpec, type RunInput } from "@/lib/browser-models";
+import { ForgeError, type FailureCode } from "@/lib/forge-error";
+import { DETACHED } from "@/lib/lifetime";
 
 /**
  * The bridge between a generated playground (running in a sandboxed iframe) and
@@ -19,39 +17,14 @@ import type { RunInput } from "@/lib/browser-model.worker";
  * live in the parent's worker, not here.
  */
 
-export interface PlaygroundModel {
-  task: HfTask;
-  modelId: string;
-  dtype: Dtype;
-}
-
-/**
- * Parent-side: run the model in the warm worker, resolve with its native output.
- *
- * Most tasks go through the generic `run()`. ASR is the one branch: audio needs a
- * main-thread decode (AudioContext isn't in the worker) and the tuned transcribe
- * path — so the bridge decodes here and posts a `transcribe` request, resolving
- * with `{ text }` to match the descriptor.
- */
-export function runModel(
-  model: PlaygroundModel,
-  input: RunInput,
-  onProgress?: (text: string) => void
-): Promise<unknown> {
-  if (model.task === "automatic-speech-recognition") {
-    return transcribeViaWorker(model, input, onProgress);
-  }
-  return runViaWorker(model, input, onProgress);
-}
-
-async function runViaWorker(
-  model: PlaygroundModel,
+/** Parent-side: run the model in the warm worker, resolve with the output its task's Shape promises. */
+export async function runModel(
+  spec: LoadSpec,
   input: RunInput,
   onProgress?: (text: string) => void
 ): Promise<unknown> {
   // Audio can't be decoded in the worker (no AudioContext), so do it here and
-  // pass samples — for any audio pipeline task that isn't ASR (which took the
-  // transcribe branch above).
+  // pass samples.
   if (input.audio) {
     onProgress?.("Reading audio…");
     input = {
@@ -61,42 +34,14 @@ async function runViaWorker(
     };
   }
 
-  const { data } = await request(
-    {
-      type: "run",
-      task: model.task,
-      modelId: model.modelId,
-      dtype: model.dtype,
-      input,
-    },
-    {
-      onProgress,
-      // The playground's own UI decides when the model runs, so these land per
-      // action rather than per stream — "last run", not a live rate.
-      onStats: (stats) =>
-        useModelPerfStore.getState().setStats(model.modelId, stats),
-    }
-  );
-  return data;
-}
-
-/**
- * ASR reuses the dictation path — same worker request, same accumulation. Only
- * the shape differs: a playground descriptor expects `{ text }`, dictation wants
- * the bare string.
- */
-async function transcribeViaWorker(
-  model: PlaygroundModel,
-  input: RunInput,
-  onProgress?: (text: string) => void
-): Promise<{ text: string }> {
-  if (!input.audio) throw new Error("No audio provided.");
-  onProgress?.("Reading audio…");
-  const audio = await decodeToMono16k(input.audio);
-
-  return {
-    text: await transcribeSamples(audio, model.modelId, model.dtype, onProgress),
-  };
+  return run(spec, input, {
+    // A playground has no way to cancel a run yet.
+    signal: DETACHED,
+    onProgress,
+    // The playground's own UI decides when the model runs, so these land per
+    // action rather than per stream — "last run", not a live rate.
+    onStats: (stats) => useModelPerfStore.getState().setStats(spec.modelId, stats),
+  });
 }
 
 /** Message envelope on the iframe↔parent channel. `__forge` namespaces it. */
@@ -107,6 +52,8 @@ interface ForgeMessage {
   input?: RunInput;
   data?: unknown;
   message?: string;
+  /** Lets generated code (and verify) tell a broken output contract from a failed run. */
+  code?: FailureCode;
   text?: string;
 }
 
@@ -128,7 +75,7 @@ function isForgeMessage(value: unknown): value is ForgeMessage {
  */
 export function installPlaygroundBridge(
   iframe: HTMLIFrameElement,
-  model: PlaygroundModel
+  spec: LoadSpec
 ): () => void {
   const onMessage = (event: MessageEvent) => {
     if (event.source !== iframe.contentWindow) return;
@@ -141,12 +88,13 @@ export function installPlaygroundBridge(
         "*"
       );
 
-    runModel(model, input ?? {}, (text) => reply({ kind: "progress", text }))
+    runModel(spec, input ?? {}, (text) => reply({ kind: "progress", text }))
       .then((data) => reply({ kind: "result", data }))
       .catch((error: unknown) =>
         reply({
           kind: "error",
           message: error instanceof Error ? error.message : String(error),
+          code: error instanceof ForgeError ? error.code : undefined,
         })
       );
   };
@@ -176,7 +124,7 @@ export const FORGE_SDK_SOURCE = /* js */ `
     if (m.kind === "progress") { onProgress && onProgress(m.text); return; }
     pending.delete(m.callId);
     if (m.kind === "result") resolve(m.data);
-    else if (m.kind === "error") reject(new Error(m.message));
+    else if (m.kind === "error") reject(Object.assign(new Error(m.message), { code: m.code }));
   });
 
   window.forge = {

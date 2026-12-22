@@ -1,9 +1,5 @@
 import { createHuggingFace } from "@ai-sdk/huggingface";
-import {
-  APICallError,
-  wrapLanguageModel,
-  type LanguageModel,
-} from "ai";
+import { wrapLanguageModel, type LanguageModel } from "ai";
 
 import { reasoningMiddleware } from "@/lib/reasoning";
 
@@ -165,21 +161,4 @@ export function hfModel({
     model: huggingFace(provider ? `${modelId}:${provider}` : modelId),
     middleware: reasoningMiddleware(reasoning === true),
   });
-}
-
-/**
- * The SDK masks HTTP failures behind generic text ("The request was rejected
- * as invalid") — dig out what the router actually said.
- */
-export function describeError(error: unknown): string {
-  if (APICallError.isInstance(error) && error.responseBody) {
-    try {
-      const body = JSON.parse(error.responseBody);
-      const message = body?.error?.message ?? body?.error ?? body?.message;
-      if (typeof message === "string" && message) return message;
-    } catch {
-      // Non-JSON body (e.g. an HTML error page) — fall through.
-    }
-  }
-  return error instanceof Error ? error.message : String(error);
 }

@@ -42,12 +42,17 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return stream.text();
 }
 
-/** Returns `/p?task=…&model=…#<compressed>` (origin added by caller). */
-export async function buildSharePath(p: Omit<SharePayload, "v">): Promise<string> {
+/** A link to this site's `/p?task=…&model=…#<compressed>`. */
+export async function buildShareLink(p: Omit<SharePayload, "v">): Promise<string> {
   const payload: SharePayload = { v: 1, ...p };
   const frag = toBase64Url(await deflate(JSON.stringify(payload)));
   const q = new URLSearchParams({ task: p.task, model: p.modelId });
-  return `/p?${q.toString()}#${frag}`;
+  return `${window.location.origin}/p?${q.toString()}#${frag}`;
+}
+
+/** The playground in the link this page was opened with, or null if the link is broken. */
+export function openedShareLink(): Promise<SharePayload | null> {
+  return parseShareFragment(window.location.hash);
 }
 
 /** Parse the fragment back into a payload, or null if invalid. */

@@ -1,17 +1,19 @@
-import type { TaskDescriptor } from "@/lib/playground/descriptors";
+import { renderShape } from "@/lib/output-shape";
+import type { HfTask, PlaygroundContract } from "@/lib/tasks";
 
 /**
  * The contract handed to the codegen model. This is the whole reason the
- * playground generalizes: the model is told the task's I/O (from the descriptor)
- * and the ONE way to reach the model (window.forge), and writes only the UI. It
- * never loads a model, never imports transformers, never sees the user's file.
+ * playground generalizes: the model is told the task's I/O (from its contract in
+ * lib/tasks.ts) and the ONE way to reach the model (window.forge), and writes
+ * only the UI. It never loads a model, never imports transformers, never sees
+ * the user's file.
  *
  * Kept pure so the prompt is inspectable and can be unit-tested against the
- * descriptor without a network.
+ * contract without a network.
  */
 
-/** How the UI turns user input into a forge.run() call, per the descriptor. */
-const INPUT_GUIDE: Record<TaskDescriptor["input"], string> = {
+/** How the UI turns user input into a forge.run() call. */
+const INPUT_GUIDE: Record<PlaygroundContract["input"], string> = {
   image:
     "The user drops or picks an IMAGE file. Read it with `FileReader.readAsDataURL`, then call `forge.run({ image: dataUrl, options })`.",
   audio:
@@ -41,17 +43,17 @@ interface CodegenPromptOptions {
 }
 
 export function buildCodegenPrompt(
-  task: string,
-  descriptor: TaskDescriptor,
+  task: HfTask,
+  contract: PlaygroundContract,
   userRequest: string,
   options: CodegenPromptOptions = {}
 ): { system: string; prompt: string } {
   const system = `${RULES}
 
 THIS MODEL (task: ${task}):
-- INPUT: ${descriptor.inputHint ?? INPUT_GUIDE[descriptor.input]}
-- OUTPUT (what forge.run resolves to): ${descriptor.output}
-- WHAT TO BUILD: ${descriptor.hint}
+- INPUT: ${contract.inputHint ?? INPUT_GUIDE[contract.input]}
+- OUTPUT (what forge.run resolves to, as a TypeScript type): ${renderShape(contract.shape)}
+- WHAT TO BUILD: ${contract.hint}
 - Always provide the input control (a drop zone AND a file picker for file inputs), a running/loading state driven by onProgress, and a visible error state.`;
 
   // A Modify turn edits the current file; a fresh turn builds from the request.

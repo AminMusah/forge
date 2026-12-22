@@ -5,19 +5,21 @@ import { toast } from "sonner";
 import { Check, DesktopDownload, Trash5 } from "reicon-react";
 import { ThinkingOrb } from "thinking-orbs";
 
-import { isRunnable, openActionLabel, unrunnableReason } from "@/lib/task-support";
+import { canRun, openLabel } from "@/lib/tasks";
 import { Button } from "@/components/ui/button";
 import { useModal } from "@/hooks/use-modal-store";
-import { preloadModel } from "@/lib/browser-transport";
+import { useHasWebGPU } from "@/lib/client-env";
 import {
   DEFAULT_DTYPE,
-  cachedSize,
+  downloadState,
   formatBytes,
-  hasWebGPU,
-  removeCachedModel,
-  remoteSize,
+  loadSpecFor,
+  preload,
+  removeDownload,
   type Dtype,
-} from "@/lib/model-cache";
+  type LoadSpec,
+} from "@/lib/browser-models";
+import { DETACHED, useLatestRun } from "@/lib/lifetime";
 import type { Model } from "@/lib/types";
 
 interface BrowserModelRowProps {
@@ -41,69 +43,67 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
   const [size, setSize] = React.useState(0);
   const [downloaded, setDownloaded] = React.useState<boolean | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
-  const webgpu = React.useMemo(hasWebGPU, []);
-  const runnable = isRunnable(model);
+  const webgpu = useHasWebGPU();
+  const verdict = canRun(model);
   // Why the row's action is unavailable — Forge can't run this task/model, or
   // this browser lacks WebGPU. Shown in the row and used to gate the button.
-  const disabledReason = !runnable
-    ? unrunnableReason(model)
-    : webgpu
-      ? undefined
-      : "Needs WebGPU — update your browser (iOS 26+ on iPhone)";
+  const disabledReason = !verdict.ok
+    ? verdict.reason
+    : webgpu === false
+      ? "Needs WebGPU — update your browser (iOS 26+ on iPhone)"
+      : undefined;
 
-  // Cache Storage is the source of truth — no bookkeeping of ours to drift. The
-  // task decides which files to look for: Whisper ships two graphs, not one.
-  // Only the LOCAL read runs eagerly: remoteSize is a cross-origin HEAD per
-  // weight file, and a search replaces all 20 rows at once — 40 requests that
-  // race the next search for the browser's connection budget.
-  const refresh = React.useCallback(
-    async (signal?: AbortSignal) => {
-      const cached = await cachedSize(model.id, dtype, model.task);
-      if (signal?.aborted) return;
-      setDownloaded(cached > 0);
-      if (cached > 0) {
-        setSize(cached);
-        return;
-      }
-      const remote = await remoteSize(model.id, dtype, model.task, signal);
-      if (signal?.aborted) return;
-      setSize(remote);
-    },
-    [model.id, dtype, model.task]
+  const spec = React.useMemo(() => loadSpecFor(model, dtype), [model, dtype]);
+
+  // Cache Storage is the source of truth — no bookkeeping of ours to drift. A
+  // lookup costs a request per file, and a search replaces all 20 rows at once,
+  // so it runs only for a row on screen (below) or after the user acts.
+  const { start: refresh, stop: stopRefresh } = useLatestRun(
+    (signal, target: LoadSpec) => downloadState(target, signal),
+    {
+      onResult: (state) => {
+        setDownloaded(state.present);
+        setSize(state.bytes);
+      },
+      onError: (error) => {
+        // A row whose size can't be read is still downloadable.
+        console.warn("[models] couldn't size", spec.modelId, error);
+        setDownloaded(false);
+      },
+    }
   );
 
   const rowRef = React.useRef<HTMLLIElement>(null);
 
   // Defer the network read until the row is actually on screen, and abort it if
-  // the row leaves (a new search) before its HEADs return.
+  // the row leaves (a new search) or switches quant before its HEADs return.
   React.useEffect(() => {
     const element = rowRef.current;
     if (!element) return;
-    const controller = new AbortController();
 
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
-      void refresh(controller.signal);
+      refresh(spec);
     });
     observer.observe(element);
 
     return () => {
       observer.disconnect();
-      controller.abort();
+      stopRefresh();
     };
-  }, [refresh]);
+  }, [spec, refresh, stopRefresh]);
 
   const download = async () => {
     setStatus("Starting…");
     try {
       // Runs through the shared worker, so the model is compiled and warm
       // afterwards — the first message streams immediately.
-      await preloadModel(model.id, dtype, setStatus, model.task);
+      await preload(spec, { signal: DETACHED, onProgress: setStatus });
       toast.success(`${model.name} ready`, {
         description: "It runs on your GPU — no token, no credits.",
       });
-      await refresh();
+      refresh(spec);
     } catch (error) {
       toast.error("Download failed", {
         description: error instanceof Error ? error.message : undefined,
@@ -120,9 +120,9 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
       model,
       size: formatBytes(size),
       onConfirm: async () => {
-        await removeCachedModel(model.id);
+        await removeDownload(model.id);
         toast.success(`${model.name} removed`);
-        await refresh();
+        refresh(spec);
       },
     });
   };
@@ -130,7 +130,7 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
   return (
     <li
       ref={rowRef}
-      className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors duration-150 hover:bg-muted/40"
+      className="flex items-center gap-3 rounded-lg border bg-card p-stack-sm transition-colors duration-150 hover:bg-muted/40"
     >
       <div className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate text-sm font-medium">{model.id}</span>
@@ -191,11 +191,11 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
           <Button
             size="sm"
             variant="outline"
-            disabled={!runnable}
+            disabled={!verdict.ok}
             onClick={() => onUse({ ...model, dtype })}
           >
             <Check className="size-3.5" />
-            {openActionLabel(model.task)}
+            {openLabel(model.task)}
           </Button>
         </>
       ) : (
@@ -205,7 +205,7 @@ export function BrowserModelRow({ model, onUse }: BrowserModelRowProps) {
           className="gap-1.5"
           // Don't let someone spend a multi-hundred-MB download on a model we
           // then refuse to run.
-          disabled={!webgpu || downloaded === null || !runnable}
+          disabled={webgpu !== true || downloaded === null || !verdict.ok}
           onClick={() => void download()}
         >
           <DesktopDownload className="size-3.5" />

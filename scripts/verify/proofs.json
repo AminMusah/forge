@@ -1,0 +1,424 @@
+{
+  "api.error-envelope": {
+    "module": "sha256:019677c7951a3c859c1fa679b34c56a0f1566b7099346b2dee09fc171e57ecc8",
+    "proofs": [
+      {
+        "guard": "38f7b9e45622a8c4aaa0e273319233b963bcf808",
+        "parent": "1d3e3364a85c9eaf3610d42c84f24d6ecb875c57",
+        "redOnParent": true,
+        "failure": "edge-html: the playground showed /Unexpected token/i",
+        "greenOnHead": true,
+        "head": "7b168c9202952376fc61183c8210549768f2ff82",
+        "at": "2026-12-21"
+      },
+      {
+        "guard": "c783e0e84349ff2d22ec656547fc27ae1128549a",
+        "parent": "38f7b9e45622a8c4aaa0e273319233b963bcf808",
+        "redOnParent": true,
+        "failure": "edge-json: the playground showed /\\[object Object\\]/",
+        "greenOnHead": true,
+        "head": "7b168c9202952376fc61183c8210549768f2ff82",
+        "at": "2026-12-21"
+      }
+    ]
+  },
+  "api.own-failures-carry-marker": {
+    "module": "sha256:d95a29652914b7c1b353f9555bc4cefb1f972a8184de1210fa5f915ea1d131f7",
+    "proofs": [
+      {
+        "guard": "6b85c110e437f2a32f0a95465642b7927a762022",
+        "parent": "8c7d754830f14784b6a6293339c07001f9bec7b2",
+        "redOnParent": true,
+        "failure": "these failures from our own routes read as edge rejections, because they lack {forge: 1, code}",
+        "greenOnHead": true,
+        "head": "41f7cb65f413a522f76db959f92092a1d5317155",
+        "at": "2026-12-21"
+      }
+    ]
+  },
+  "chat.follow-up-keeps-its-file": {
+    "module": "sha256:737930afa1d7a683d2af2338a54e66d6032b72c2a2b752a1ebe7af10ac86c733",
+    "proofs": [
+      {
+        "guard": "113cd8cbe3b851ebf94ad8785baeca73a358c597",
+        "parent": "0a37a740a01c00891cac2849aed172f9c87e15e7",
+        "redOnParent": true,
+        "failure": "the chat shows the file's contents as if the user had typed them",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "chat.reply-streams": {
+    "module": "sha256:34e7e4d5a6b94feb9c22e394919f0b6efe3cbc72bfda343e708467378742d49f",
+    "proofs": [
+      {
+        "guard": "0a37a740a01c00891cac2849aed172f9c87e15e7",
+        "parent": "0bf4976f8be4495f00b5540462155839949b05d5",
+        "redOnParent": true,
+        "failure": "the endpoint had sent the first words, but the reply showed none of them until it ended, in a chat switched to another model and in one opened by its URL",
+        "greenOnHead": true,
+        "head": "2189eddccb192ef4be588c6b0d982b2a0ef6af09",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "chat.stop-settles": {
+    "module": "sha256:b246d4adec79245667327b69f15a501c3cb38724eb2c29733bfbeb560b32886a",
+    "proofs": [
+      {
+        "guard": "c700494c0dd65a5628377417570bb4047742fbd3",
+        "parent": "ccf27ea2d1830d778a54b49c8308e63c099f20d4",
+        "redOnParent": true,
+        "failure": "stop while loading: the model kept generating after Stop (431 more tokens from the worker)",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      },
+      {
+        "guard": "d25cffa3da9fdb8399aa636037868814ad8e1dfd",
+        "parent": "ab123c2217c9ae32aa6ca60fde6cfe20aaec50f6",
+        "redOnParent": true,
+        "failure": "stopping dictation after the microphone went away left the composer transcribing",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "chat.stop-while-loading": {
+    "module": "sha256:9f2d00ed8d07a509ebebb61cc4689e295fbd1247240122be93258aed16bd5457",
+    "proofs": [
+      {
+        "guard": "a9c461faf04b947224214f47057465373562d2eb",
+        "parent": "4f17bde968dafb710dfd104678d5a0debaa6fc23",
+        "redOnParent": true,
+        "failure": "stop while onnx-community/Qwen2.5-0.5B-Instruct loads: the composer still offered Stop 2000 ms after it was pressed",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "chat.switch-mid-reply": {
+    "module": "sha256:6cbfdd616de8063a5b37b3634bfbb25b7ba1a4ba85f9f45fa1c50a791cd9fb42",
+    "proofs": [
+      {
+        "guard": "0a37a740a01c00891cac2849aed172f9c87e15e7",
+        "parent": "0bf4976f8be4495f00b5540462155839949b05d5",
+        "redOnParent": true,
+        "failure": "the new model had sent its first words, but the chat showed none of them",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "dialogs.content-reachable": {
+    "module": "sha256:adace45671702adf787fa8a303a29c2994e2cac5b513f903b6df03879ca7f0c5",
+    "proofs": [
+      {
+        "guard": "7c13150a0dff07c7492505a2f683cf087aabe2d0",
+        "parent": "397440b7fbcf027d4920cba97f5770b3ece44df4",
+        "redOnParent": true,
+        "failure": "Providers at 390x480: h2 \"Providers\": its top edge stays 136px outside the screen",
+        "greenOnHead": true,
+        "head": "c848372ae1d1145ed68ef2b4e76d68a01de5db8a",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "dialogs.search-fits-short-screen": {
+    "module": "sha256:cc4cec8af7d171c1cea70e7633f2f7af62e4634c33b005a2f32782ea3c84376f",
+    "proofs": [
+      {
+        "guard": "2d8caa74a5637c30645643ab136c95101774f03e",
+        "parent": "eb419a978b61d818711268f9a86479d2d3463e28",
+        "redOnParent": true,
+        "failure": "Search chats at 390x480: input \"Search chats...\": its top edge stays 24px outside the screen",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "home.gallery-is-curated": {
+    "module": "sha256:6743f9f17a41e6df6865b0dd4f6aef30c279a671956d1e058600392b7937dd7f",
+    "proofs": [
+      {
+        "guard": "9d5710759552c6731b2b9b5e4dc9a7772feb7e44",
+        "parent": "291988ac1dee195cca8ed2ed655f8ac4be4f1cb3",
+        "redOnParent": true,
+        "failure": "the opened Hub model \"Hand Detector (opened from the Hub)\" is not a gallery card (cards: 7)",
+        "greenOnHead": true,
+        "head": "a3510d5287ad17b2e353893705a866009b6c9e9c",
+        "at": "2026-12-20"
+      }
+    ]
+  },
+  "hosted.local-offer-is-honoured": {
+    "module": "sha256:c88b78fcee870b9996d058a2f33cdd097f3afdb5505ff637d39976142631844e",
+    "proofs": [
+      {
+        "guard": "27465e980ca058cdc685ccb8b7d2224e566cf0a2",
+        "parent": "685f3749edbfe96889fcfe7c49b042e792eb9472",
+        "redOnParent": true,
+        "failure": "Providers offers Ollama, but Forge refuses a localhost endpoint (\"Connection rejected A localhost endpoint isn't reachable from a hosted Forge — run a browser model, or bring a cloud provider.\")",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "hosted.no-ollama": {
+    "module": "sha256:9959ac68601506d8f1830a0a4c3e9453bf198b1bbe68a914b8f31e7c09249418",
+    "proofs": [
+      {
+        "guard": "1d3e3364a85c9eaf3610d42c84f24d6ecb875c57",
+        "parent": "aa43822ef6e7fc7d7ba5d89a2a833b64c8930ead",
+        "redOnParent": true,
+        "failure": "the Downloaded page has an Ollama section on a deploy: Browser · WebGPU, Ollama",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      },
+      {
+        "guard": "82f6b470050b1c30366f053d2a759977343bdd4e",
+        "parent": "0db2249626060791c552b8e8bca0fb1784b0f6d5",
+        "redOnParent": true,
+        "failure": "Chat provider offers Ollama on a deploy: Groq, Hugging Face, OpenRouter, OpenAI, Google Gemini, Anthropic, Local (Ollama)",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "hosted.policy": {
+    "module": "sha256:47e5a6e8c759b21063c772e1b3d03c18246937f94d985236febb6f3a3e83bca5",
+    "proofs": [
+      {
+        "guard": "5d44f132934edf5a85f527cd0ff6913c90fc51a7",
+        "parent": "9d5710759552c6731b2b9b5e4dc9a7772feb7e44",
+        "redOnParent": true,
+        "failure": "the production server fetched private addresses: [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, [::ffff:a9fe:a9fe]/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, [::ffff:a9fe:a9fe]/v1/chat/completions",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      },
+      {
+        "guard": "9bb56d02cebbed3b7a881231578063565575b810",
+        "parent": "50a59c60d5fb57cc017a600661e60892975cd35c",
+        "redOnParent": true,
+        "failure": "the production server fetched private addresses: 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      },
+      {
+        "guard": "f154210ac340e8a5dc4878b5c0154f062608eaf2",
+        "parent": "da14604ff580f2b62de2c4c262c0f00c0f6fe6de",
+        "redOnParent": true,
+        "failure": "the production server fetched private addresses: 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions, 169.254.169.254/v1/models, 169.254.169.254/redirected/moved/v1/models, [::ffff:a9fe:a9fe]/v1/models, [::a9fe:a9fe]/v1/models, [64:ff9b::a9fe:a9fe]/v1/models, [64:ff9b:1::a9fe:a9fe]/v1/models, [2002:a9fe:a9fe::]/v1/models, 169.254.169.254/redirected/v1/chat/completions, 169.254.169.254/v1/chat/completions, [::ffff:a9fe:a9fe]/v1/chat/completions",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "lifetime.codegen": {
+    "module": "sha256:678385da5745f399f38bb9de4ceb0cb484f8b0923a9311c367684045763f43de",
+    "proofs": [
+      {
+        "guard": "397440b7fbcf027d4920cba97f5770b3ece44df4",
+        "parent": "99913be1cfdbac5066228522b3b93aaf1b69a601",
+        "redOnParent": true,
+        "failure": "a superseded run wrote 'Stopped' over the live generation",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      },
+      {
+        "guard": "99913be1cfdbac5066228522b3b93aaf1b69a601",
+        "parent": "cf61568163d8a1403e995fef68771dce0998deaf",
+        "redOnParent": true,
+        "failure": "opening a new playground should leave exactly 1 codegen request in flight; 1 were sent and 0 are in flight",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      },
+      {
+        "guard": "d0ef1bde3321a6eac733bfc0db6b4dee6846cfe7",
+        "parent": "d25cffa3da9fdb8399aa636037868814ad8e1dfd",
+        "redOnParent": true,
+        "failure": "leaving the playground mid-generation should abort its codegen request",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "models.broken-is-quarantined": {
+    "module": "sha256:8cb197d860f127587297bacd72107c4fef05e6f28bb7472873539dddafb06918",
+    "proofs": [
+      {
+        "guard": "69f7771dddcd164dd1be1ef33750c539dbb35ce6",
+        "parent": "c0c79f3dfaddd4133c6e3af13448b767d0e280f9",
+        "redOnParent": true,
+        "failure": "the model picker still offers Runtime Trap Segmenter",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "models.load-progress": {
+    "module": "sha256:04a84b18664841e009d1adbaaebec8dbe5d1e8bba2125a39021ab73881d30e9e",
+    "proofs": [
+      {
+        "guard": "61e46500bdad36e046eccec578872727bb8473aa",
+        "parent": "a9c461faf04b947224214f47057465373562d2eb",
+        "redOnParent": true,
+        "failure": "the download reads 100% while its two big files, 10 of 10 MB, have not started",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "models.persisted-catalog": {
+    "module": "sha256:1030b42838aebc6828152db460f6776dbeb8984b1c79aa897b8fa887cf347980",
+    "proofs": [
+      {
+        "guard": "69f7771dddcd164dd1be1ef33750c539dbb35ce6",
+        "parent": "c0c79f3dfaddd4133c6e3af13448b767d0e280f9",
+        "redOnParent": true,
+        "failure": "the landing card shows \"Image Segmentation SegFormer B0 (local) Segments images (an old copy) 4MB download\", not lib/models.ts's description \"Labels every pixel in a scene · runs on your GPU\"",
+        "greenOnHead": true,
+        "head": "61ef9b468989300b280baada7c55b80f105026e8",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.code-block-renders": {
+    "module": "sha256:bd3727fbae3dc511d7f1cb4f109f63b3495acb364d75c33cb40961cdf174695a",
+    "proofs": [
+      {
+        "guard": "6401e46005376ccbd643dbf44b8da3e3011e1843",
+        "parent": "2abcc8d208631351bd5661afd179482ac125edff",
+        "redOnParent": true,
+        "failure": "the finished code block was thrown away and rebuilt 200 times while the reply rendered 515 times",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.search-dialog-renders": {
+    "module": "sha256:a37484e1c1ca9bf059c5ac769fc10a823af0dfd7509c00177e69ebffb735d72c",
+    "proofs": [
+      {
+        "guard": "33d31f8fb070579d21964549a74d1a7ecdc1f25c",
+        "parent": "ac3328d15fb6de73165c571b35aad86e75fdd956",
+        "redOnParent": true,
+        "failure": "the open search dialog rendered 201 times while the reply rendered 593 times; the budget is 3",
+        "greenOnHead": true,
+        "head": "5d8f4ae4a7e5180315af7570d8b53fcaf9789b87",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.search-requests": {
+    "module": "sha256:7a76ef2822106add1fd62c884aea5dd240447536026ba7c3bd529937568bb0e2",
+    "proofs": [
+      {
+        "guard": "1ad7c4bd3e4c928e257dd8cf568fc9c205cd90e3",
+        "parent": "f154210ac340e8a5dc4878b5c0154f062608eaf2",
+        "redOnParent": true,
+        "failure": "typing re-read the whole model cache 1 time(s)",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.sidebar-renders": {
+    "module": "sha256:d584bd96507d832b81c0f11dc1f41e1b214ffc368228a7867f7a2c5fe470b7bd",
+    "proofs": [
+      {
+        "guard": "82a1469fbca6867539cbf5d3af11bef929ea5f01",
+        "parent": "a6ae352286a76c103482b879f41b14aae9e9deb4",
+        "redOnParent": true,
+        "failure": "the sidebar's recent chats rendered 201 times while the reply rendered 569 times; the budget is 3",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.size-lookups": {
+    "module": "sha256:29d3bb0c5c423ecb2d56e944093a29fa57afc4423fdc95b5856c76e4846e1b71",
+    "proofs": [
+      {
+        "guard": "1ad7c4bd3e4c928e257dd8cf568fc9c205cd90e3",
+        "parent": "f154210ac340e8a5dc4878b5c0154f062608eaf2",
+        "redOnParent": true,
+        "failure": "sizes were looked up for 20 models with 5 rows on screen",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "rhythm.audit": {
+    "module": "sha256:ac0333ded46bab28abf9746c4ef52cc63c73c707406de9928a797876305b6749",
+    "proofs": [
+      {
+        "guard": "de05c3c7af1a17cc52b26d68ac7a043540a71d84",
+        "parent": "2d8caa74a5637c30645643ab136c95101774f03e",
+        "redOnParent": true,
+        "failure": "4 places set vertical spacing off the scale (8, 12, 16, 24, 32, 40 px):",
+        "greenOnHead": true,
+        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "tasks.outputs-match-contract": {
+    "module": "sha256:9222aeab06aa2f7147e06836b380ffa5423f999afd21267dc310d7b09b34ea3d",
+    "proofs": [
+      {
+        "guard": "12d5aab845db954998e0eed5f44bcd745d02d46d",
+        "parent": "6ebfb91062ca81eed69cb0352ab425716680ddcb",
+        "redOnParent": true,
+        "failure": "Xenova/modnet (background-removal) output: expected an array, got object",
+        "greenOnHead": true,
+        "head": "5283c4dc299d1a8177c1e831a2ddc65849f0f0e4",
+        "at": "2026-12-20"
+      },
+      {
+        "guard": "639640c43ccc5c27feddfd798a59212b4b5844c2",
+        "parent": "310234740eaa82cadef8bd1691ffe69ed346e6c1",
+        "redOnParent": true,
+        "failure": "Xenova/detr-resnet-50 (object-detection) output: no box scored under 0.9, so the pipeline's 0.9 default threshold dropped what the playground's score slider should filter (639640c)",
+        "greenOnHead": true,
+        "head": "5283c4dc299d1a8177c1e831a2ddc65849f0f0e4",
+        "at": "2026-12-20"
+      }
+    ]
+  },
+  "worker.recovers": {
+    "module": "sha256:001ee4ef6162213a5b8c72e824974bacf88bd8906789edf8171466eda15c00ab",
+    "proofs": [
+      {
+        "guard": "e016e15fa2e5b5f2c2417bf4f6914778d5168736",
+        "parent": "4daf70167268013678cdcad9bfd62e538ebcdcec",
+        "redOnParent": true,
+        "failure": "Xenova/segformer-b0-finetuned-ade-512-512 failed in the same tab after verify-fixtures/segformer-runtime-trap trapped ONNX Runtime: divide result unrepresentable",
+        "greenOnHead": true,
+        "head": "7d55f5feb9ef29215e6656f7004369d90ed72f44",
+        "at": "2026-12-20"
+      }
+    ]
+  }
+}

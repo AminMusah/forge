@@ -1,8 +1,7 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 
 import type { Connection } from "@/lib/connection";
-import { fetchGuarded } from "@/lib/connection-policy";
+import { policy } from "@/lib/deployment/server";
 import { hfModel } from "@/lib/hf-router";
 
 /**
@@ -54,26 +53,13 @@ export interface CodegenModel {
   model: LanguageModel;
 }
 
-function openAICompatible(
-  name: string,
-  baseURL: string,
-  apiKey: string,
-  modelId: string
-): LanguageModel {
-  return createOpenAICompatible({ name, baseURL, apiKey, fetch: fetchGuarded })(
-    modelId
-  );
-}
-
 /** The user's own BYO codegen model, or null if they haven't configured one. */
 export function codegenModel(
   opts: { connection?: Connection | null } = {}
 ): CodegenModel | null {
   const { connection } = opts;
   if (connection) {
-    return {
-      model: openAICompatible("byo", connection.baseURL, connection.apiKey, connection.modelId),
-    };
+    return { model: policy.endpointModel(connection, "byo") };
   }
 
   return null;
@@ -88,7 +74,7 @@ export function freeCodegenModel(): CodegenModel | null {
   const key = process.env.GROQ_API_KEY;
   if (process.env.FORGE_FREE_CODEGEN === "1" && key) {
     return {
-      model: openAICompatible("groq", GROQ_BASE_URL, key, GROQ_CODEGEN_MODEL),
+      model: policy.endpointModel({ baseURL: GROQ_BASE_URL, apiKey: key, modelId: GROQ_CODEGEN_MODEL }, "groq"),
     };
   }
   return null;

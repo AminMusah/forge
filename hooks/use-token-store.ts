@@ -1,5 +1,8 @@
 import { create } from "zustand";
 
+import { api } from "@/lib/api/client";
+import { DETACHED } from "@/lib/lifetime";
+
 interface TokenStore {
   /** Null until checked — the cookie is httpOnly, so we must ask the server. */
   hasToken: boolean | null;
@@ -8,33 +11,20 @@ interface TokenStore {
   clear: () => Promise<void>;
 }
 
-async function readError(res: Response) {
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return body?.error ?? "Something went wrong.";
-}
-
+// A credential call finishes even if the panel that started it closes.
 export const useTokenStore = create<TokenStore>((set) => ({
   hasToken: null,
   refresh: async () => {
-    try {
-      const res = await fetch("/api/token");
-      const { hasToken } = (await res.json()) as { hasToken: boolean };
-      set({ hasToken });
-    } catch {
-      set({ hasToken: false });
-    }
+    const r = await api.token.status({ signal: DETACHED });
+    set({ hasToken: r.ok && r.value.hasToken });
   },
   save: async (token) => {
-    const res = await fetch("/api/token", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token }),
-    });
-    if (!res.ok) throw new Error(await readError(res));
+    const r = await api.token.save({ token }, { signal: DETACHED });
+    if (!r.ok) throw r.error;
     set({ hasToken: true });
   },
   clear: async () => {
-    await fetch("/api/token", { method: "DELETE" });
+    await api.token.clear({ signal: DETACHED });
     set({ hasToken: false });
   },
 }));

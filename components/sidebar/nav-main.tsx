@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Box, Plus, Search, Sparkles } from "reicon-react";
@@ -25,15 +24,6 @@ export function NavMain() {
   const { onOpen } = useModal();
   const openCommand = useCommandPaletteStore((state) => state.open);
 
-  // Controlled: navigating to a models route opens the group, but the user's
-  // own toggling is preserved (an uncontrolled defaultOpen can't do both).
-  const onModelsRoute = pathname.startsWith("/models");
-  const [modelsOpen, setModelsOpen] = React.useState(onModelsRoute);
-
-  React.useEffect(() => {
-    if (onModelsRoute) setModelsOpen(true);
-  }, [onModelsRoute]);
-
   return (
     <SidebarGroup>
       <SidebarMenu>
@@ -53,7 +43,7 @@ export function NavMain() {
           <SidebarMenuButton onClick={openCommand}>
             <Sparkles />
             <span>Command</span>
-            <kbd className="ml-auto text-[10px] tracking-wide text-muted-foreground">
+            <kbd className="ml-auto text-2xs tracking-wide text-muted-foreground">
               ⌘K
             </kbd>
           </SidebarMenuButton>
@@ -61,8 +51,7 @@ export function NavMain() {
         <CollapsibleMenuGroup
           label="Models"
           icon={<Box />}
-          open={modelsOpen}
-          onOpenChange={setModelsOpen}
+          active={pathname.startsWith("/models")}
         >
           {modelSources.map((source) => (
             <SidebarMenuSubItem key={source.url}>

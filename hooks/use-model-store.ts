@@ -1,105 +1,161 @@
+import * as React from "react";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import type { HfTask } from "@/lib/hf-tasks";
+import { DTYPES, subscribeHealth, type Dtype, type HealthReport } from "@/lib/browser-models";
+import type { FailureCode } from "@/lib/forge-error";
 import { defaultChatModel, defaultModels } from "@/lib/models";
+import { persisted } from "@/lib/persisted";
+import { TASKS, type HfTask } from "@/lib/tasks";
 import { BYO_CHAT_PREFIX } from "@/lib/transport-kind";
 import type { Model } from "@/lib/types";
 
-interface ModelStore {
-  /** Curated defaults plus models added from Hugging Face search. */
-  models: Model[];
-  selectedModel: Model;
-  setModel: (model: Model) => void;
-  /** Adds a model discovered via search; refreshes the entry if present. */
-  addModel: (model: Model) => void;
-  /** Records that a model emits chain-of-thought (learned from its output). */
-  markReasoning: (modelId: string) => void;
-}
-
 /**
- * Stored models win (they carry learned reasoning flags and provider pins),
- * but the curated defaults are always union'd back in — otherwise a catalog
- * persisted today would never pick up models added to defaultModels later.
+ * The model catalog is derived on every read. Curated models come from
+ * lib/models.ts, so a change there reaches every returning user, and only what
+ * code can't know persists. Persisting whole Model objects let a stored copy of
+ * a curated model outlive its fixes (9d57107).
  */
-function mergeModels(stored: Model[]): Model[] {
-  const missing = defaultModels.filter(
-    (d) => !stored.some((s) => s.id === d.id)
-  );
-  return [...stored, ...missing];
+
+declare const openedBrand: unique symbol;
+/**
+ * A Hub model as it was when the user opened it. Only recordFromHub() makes
+ * one, and it refuses curated ids, so a curated model can't be written into
+ * storage.
+ */
+export type OpenedModel = Omit<Model, "chatConnection" | "reasoning"> & { readonly [openedBrand]: true };
+
+export interface Learned {
+  /** Emits chain-of-thought: seeded from Hub tags, learned the first time a reply contains </think>. */
+  reasoning?: true;
+  /** How the model's last run in this browser ended. */
+  health?: { status: "works" | "broken"; code?: FailureCode; at: string };
 }
 
-export const useModelStore = create<ModelStore>()(
-  persist(
-    (set) => ({
-      models: defaultModels,
-      selectedModel: defaultChatModel,
-      setModel: (model) => set({ selectedModel: model }),
-      addModel: (model) =>
-        set((state) => ({
-          models: state.models.some((m) => m.id === model.id)
-            ? // Upsert: search results carry fresher fields (e.g. the pinned
-              // provider) than an entry added earlier.
-              state.models.map((m) => (m.id === model.id ? model : m))
-            : [...state.models, model],
-        })),
-      markReasoning: (modelId) =>
-        set((state) => {
-          const model = state.models.find((m) => m.id === modelId);
-          if (!model || model.reasoning) return state;
-          const updated = { ...model, reasoning: true };
-          return {
-            models: state.models.map((m) => (m.id === modelId ? updated : m)),
-            selectedModel:
-              state.selectedModel.id === modelId ? updated : state.selectedModel,
-          };
-        }),
-    }),
-    {
-      name: "forge-models",
-      version: 1,
-      skipHydration: true,
-      partialize: (state) => ({
-        models: state.models,
-        selectedModel: state.selectedModel,
-      }),
-      merge: (persisted, current) => {
-        const stored = persisted as Partial<ModelStore> | undefined;
-        const models = mergeModels(stored?.models ?? []);
-        // A selected model that no longer exists (or was never stored) falls
-        // back to the local default rather than leaving the chip blank.
-        const selected =
-          models.find((m) => m.id === stored?.selectedModel?.id) ??
-          defaultChatModel;
-        return { ...current, models, selectedModel: selected };
-      },
-    }
-  )
+interface PersistedModels {
+  selectedId: string;
+  opened: Record<string, OpenedModel>;
+  learned: Record<string, Learned>;
+}
+
+const CURATED = new Set(defaultModels.map((m) => m.id));
+
+function recordFromHub(model: Model): OpenedModel | null {
+  if (CURATED.has(model.id) || model.chatConnection) return null;
+  const { id, name, description, task, provider, runtime, dtype, dtypes } = model;
+  return { id, name, description, task, provider, runtime, dtype, dtypes } as OpenedModel;
+}
+
+const isDtype = (value: unknown): value is Dtype => DTYPES.includes(value as Dtype);
+
+/** Storage is outside the type system, so a stored model is checked before it is trusted. */
+function parseOpened(stored: unknown): OpenedModel | null {
+  if (typeof stored !== "object" || stored === null) return null;
+  const m = stored as Record<string, unknown>;
+  if (typeof m.id !== "string" || typeof m.name !== "string" || typeof m.task !== "string" || !(m.task in TASKS)) {
+    return null;
+  }
+  return recordFromHub({
+    id: m.id,
+    name: m.name,
+    description: typeof m.description === "string" ? m.description : "",
+    task: m.task as HfTask,
+    provider: typeof m.provider === "string" ? m.provider : undefined,
+    runtime: m.runtime === "browser" || m.runtime === "server" ? m.runtime : undefined,
+    dtype: isDtype(m.dtype) ? m.dtype : undefined,
+    dtypes: Array.isArray(m.dtypes) ? m.dtypes.filter(isDtype) : undefined,
+  });
+}
+
+function parseLearned(stored: unknown): Learned {
+  const l = (stored ?? {}) as { reasoning?: unknown; health?: { status?: unknown; code?: unknown; at?: unknown } };
+  const learned: Learned = {};
+  if (l.reasoning === true) learned.reasoning = true;
+  const h = l.health;
+  if ((h?.status === "works" || h?.status === "broken") && typeof h.at === "string") {
+    learned.health = { status: h.status, at: h.at, ...(typeof h.code === "string" ? { code: h.code as FailureCode } : {}) };
+  }
+  return learned;
+}
+
+function parseModels(stored: unknown): PersistedModels {
+  const s = (stored ?? {}) as { selectedId?: unknown; opened?: unknown; learned?: unknown };
+  const opened: Record<string, OpenedModel> = {};
+  for (const value of Object.values(s.opened ?? {})) {
+    const model = parseOpened(value);
+    if (model) opened[model.id] = model;
+  }
+  const learned: Record<string, Learned> = {};
+  for (const [id, value] of Object.entries(s.learned ?? {})) learned[id] = parseLearned(value);
+  return { selectedId: typeof s.selectedId === "string" ? s.selectedId : defaultChatModel.id, opened, learned };
+}
+
+/** v1 stored whole Models: drop the curated copies, keep the rest as opened, keep reasoning flags. */
+function migrateV1(stored: unknown): PersistedModels {
+  const v1 = (stored ?? {}) as { models?: unknown; selectedModel?: { id?: unknown } };
+  const opened: Record<string, OpenedModel> = {};
+  const learned: Record<string, Learned> = {};
+  for (const value of Array.isArray(v1.models) ? (v1.models as unknown[]) : []) {
+    const model = parseOpened(value);
+    if (model) opened[model.id] = model;
+    const { id, reasoning } = (value ?? {}) as { id?: unknown; reasoning?: unknown };
+    if (typeof id === "string" && reasoning === true) learned[id] = { reasoning: true };
+  }
+  const selectedId = v1.selectedModel?.id;
+  return { selectedId: typeof selectedId === "string" ? selectedId : defaultChatModel.id, opened, learned };
+}
+
+const useModelStore = create<PersistedModels>()(
+  persisted<PersistedModels, PersistedModels>(() => ({ selectedId: defaultChatModel.id, opened: {}, learned: {} }), {
+    name: "forge-models",
+    version: 2,
+    partialize: ({ selectedId, opened, learned }) => ({ selectedId, opened, learned }),
+    migrate: (stored, version) => (version < 2 ? migrateV1(stored) : parseModels(stored)),
+    parse: parseModels,
+  })
 );
 
-/**
- * The model a chat's pinned id refers to.
- *
- * A BYO id resolves to the CURRENT connection whatever model it names. There is
- * only ever one BYO model, so re-pointing the connection at another model — Groq
- * to a local Ollama, say — must not orphan the chats already using it. Both BYO
- * transports already read the model from the connection at send time (the cookie
- * for /api/chat-byo, the store for LocalChatTransport), so the suffix on a
- * pinned id is a label, not an identity.
- *
- * Without this an orphaned chat resolves to no model at all and falls back to
- * the HF router — demanding a token from someone who never chose it.
- */
-export function resolveChatModel(
-  models: Model[],
-  modelId: string | undefined
-): Model | undefined {
-  const exact = models.find((m) => m.id === modelId);
-  if (exact) return exact;
-  return modelId?.startsWith(BYO_CHAT_PREFIX)
-    ? models.find((m) => m.id.startsWith(BYO_CHAT_PREFIX))
-    : undefined;
+/** HydrationGate calls this once, on mount. */
+export function rehydrateModelStore(): Promise<void> | void {
+  return useModelStore.persist.rehydrate();
+}
+
+function learn(modelId: string, update: (learned: Learned) => Learned): void {
+  useModelStore.setState((s) => ({ learned: { ...s.learned, [modelId]: update(s.learned[modelId] ?? {}) } }));
+}
+
+subscribeHealth(({ modelId, status, code }: HealthReport) => {
+  if (useModelStore.getState().learned[modelId]?.health?.status === status) return;
+  learn(modelId, (l) => ({ ...l, health: { status, ...(code ? { code } : {}), at: new Date().toISOString() } }));
+});
+
+export function selectModel(modelId: string): void {
+  useModelStore.setState({ selectedId: modelId });
+}
+
+/** Remembers a Hub model the user opened. Curated models are in the catalog already. */
+export function openModel(model: Model): void {
+  const record = recordFromHub(model);
+  // Upsert: a search result carries fresher fields (the pinned provider) than an earlier record.
+  if (record) useModelStore.setState((s) => ({ opened: { ...s.opened, [record.id]: record } }));
+  if (model.reasoning) markReasoning(model.id);
+}
+
+/** Forgets an opened model and what Forge learned about it. Its downloaded files stay. */
+export function forgetModel(modelId: string): void {
+  useModelStore.setState((s) => ({
+    opened: Object.fromEntries(Object.entries(s.opened).filter(([id]) => id !== modelId)),
+    learned: Object.fromEntries(Object.entries(s.learned).filter(([id]) => id !== modelId)),
+  }));
+}
+
+export function markReasoning(modelId: string): void {
+  if (useModelStore.getState().learned[modelId]?.reasoning) return;
+  learn(modelId, (l) => ({ ...l, reasoning: true }));
+}
+
+export function isBroken(learned: Learned | undefined): boolean {
+  return learned?.health?.status === "broken";
 }
 
 /** The synthetic model backed by a BYO chat connection, keyed by its modelId. */
@@ -122,49 +178,86 @@ function buildChatConnectionModel(modelId: string, baseURL: string | null): Mode
   };
 }
 
+function catalogOf(opened: PersistedModels["opened"], learned: PersistedModels["learned"], connection: Model | null): Model[] {
+  const withLearned = (m: Model): Model => (learned[m.id]?.reasoning ? { ...m, reasoning: true } : m);
+  return [...defaultModels, ...Object.values(opened), ...(connection ? [connection] : [])].map(withLearned);
+}
+
 /**
- * The BYO-chat model derived from the chat-provider store, or null. Non-React
- * accessor for conversation.ts, which must resolve a chat's pinned model outside
- * a component. The model is derived, not stored, so it can't go stale.
+ * A chat's pinned id resolved against a catalog.
+ *
+ * A BYO id resolves to the CURRENT connection whatever model it names. There is
+ * only ever one BYO model, so re-pointing the connection at another model — Groq
+ * to a local Ollama, say — must not orphan the chats already using it. Both BYO
+ * transports already read the model from the connection at send time (the cookie
+ * for /api/chat-byo, the store for LocalChatTransport), so the suffix on a
+ * pinned id is a label, not an identity.
+ *
+ * Without this an orphaned chat resolves to no model at all and falls back to
+ * the HF router — demanding a token from someone who never chose it.
  */
-export function chatConnectionModel(): Model | null {
+function resolveIn(models: Model[], modelId: string | undefined): Model | undefined {
+  const exact = models.find((m) => m.id === modelId);
+  if (exact) return exact;
+  return modelId?.startsWith(BYO_CHAT_PREFIX) ? models.find((m) => m.chatConnection) : undefined;
+}
+
+/** The BYO-chat model derived from the chat-provider store, or null. Derived, not stored, so it can't go stale. */
+function chatConnectionModel(): Model | null {
   const { hasProvider, modelId, baseURL } = useChatProviderStore.getState();
-  if (!hasProvider || !modelId) return null;
-  return buildChatConnectionModel(modelId, baseURL);
+  return hasProvider && modelId ? buildChatConnectionModel(modelId, baseURL) : null;
 }
 
-/**
- * Non-React peer of useChatModels, for conversation.ts — which resolves a chat's
- * model outside a component. Both must offer the same catalog, or the transport
- * and the picker would disagree about what a chat is pinned to.
- */
-export function chatModels(): Model[] {
-  const byo = chatConnectionModel();
-  return [...useModelStore.getState().models, ...(byo ? [byo] : [])];
+/** Non-React lookup for code outside a component, such as lib/conversation.ts. */
+export function modelById(modelId: string | undefined): Model | undefined {
+  const { opened, learned } = useModelStore.getState();
+  return resolveIn(catalogOf(opened, learned, chatConnectionModel()), modelId);
 }
 
-/**
- * Catalog models plus the BYO-chat model (when a chat connection is set),
- * optionally filtered to a task. The picker reads this so the connection shows
- * up as a selectable model without being persisted into the store.
- */
-export function useChatModels(task?: HfTask): Model[] {
-  const models = useModelStore((s) => s.models);
+function useConnectionModel(): Model | null {
   const hasProvider = useChatProviderStore((s) => s.hasProvider);
   const modelId = useChatProviderStore((s) => s.modelId);
   const baseURL = useChatProviderStore((s) => s.baseURL);
-
-  const synthetic =
-    hasProvider && modelId ? [buildChatConnectionModel(modelId, baseURL)] : [];
-  const all = [...models, ...synthetic];
-  return task ? all.filter((m) => m.task === task) : all;
+  return React.useMemo(
+    () => (hasProvider && modelId ? buildChatConnectionModel(modelId, baseURL) : null),
+    [hasProvider, modelId, baseURL]
+  );
 }
 
-/** Task classification of a chat's pinned model. */
-export function taskForModel(modelId: string): HfTask {
-  if (modelId.startsWith("byo-chat:")) return "text-generation";
-  return (
-    useModelStore.getState().models.find((m) => m.id === modelId)?.task ??
-    "text-generation"
+function useFullCatalog(): Model[] {
+  const opened = useModelStore((s) => s.opened);
+  const learned = useModelStore((s) => s.learned);
+  const connection = useConnectionModel();
+  return React.useMemo(() => catalogOf(opened, learned, connection), [opened, learned, connection]);
+}
+
+/**
+ * Curated models, the Hub models the user opened and the BYO-chat model. A model
+ * that broke in this browser is left out unless `includeBroken`.
+ */
+export function useCatalog({ task, includeBroken = false }: { task?: HfTask; includeBroken?: boolean } = {}): Model[] {
+  const all = useFullCatalog();
+  const learned = useModelStore((s) => s.learned);
+  return React.useMemo(
+    () => all.filter((m) => (!task || m.task === task) && (includeBroken || !isBroken(learned[m.id]))),
+    [all, learned, task, includeBroken]
   );
+}
+
+/** What Forge learned about each model, by id. */
+export function useLearned(): Record<string, Learned> {
+  return useModelStore((s) => s.learned);
+}
+
+/** A chat's pinned model, resolved like modelById but reactively. */
+export function useModel(modelId: string | undefined): Model | undefined {
+  const all = useFullCatalog();
+  return React.useMemo(() => resolveIn(all, modelId), [all, modelId]);
+}
+
+/** The model the composer is set to. A selection that no longer resolves falls back to the local default. */
+export function useSelectedModel(): Model {
+  const selectedId = useModelStore((s) => s.selectedId);
+  const all = useFullCatalog();
+  return React.useMemo(() => resolveIn(all, selectedId) ?? defaultChatModel, [all, selectedId]);
 }

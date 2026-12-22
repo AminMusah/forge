@@ -1,5 +1,5 @@
-import type { HfTask } from "@/lib/hf-tasks";
-import type { Dtype } from "@/lib/model-cache";
+import type { HfTask } from "@/lib/tasks";
+import type { Dtype } from "@/lib/browser-models";
 
 export interface Model {
   id: string;
@@ -74,3 +74,6 @@ export interface Chat {
   modelId: string;
   messages: ChatMessage[];
 }
+
+/** A chat without its transcript, which changes on every streamed token. */
+export type ChatSummary = Omit<Chat, "messages">;

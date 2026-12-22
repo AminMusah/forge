@@ -8,25 +8,28 @@ import { ThinkingOrb } from "thinking-orbs";
 import { Button } from "@/components/ui/button";
 import { ChatInput } from "@/components/chat/chat-input";
 import { CodeBlock } from "@/components/chat/code-block";
-import { useChatStore } from "@/hooks/use-chat-store";
-import { useModelStore } from "@/hooks/use-model-store";
+import { useChatMessages, useChatStore } from "@/hooks/use-chat-store";
+import { modelById, selectModel, useModel } from "@/hooks/use-model-store";
 import { installPlaygroundBridge } from "@/lib/playground/bridge";
-import { CodegenError, requestPlayground } from "@/lib/playground/codegen-client";
+import { requestPlayground, type CodegenBody } from "@/lib/playground/codegen-client";
+import { ForgeError } from "@/lib/forge-error";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
 import { useTokenStore } from "@/hooks/use-token-store";
 import { compilePlayground } from "@/lib/playground/compile";
 import { buildPlaygroundSrcdoc } from "@/lib/playground/iframe";
-import { buildSharePath } from "@/lib/playground/share";
-import { DEFAULT_DTYPE } from "@/lib/model-cache";
+import { buildShareLink } from "@/lib/playground/share";
+import { DEFAULT_DTYPE, loadSpecFor } from "@/lib/browser-models";
+import { useLatestRun } from "@/lib/lifetime";
+import type { HfTask } from "@/lib/tasks";
 import type { ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
  * The generated-playground surface, and the whole point of the pivot: instead of
  * a hand-built view per task, ONE component hosts a UI the agent writes from the
- * task's descriptor. A playground IS a Chat — user turns are the request/modify
+ * task's contract (lib/tasks.ts). A playground IS a Chat — user turns are the request/modify
  * prompts, assistant turns are generated UI versions — so recents, search,
  * rename, delete and persistence all come from the store unchanged.
  *
@@ -48,22 +51,18 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   const modelId = useChatStore(
     (s) => s.chats.find((c) => c.id === chatId)?.modelId
   );
-  const messages = useChatStore(
-    (s) => s.chats.find((c) => c.id === chatId)?.messages ?? EMPTY
-  );
+  const messages = useChatMessages(chatId);
 
-  const model = useModelStore((s) => s.models.find((m) => m.id === modelId));
+  const model = useModel(modelId);
 
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
   const compiled = React.useRef(new Map<string, string>());
-  const abortRef = React.useRef<AbortController | null>(null);
 
-  const [current, setCurrent] = React.useState<string | null>(null);
+  /** The version the user picked. Null shows the latest. */
+  const [picked, setPicked] = React.useState<string | null>(null);
   const [srcdoc, setSrcdoc] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  const [compiling, setCompiling] = React.useState(false);
   const [showCode, setShowCode] = React.useState(false);
   /**
    * The credentials in play when codegen last dead-ended (402), or null. A 402
@@ -91,13 +90,14 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     [messages]
   );
   const firstRequest = messages.find((m) => m.role === "user")?.content ?? "";
-  const currentCode = versions.find((v) => v.id === current)?.content ?? "";
+  const current = picked ?? versions.at(-1)?.id;
+  const version = versions.find((v) => v.id === current);
+  const currentCode = version?.content ?? "";
 
   // Keep the model chip describing this chat.
   React.useEffect(() => {
-    const { models, setModel } = useModelStore.getState();
-    const m = models.find((x) => x.id === modelId);
-    if (m) setModel(m);
+    const m = modelById(modelId);
+    if (m) selectModel(m.id);
   }, [modelId]);
 
   /** Append turns to the chat — the store gives recency, search and persistence. */
@@ -112,7 +112,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   /** Compile; on failure, feed the error back to the model up to MAX_FIX times. */
   const settle = React.useCallback(
-    async (task: string, fresh: string, signal: AbortSignal): Promise<string> => {
+    async (task: HfTask, fresh: string, signal: AbortSignal): Promise<string> => {
       let code = fresh;
       for (let attempt = 0; ; attempt++) {
         try {
@@ -120,6 +120,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
           await compilePlayground(code); // throws on failure
           return code;
         } catch (compileError) {
+          signal.throwIfAborted();
           const msg =
             compileError instanceof Error ? compileError.message : String(compileError);
           if (attempt >= MAX_FIX) throw new Error(`Still failing after ${MAX_FIX} fixes: ${msg}`);
@@ -138,154 +139,86 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     []
   );
 
-  const run = React.useCallback(
-    async (
-      body: Parameters<typeof requestPlayground>[0],
-      userTurn: string | null,
-      // The auto-generate effect passes its own controller so its cleanup can
-      // abort — user-triggered runs (regenerate/modify) mint one here instead.
-      controller?: AbortController
-    ) => {
-      if (!model) return;
-      const ctrl = controller ?? new AbortController();
-      abortRef.current = ctrl;
-      setBusy(true);
+  const { start: generate, stop, running: busy } = useLatestRun(
+    async (signal, body: CodegenBody, userTurn: string | null): Promise<ChatMessage[]> => {
       setError(null);
-      try {
-        setStatus("Generating playground…");
-        const fresh = await requestPlayground(body, ctrl.signal);
-        const code = await settle(model.task, fresh, ctrl.signal);
-        const assistant = message("assistant", code);
-        appendTurns(
-          userTurn ? [message("user", userTurn), assistant] : [assistant]
-        );
-        setCurrent(assistant.id);
+      setStatus("Generating playground…");
+      const fresh = await requestPlayground(body, signal);
+      const assistant = message("assistant", await settle(body.task, fresh, signal));
+      return userTurn ? [message("user", userTurn), assistant] : [assistant];
+    },
+    {
+      onResult: (turns) => {
+        appendTurns(turns);
+        setPicked(null);
         setSpentWith(null);
         setWallMessage(null);
-      } catch (e) {
-        // A newer run already owns the UI (StrictMode's dev remount restarts this
-        // effect, so the aborted first run rejects LATE) — don't clobber it with
-        // this superseded run's "Stopped".
-        if (abortRef.current !== ctrl) return;
-        // Stop leaves the previous version intact — not an error.
-        if (ctrl.signal.aborted) setStatus("Stopped");
-        else {
-          // 402 is the one failure retrying can never clear — record which
-          // credentials it happened under so the controls can offer the fix.
-          // Read from the stores rather than closing over the derived value:
-          // adding it to this callback's deps would change `run`'s identity, and
-          // the auto-generate effect depends on `run` — it would restart
-          // generation on every token change.
-          if (e instanceof CodegenError && e.status === 402) {
-            setSpentWith(
-              `${useCodegenProviderStore.getState().hasProvider}:${
-                useTokenStore.getState().hasToken
-              }`
-            );
-            setWallMessage(e.message);
-          }
-          setError(e instanceof Error ? e.message : String(e));
-          setStatus(null);
+      },
+      // Stop leaves the previous version intact — not an error.
+      onStopped: () => setStatus("Stopped"),
+      onError: (e) => {
+        // A spent allowance is the one failure retrying can never clear — record which
+        // credentials it happened under so the controls can offer the fix.
+        if (e instanceof ForgeError && e.code === "allowance-spent") {
+          setSpentWith(credentials);
+          setWallMessage(e.message);
         }
-      } finally {
-        // Only the current run resets the shared UI state; a superseded one
-        // must not flip busy off or null the live controller.
-        if (abortRef.current === ctrl) {
-          setBusy(false);
-          abortRef.current = null;
-        }
-      }
-    },
-    [model, settle, appendTurns]
+        setError(e instanceof Error ? e.message : String(e));
+        setStatus(null);
+      },
+    }
   );
-
-  const stop = () => abortRef.current?.abort();
 
   // Generate the first version when a freshly-created playground has none yet.
   // Not on reload: a chat that already has a version just compiles it below.
-  // The effect OWNS the abort (rather than a startedRef latch) so it survives
-  // React StrictMode's dev remount — the cleanup aborts, the re-run restarts —
-  // and a real navigation cancels the in-flight generation.
+  const task = model?.task;
+  const needsFirstVersion = versions.length === 0;
   React.useEffect(() => {
-    if (versions.length > 0 || !firstRequest || !model) return;
-    const controller = new AbortController();
-    void run({ task: model.task, request: firstRequest }, null, controller);
-    return () => controller.abort();
-  }, [versions.length, firstRequest, model, run]);
-
-  // Default the view to the latest version once one exists.
-  React.useEffect(() => {
-    if (current === null && versions.length > 0) {
-      setCurrent(versions[versions.length - 1].id);
-    }
-  }, [current, versions]);
+    if (needsFirstVersion && firstRequest && task) generate({ task, request: firstRequest }, null);
+  }, [needsFirstVersion, firstRequest, task, generate]);
 
   // Compile whatever version is being viewed (cached per version id, so reverting
   // is instant and a reload recompiles the stored code once).
-  React.useEffect(() => {
-    const version = versions.find((v) => v.id === current);
-    if (!version) return;
-
-    const cachedDoc = compiled.current.get(version.id);
-    if (cachedDoc) {
-      setSrcdoc(cachedDoc);
-      return;
-    }
-
-    let cancelled = false;
-    setCompiling(true);
-    setStatus("Compiling…");
-    void compilePlayground(version.content)
-      .then((js) => {
-        if (cancelled) return;
-        const doc = buildPlaygroundSrcdoc(js);
-        compiled.current.set(version.id, doc);
-        setSrcdoc(doc);
-        setStatus(null);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
+  const { start: show, running: compiling } = useLatestRun(
+    async (signal, { id, content }: ChatMessage): Promise<string> => {
+      const cached = compiled.current.get(id);
+      if (cached) return cached;
+      setStatus("Compiling…");
+      const doc = buildPlaygroundSrcdoc(await compilePlayground(content));
+      signal.throwIfAborted();
+      compiled.current.set(id, doc);
+      setStatus(null);
+      return doc;
+    },
+    {
+      onResult: setSrcdoc,
+      onError: (e) => {
         setError(e instanceof Error ? e.message : String(e));
         setStatus(null);
-      })
-      .finally(() => {
-        if (!cancelled) setCompiling(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [current, versions]);
+      },
+    }
+  );
+  React.useEffect(() => {
+    if (version) show(version);
+  }, [version, show]);
 
   // Proxy the iframe's forge.run() calls to the warm worker.
   React.useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe || !srcdoc || !model) return;
-    return installPlaygroundBridge(iframe, {
-      task: model.task,
-      modelId: model.id,
-      dtype: model.dtype ?? DEFAULT_DTYPE,
-    });
+    return installPlaygroundBridge(iframe, loadSpecFor(model));
   }, [srcdoc, model]);
-
-  // Leaving mid-generation must cancel the work, not just look like it did: the
-  // request and its auto-fix follow-ups keep billing the provider otherwise, and
-  // appendTurns would write versions into a chat the user has already left.
-  // run()'s catch already treats an aborted signal as "Stopped", not an error.
-  React.useEffect(() => () => abortRef.current?.abort(), []);
 
   const modify = (raw: string) => {
     const change = raw.trim();
-    const code = versions.find((v) => v.id === current)?.content;
-    // Guard model here, not just in run(): `model!.task` is evaluated at this
-    // call site, so an unknown pinned model threw a TypeError before run()'s own
-    // guard could no-op. The catalog legitimately may not hold it.
-    if (!model || !change || !code) return;
-    void run({ task: model.task, previousCode: code, instruction: change }, change);
+    // The catalog legitimately may not hold the pinned model.
+    if (!model || !change || !currentCode) return;
+    generate({ task: model.task, previousCode: currentCode, instruction: change }, change);
   };
 
   const regenerate = () => {
     if (!model || !firstRequest) return;
-    void run({ task: model.task, request: firstRequest }, null);
+    generate({ task: model.task, request: firstRequest }, null);
   };
 
   /** Compress the current version into a `/p` link and copy it — the whole
@@ -293,13 +226,13 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   const share = React.useCallback(async () => {
     if (!model || !currentCode) return;
     try {
-      const path = await buildSharePath({
+      const link = await buildShareLink({
         code: currentCode,
         task: model.task,
         modelId: model.id,
         dtype: model.dtype ?? DEFAULT_DTYPE,
       });
-      await navigator.clipboard.writeText(window.location.origin + path);
+      await navigator.clipboard.writeText(link);
       toast.success("Share link copied");
     } catch {
       toast.error("Couldn't create a share link");
@@ -308,7 +241,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   if (!exists) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-stack-xs px-4 text-center">
         <h1 className="text-lg font-semibold">Playground not found</h1>
         <p className="text-sm text-muted-foreground">
           It may have been deleted. Start a new one from the sidebar.
@@ -319,14 +252,14 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col gap-2 px-4 py-4">
+      <div className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col gap-stack-xs px-4 py-stack-md">
         {versions.length >= 1 && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-stack-xs">
             {versions.length > 1 &&
               versions.map((v, i) => (
                 <button
                   key={v.id}
-                  onClick={() => setCurrent(v.id)}
+                  onClick={() => setPicked(v.id)}
                   className={cn(
                     "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
                     v.id === current
@@ -366,7 +299,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               disabled={busy || !firstRequest || blocked}
               title="Regenerate from the original prompt"
               aria-label="Regenerate"
-              className="inline-flex items-center rounded-full border p-1.5 text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
             >
               <ArrowsRotate className="size-3.5" />
             </button>
@@ -377,7 +310,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               disabled={!currentCode}
               title="Copy a shareable link"
               aria-label="Share"
-              className="inline-flex items-center rounded-full border p-1.5 text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
             >
               <Share className="size-3.5" />
             </button>
@@ -391,7 +324,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
           // A dead end deserves the way out, not a reason. Stated next to the
           // disabled controls rather than in a title tooltip: a disabled button
           // swallows its own tooltip, so the explanation has to be visible.
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3">
+          <div className="flex flex-wrap items-center gap-stack-xs rounded-lg border border-dashed p-stack-sm">
             <p className="text-sm text-muted-foreground">
               {wallMessage ??
                 "You've used your free playgrounds. Add your Hugging Face token — it powers cloud chat and unlimited codegen, on your own account."}
@@ -451,7 +384,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-stack-md">
         {/* The same composer chat uses — its model chip (with live tok/s), voice
             input and grow-with-content textarea, rather than a bare one-liner.
             Attachments stay off: a modify instruction has nothing to attach to. */}
@@ -475,5 +408,3 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     </div>
   );
 }
-
-const EMPTY: ChatMessage[] = [];

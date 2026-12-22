@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { useStore } from "zustand";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -21,9 +22,9 @@ import { retryPendingConversations } from "@/lib/conversation";
 import {
   PROVIDER_PRESETS,
   isLocalBaseURL,
-  listLocalModels,
-  localProvidersAvailable,
 } from "@/lib/connection";
+import { listLocalModels, useLocalEndpoints } from "@/lib/deployment/client";
+import { useLatestRun } from "@/lib/lifetime";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,15 +38,7 @@ export function ProvidersModal() {
   const { type, isOpen, onClose } = useModal();
   const open = isOpen && type === "providers";
 
-  const chat = useChatProviderStore();
-  const codegen = useCodegenProviderStore();
-
-  // Resolved after mount, not during render: localProvidersAvailable() reads
-  // window, so an SSR'd `false` and a client `true` would be a hydration
-  // mismatch. Starting false also fails safe — we hide a working provider for a
-  // frame rather than advertising a broken one.
-  const [allowLocal, setAllowLocal] = React.useState(false);
-  React.useEffect(() => setAllowLocal(localProvidersAvailable()), []);
+  const allowLocal = useLocalEndpoints();
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
@@ -61,7 +54,7 @@ export function ProvidersModal() {
         {/* The three sections can outgrow the viewport; scroll them, not the
             dialog. Negative margin + padding keeps input focus rings from
             being clipped by the overflow. */}
-        <div className="-mx-1 space-y-4 overflow-y-auto px-1">
+        <div className="-mx-1 space-y-stack-md overflow-y-auto px-1">
           <HfTokenSection onClose={onClose} />
           <Separator />
           <ConnectionSection
@@ -73,15 +66,10 @@ export function ProvidersModal() {
             blurb={
               allowLocal
                 ? "Chat against your own OpenAI-compatible model — a local Ollama, or a proprietary model as a baseline. Or just pick a Hugging Face model above."
-                : "Chat against your own OpenAI-compatible model, or just pick a Hugging Face model above. Local providers like Ollama only work when you run Forge on your own machine."
+                : "Chat against your own OpenAI-compatible model, or just pick a Hugging Face model above. Local providers like Ollama only work when you run Forge on your own machine with pnpm dev."
             }
             allowLocal={allowLocal}
-            hasProvider={chat.hasProvider}
-            storedBaseURL={chat.baseURL}
-            storedModelId={chat.modelId}
-            storedModels={chat.models}
-            onSave={chat.save}
-            onClear={chat.clear}
+            store={useChatProviderStore}
           />
           <Separator />
           <ConnectionSection
@@ -89,12 +77,7 @@ export function ProvidersModal() {
             purpose="for playgrounds · optional"
             blurb="The AI that writes playground UIs. Any OpenAI-compatible endpoint. Your first few playgrounds are on us — bring a key to keep building."
             allowLocal={allowLocal}
-            hasProvider={codegen.hasProvider}
-            storedBaseURL={codegen.baseURL}
-            storedModelId={codegen.modelId}
-            storedModels={codegen.models}
-            onSave={codegen.save}
-            onClear={codegen.clear}
+            store={useCodegenProviderStore}
           />
         </div>
       </DialogContent>
@@ -139,13 +122,13 @@ function HfTokenSection({ onClose }: { onClose: () => void }) {
         <StatusDot on={hasToken} />
         <span className="ml-auto text-xs text-muted-foreground">chat & codegen</span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-stack-2xs text-xs text-muted-foreground">
         Cloud chat and codegen via the HF router, billed to your account. Local
         models need no token.
       </p>
 
       <form
-        className="mt-2 flex gap-2"
+        className="mt-stack-xs flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void handleSave();
@@ -167,7 +150,7 @@ function HfTokenSection({ onClose }: { onClose: () => void }) {
           {saving ? "Verifying…" : "Save"}
         </Button>
       </form>
-      <p className="mt-1.5 text-xs text-muted-foreground">
+      <p className="mt-stack-xs text-xs text-muted-foreground">
         Create one at{" "}
         <a
           href="https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained"
@@ -187,19 +170,9 @@ interface ConnectionSectionProps {
   title: string;
   purpose: string;
   blurb: string;
-  /** False on a hosted deploy, where a localhost endpoint is unreachable. */
+  /** Whether to offer localhost endpoints: useLocalEndpoints(). */
   allowLocal: boolean;
-  hasProvider: boolean | null;
-  storedBaseURL: string | null;
-  storedModelId: string | null;
-  /** Model ids from the provider's /models catalog (cloud only; empty for local). */
-  storedModels: string[];
-  onSave: (conn: {
-    baseURL: string;
-    apiKey: string;
-    modelId: string;
-  }) => Promise<void>;
-  onClear: () => Promise<void>;
+  store: typeof useChatProviderStore;
 }
 
 /** An OpenAI-compatible connection — the shared shape for chat and codegen. */
@@ -208,15 +181,17 @@ function ConnectionSection({
   purpose,
   blurb,
   allowLocal,
-  hasProvider,
-  storedBaseURL,
-  storedModelId,
-  storedModels,
-  onSave,
-  onClear,
+  store,
 }: ConnectionSectionProps) {
-  const [baseURL, setBaseURL] = React.useState("");
-  const [modelId, setModelId] = React.useState("");
+  const hasProvider = useStore(store, (s) => s.hasProvider);
+  const storedBaseURL = useStore(store, (s) => s.baseURL);
+  const storedModelId = useStore(store, (s) => s.modelId);
+  const storedModels = useStore(store, (s) => s.models);
+  const save = useStore(store, (s) => s.save);
+  const clear = useStore(store, (s) => s.clear);
+
+  // What the user changed since the last save. Null shows the stored connection.
+  const [draft, setDraft] = React.useState<{ baseURL: string; modelId: string } | null>(null);
   const [apiKey, setApiKey] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [localModels, setLocalModels] = React.useState<string[]>([]);
@@ -233,11 +208,10 @@ function ConnectionSection({
   );
 
   // Prefill from what's stored, else the first (Groq) preset.
-  React.useEffect(() => {
-    const preset = presets[0];
-    setBaseURL(storedBaseURL ?? preset.baseURL);
-    setModelId(storedModelId ?? preset.defaultModelId);
-  }, [storedBaseURL, storedModelId, presets]);
+  const { baseURL, modelId } = draft ?? {
+    baseURL: storedBaseURL ?? presets[0].baseURL,
+    modelId: storedModelId ?? presets[0].defaultModelId,
+  };
 
   const activePreset = presets.find((p) => p.baseURL === baseURL);
   // A local endpoint (Ollama) needs no key — don't require one to save.
@@ -251,27 +225,24 @@ function ConnectionSection({
   // user's localhost, but the browser can). Seed the field with a real installed
   // model so the blind preset default can't cause a "model not found" on first
   // use. Debounced against base-URL typing; auth isn't needed for Ollama.
-  React.useEffect(() => {
-    if (!allowLocal || !local || !baseURL) {
-      setLocalModels([]);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      const ids = await listLocalModels(baseURL, "");
-      if (cancelled) return;
-      setLocalModels(ids);
-      if (ids.length > 0) {
+  const { start: discover, stop: stopDiscovery } = useLatestRun(
+    (signal, url: string) => listLocalModels(url, "", signal),
+    {
+      debounceMs: 300,
+      onResult: (ids) => {
+        setLocalModels(ids);
         // Keep a valid choice; replace a not-installed id (e.g. the preset
         // default) with the first installed one.
-        setModelId((prev) => (ids.includes(prev) ? prev : ids[0]));
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [allowLocal, local, baseURL]);
+        if (ids.length > 0 && !ids.includes(modelId)) setDraft({ baseURL, modelId: ids[0] });
+      },
+    }
+  );
+  React.useEffect(() => {
+    if (!allowLocal || !local) return;
+    discover(baseURL);
+    return stopDiscovery;
+  }, [allowLocal, local, baseURL, discover, stopDiscovery]);
+
   const canSave =
     Boolean(baseURL.trim()) &&
     Boolean(modelId.trim()) &&
@@ -280,19 +251,19 @@ function ConnectionSection({
   const applyPreset = (value: string) => {
     const preset = presets.find((p) => p.baseURL === value);
     if (!preset) return;
-    setBaseURL(preset.baseURL);
-    setModelId(preset.defaultModelId);
+    setDraft({ baseURL: preset.baseURL, modelId: preset.defaultModelId });
   };
 
   const handleSave = async () => {
     if (!canSave) return;
     setSaving(true);
     try {
-      await onSave({
+      await save({
         baseURL: baseURL.trim(),
         apiKey: apiKey.trim(),
         modelId: modelId.trim(),
       });
+      setDraft(null);
       setApiKey("");
       toast.success(`${title} saved`);
     } catch (error) {
@@ -304,6 +275,11 @@ function ConnectionSection({
     }
   };
 
+  const handleClear = async () => {
+    await clear();
+    setDraft(null);
+  };
+
   return (
     <section>
       <div className="flex items-center gap-2">
@@ -311,10 +287,10 @@ function ConnectionSection({
         <StatusDot on={hasProvider} />
         <span className="ml-auto text-xs text-muted-foreground">{purpose}</span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{blurb}</p>
+      <p className="mt-stack-2xs text-xs text-muted-foreground">{blurb}</p>
 
       <form
-        className="mt-2 space-y-2"
+        className="mt-stack-xs space-y-stack-xs"
         onSubmit={(e) => {
           e.preventDefault();
           void handleSave();
@@ -349,14 +325,14 @@ function ConnectionSection({
 
         <Input
           value={baseURL}
-          onChange={(e) => setBaseURL(e.target.value)}
+          onChange={(e) => setDraft({ baseURL: e.target.value, modelId })}
           placeholder="https://…/v1"
           autoComplete="off"
           spellCheck={false}
         />
         <Input
           value={modelId}
-          onChange={(e) => setModelId(e.target.value)}
+          onChange={(e) => setDraft({ baseURL, modelId: e.target.value })}
           placeholder={
             modelOptions.length ? "pick or type a model" : "model id"
           }
@@ -383,7 +359,7 @@ function ConnectionSection({
             <Button
               type="button"
               variant="outline"
-              onClick={() => void onClear()}
+              onClick={() => void handleClear()}
             >
               Remove
             </Button>
@@ -394,7 +370,7 @@ function ConnectionSection({
         </div>
       </form>
       {activePreset?.keyUrl && (
-        <p className="mt-1.5 text-xs text-muted-foreground">
+        <p className="mt-stack-xs text-xs text-muted-foreground">
           Get a key at{" "}
           <a
             href={activePreset.keyUrl}

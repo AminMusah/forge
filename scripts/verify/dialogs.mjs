@@ -1,0 +1,71 @@
+import { importApp } from "./harness.mjs";
+import { outOfReach, pretendWebGPU, seedBrowser, settle } from "./layout.mjs";
+
+/** `short` is a phone with its keyboard up, `landscape` a phone on its side. */
+export const SCREENS = {
+  phone: { width: 390, height: 844 },
+  short: { width: 390, height: 480 },
+  landscape: { width: 844, height: 390 },
+};
+
+const LONG_TITLE = "Compare the two smallest segmentation models on photos of a crowded street market at night";
+
+/** Enough chats to fill the search dialog, and a downloaded model to remove. */
+export async function seedDialogs(page, context) {
+  const { defaultModels } = await importApp("lib/models.ts");
+  const chatModel = defaultModels.find((m) => m.task === "text-generation" && m.runtime === "browser");
+  await pretendWebGPU(context);
+  await seedBrowser(page, {
+    chats: Array.from({ length: 30 }, (_, i) => ({
+      id: `verify-${i}`,
+      title: i ? `Earlier chat ${i}` : LONG_TITLE,
+      updatedAt: "2026-01-01",
+      modelId: chatModel.id,
+      messages: [{ id: `verify-${i}-request`, role: "user", content: "hi" }],
+    })),
+    downloads: [{ modelId: chatModel.id, bytes: 500_000_000 }],
+  });
+}
+
+async function clickInSidebar(page, name) {
+  await page.goto("/");
+  await settle(page);
+  const button = page.getByRole("button", { name });
+  if (!(await button.isVisible())) await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  await button.click();
+}
+
+async function chooseChatOption(page, option) {
+  await clickInSidebar(page, /^Chats$/);
+  await page.getByRole("button", { name: "Chat options" }).first().click();
+  await page.getByRole("menuitem", { name: option }).click();
+}
+
+/** How a user opens each dialog, by the dialog's title. */
+const OPEN = {
+  Providers: (page) => clickInSidebar(page, "Providers"),
+  "Rename chat": (page) => chooseChatOption(page, "Rename"),
+  "Delete chat": (page) => chooseChatOption(page, "Delete"),
+  "Remove downloaded model": async (page) => {
+    await page.goto("/models/downloaded");
+    await page.getByRole("button", { name: /^Free / }).first().click();
+  },
+  "Search chats": (page) => clickInSidebar(page, "Search chats"),
+  "Command palette": (page) => clickInSidebar(page, /^Command/),
+};
+
+/** Opens the dialog on that screen and returns what a user can't reach in it, as sentences. */
+export async function cutOffIn({ page, evidence }, title, screen) {
+  await page.setViewportSize(SCREENS[screen]);
+  await OPEN[title](page);
+  const dialog = page.getByRole("dialog", { name: title });
+  await dialog.waitFor();
+  await settle(page);
+  const label = `${title.toLowerCase().replaceAll(" ", "-")}-${screen}`;
+  await evidence.screenshot(label);
+  const { targets, problems } = await outOfReach(dialog);
+  if (!targets) throw new Error(`the ${title} dialog has no text or controls, so nothing was checked`);
+  evidence.note(label, `${targets} targets, ${problems.length} cut off`);
+  const { width, height } = SCREENS[screen];
+  return problems.map((problem) => `${title} at ${width}x${height}: ${problem}`);
+}

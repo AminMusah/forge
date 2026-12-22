@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import { useChatStore } from "@/hooks/use-chat-store";
-import { useModelStore } from "@/hooks/use-model-store";
+import { rehydrateModelStore } from "@/hooks/use-model-store";
 
 /**
  * Both stores skip automatic hydration so the server's empty render can't
@@ -12,7 +12,7 @@ import { useModelStore } from "@/hooks/use-model-store";
  */
 export function HydrationGate() {
   React.useEffect(() => {
-    void useModelStore.persist.rehydrate();
+    void rehydrateModelStore();
     void useChatStore.persist.rehydrate();
   }, []);
 

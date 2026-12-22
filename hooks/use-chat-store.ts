@@ -1,9 +1,9 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import type { PersistStorage, StorageValue } from "zustand/middleware";
 import { toast } from "sonner";
 
-import type { Chat, ChatMessage, MessageFile } from "@/lib/types";
+import { persisted } from "@/lib/persisted";
+import type { Chat, ChatMessage, ChatSummary, MessageFile } from "@/lib/types";
 
 // Warn once when storage fills; reset on the next successful write so a user
 // who frees space and later fills it again is warned again.
@@ -68,14 +68,16 @@ function debouncedChatStorage(
     }
   };
 
-  // The store is only ever persisted client-side; guard so a server render or
-  // a non-browser environment can't touch window.
-  if (typeof window !== "undefined") {
+  // Started by the first write, because a server render also builds this storage.
+  let flushesOnExit = false;
+  const flushOnExit = () => {
+    if (flushesOnExit) return;
+    flushesOnExit = true;
     window.addEventListener("pagehide", flush);
     window.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") flush();
     });
-  }
+  };
 
   return {
     getItem: (name) => {
@@ -89,6 +91,7 @@ function debouncedChatStorage(
       }
     },
     setItem: (name, value) => {
+      flushOnExit();
       pending = [name, value];
       firstPendingAt ??= Date.now();
       // Past the ceiling, write now: a stream would otherwise reset the timer
@@ -148,12 +151,12 @@ interface ChatStore {
    * (see sendMessage). Returns the new id.
    */
   createEmptyChat: (modelId: string) => string;
-  /** Appends a user message and bumps the chat to the top of recents. */
+  /** Appends a user message, bumps the chat to the top of recents and returns the message. */
   sendMessage: (
     chatId: string,
     content: string,
     file?: MessageFile
-  ) => boolean;
+  ) => ChatMessage | null;
   /** Replaces a chat's transcript (synced from the AI SDK as tokens arrive). */
   syncMessages: (chatId: string, messages: ChatMessage[]) => boolean;
   /** Re-pins a chat to another model; no recency bump (metadata, not activity). */
@@ -162,8 +165,14 @@ interface ChatStore {
   deleteChat: (id: string) => boolean;
 }
 
+/** Storage is outside the type system: anything that isn't a list of chats starts empty. */
+function parseChats(stored: unknown): { chats: Chat[] } {
+  const chats = (stored as { chats?: unknown } | null)?.chats;
+  return { chats: Array.isArray(chats) ? (chats as Chat[]) : [] };
+}
+
 export const useChatStore = create<ChatStore>()(
-  persist(
+  persisted(
     (set, get) => ({
       chats: [],
       hasHydrated: false,
@@ -220,7 +229,7 @@ export const useChatStore = create<ChatStore>()(
 
       sendMessage: (chatId, content, file) => {
         const chat = get().chats.find((c) => c.id === chatId);
-        if (!chat) return false;
+        if (!chat) return null;
         const message: ChatMessage = {
           id: crypto.randomUUID(),
           role: "user",
@@ -245,7 +254,7 @@ export const useChatStore = create<ChatStore>()(
           const target = updated.find((c) => c.id === chatId)!;
           return { chats: [target, ...updated.filter((c) => c.id !== chatId)] };
         });
-        return true;
+        return message;
       },
 
       syncMessages: (chatId, messages) => {
@@ -290,9 +299,8 @@ export const useChatStore = create<ChatStore>()(
       name: "forge-chats",
       version: 1,
       storage: debouncedChatStorage(500, 2000),
-      // Hydration is triggered explicitly on mount so the server's empty render
-      // and the client's stored chats can't disagree.
-      skipHydration: true,
+      migrate: parseChats,
+      parse: parseChats,
       // Chats persist whole, attachments included: an attachment is only ever the
       // text we extracted, and extraction is capped (MAX_ATTACHMENT_CHARS) well
       // under what would threaten the ~5MB quota. Keeping it is what makes a
@@ -303,3 +311,32 @@ export const useChatStore = create<ChatStore>()(
     }
   )
 );
+
+const NO_CHATS: ChatSummary[] = [];
+const NO_MESSAGES: ChatMessage[] = [];
+let listed = NO_CHATS;
+
+/**
+ * Hands back the previous array, and each previous summary, until something in
+ * them changes. A streamed token replaces state.chats and changes none of it.
+ */
+function selectChatList({ chats }: ChatStore): ChatSummary[] {
+  if (chats.length === 0) return NO_CHATS;
+  const next = chats.map(({ id, title, updatedAt, modelId }, i) => {
+    const last = listed[i]?.id === id ? listed[i] : listed.find((c) => c.id === id);
+    const unchanged = last?.title === title && last.updatedAt === updatedAt && last.modelId === modelId;
+    return unchanged ? last : { id, title, updatedAt, modelId };
+  });
+  if (next.length !== listed.length || next.some((summary, i) => summary !== listed[i])) listed = next;
+  return listed;
+}
+
+/** Every chat, newest first, without its messages. Streaming a reply doesn't re-render it. */
+export function useChatList(): ChatSummary[] {
+  return useChatStore(selectChatList);
+}
+
+/** One chat's transcript. It re-renders on every token streamed into that chat. */
+export function useChatMessages(chatId: string): ChatMessage[] {
+  return useChatStore((state) => state.chats.find((c) => c.id === chatId)?.messages ?? NO_MESSAGES);
+}

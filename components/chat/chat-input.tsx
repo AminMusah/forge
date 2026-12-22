@@ -22,9 +22,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useCanDictate, useDictation } from "@/hooks/use-dictation";
+import { useDictation } from "@/hooks/use-dictation";
+import { useHasWebGPU } from "@/lib/client-env";
 import { attachAccept, extract, formatTextSize } from "@/lib/attachments";
-import type { HfTask } from "@/lib/hf-tasks";
+import type { HfTask } from "@/lib/tasks";
 import type { MessageFile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -135,7 +136,8 @@ export function ChatInput({
     setValue((current) => (current.trim() ? `${current.trim()} ${text}` : text));
     textareaRef.current?.focus();
   });
-  const canDictate = useCanDictate();
+  // Optimistic until the probe answers, so the mic doesn't pop in after load.
+  const canDictate = useHasWebGPU() !== false;
   const isRecording = dictation.status === "recording";
 
   // Grow with the content from a single line, then scroll internally.
@@ -165,7 +167,7 @@ export function ChatInput({
   // the model pill or a toolbar button doesn't light the composer.
   return (
     <form
-      className="w-full rounded-[18px] border bg-card p-3 shadow-xs transition-[border-color,box-shadow] duration-150 ease-out has-[textarea:focus]:border-ring has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-ring/30"
+      className="w-full rounded-2xl border bg-card p-stack-sm shadow-xs transition-[border-color,box-shadow] duration-150 ease-out has-[textarea:focus]:border-ring has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-ring/30"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -189,11 +191,11 @@ export function ChatInput({
         placeholder={
           file ? `Ask about ${file.name}…` : (placeholder ?? "Ask anything…")
         }
-        className="w-full resize-none bg-transparent px-1 pt-1 pb-4 text-[15px] outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-70"
+        className="w-full resize-none bg-transparent px-1 pt-1 pb-stack-md text-composer outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-70"
       />
 
       {file && (
-        <div className="flex items-center gap-2 px-1 pb-3">
+        <div className="flex items-center gap-2 px-1 pb-stack-sm">
           <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/50 py-1 pr-1 pl-2 text-xs">
             <DocumentText2 className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate">{file.name}</span>
@@ -220,7 +222,7 @@ export function ChatInput({
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-2 px-1 pb-3 text-xs text-muted-foreground"
+          className="flex items-center gap-2 px-1 pb-stack-sm text-xs text-muted-foreground"
         >
           {isRecording ? (
             <>

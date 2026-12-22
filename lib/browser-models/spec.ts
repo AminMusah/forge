@@ -1,0 +1,37 @@
+import { dtypePlan, type HfTask } from "@/lib/tasks";
+import type { Model } from "@/lib/types";
+
+/** The quantizations Forge offers, smallest download first: a model that ships several defaults to the first. */
+export const DTYPES = ["q4", "q4f16", "int8", "q8", "fp16", "fp32"] as const;
+
+export type Dtype = (typeof DTYPES)[number];
+
+/** Verified coherent across GPUs; q4f16 degenerates into loops on some of them. */
+export const DEFAULT_DTYPE: Dtype = "q4";
+
+/** The dtype per ONNX session, or one dtype for all of them. */
+export type DtypePlan = Dtype | Readonly<Record<string, Dtype>>;
+
+declare const loadSpec: unique symbol;
+
+/**
+ * Exactly what pipeline() in the worker and ModelRegistry on the main thread
+ * receive, so loading and accounting can't disagree about a model's files. Only
+ * loadSpecFor() makes one.
+ */
+export interface LoadSpec {
+  readonly [loadSpec]: true;
+  readonly task: HfTask;
+  readonly modelId: string;
+  readonly dtype: DtypePlan;
+  readonly device: "webgpu";
+}
+
+export function loadSpecFor(model: Pick<Model, "id" | "task" | "dtype">, dtype?: Dtype): LoadSpec {
+  return {
+    task: model.task,
+    modelId: model.id,
+    dtype: dtypePlan(model.task, dtype ?? model.dtype ?? DEFAULT_DTYPE),
+    device: "webgpu",
+  } as LoadSpec;
+}

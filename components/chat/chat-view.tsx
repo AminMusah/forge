@@ -6,11 +6,7 @@ import { MessageList } from "@/components/chat/message-list";
 import { ChatInput } from "@/components/chat/chat-input";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useConversation } from "@/hooks/use-conversation";
-import {
-  chatModels,
-  resolveChatModel,
-  useModelStore,
-} from "@/hooks/use-model-store";
+import { modelById, selectModel } from "@/hooks/use-model-store";
 
 interface ChatViewProps {
   chatId: string;
@@ -30,18 +26,16 @@ export function ChatView({ chatId }: ChatViewProps) {
   const { messages, streamingId, isStreaming, send, stop, regenerate } =
     useConversation(chatId);
 
-  // Keep the model chip describing the chat being viewed. Resolved through
-  // chatModels so a BYO chat finds its connection — the catalog alone never
-  // holds the synthetic model, so this used to leave the chip on whatever was
-  // last picked.
+  // Keep the model chip describing the chat being viewed. modelById resolves a
+  // BYO chat to the current connection, whatever model its pinned id names.
   useEffect(() => {
-    const model = resolveChatModel(chatModels(), modelId);
-    if (model) useModelStore.getState().setModel(model);
+    const model = modelById(modelId);
+    if (model) selectModel(model.id);
   }, [modelId]);
 
   if (!exists) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-stack-xs px-4 text-center">
         <h1 className="text-lg font-semibold">Chat not found</h1>
         <p className="text-sm text-muted-foreground">
           It may have been deleted. Start a new one from the sidebar.
@@ -67,7 +61,7 @@ export function ChatView({ chatId }: ChatViewProps) {
           </div>
         )}
       </div>
-      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-stack-md">
         <ChatInput
           onSend={send}
           autoFocus

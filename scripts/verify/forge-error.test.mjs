@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { importApp } from "./harness.mjs";
+
+const { ForgeError, classify } = await importApp("lib/forge-error.ts");
+const { providerFailure } = await importApp("lib/provider-failure.ts");
+
+test("classify reads ONNX Runtime's wording into a code and keeps the raw text as detail", () => {
+  const raw = "Can't create a session. ERROR_CODE: 1, ERROR_MESSAGE: Provider type for Cast node is not set";
+  const failure = classify(new Error(raw), "ort");
+  assert.equal(failure.code, "bad-export");
+  assert.equal(failure.detail, raw);
+  assert.match(failure.message, /bad export/);
+  assert.equal(classify(new Error("maxStorageBuffersPerShaderStage exceeded"), "ort").code, "gpu-limits");
+});
+
+test("a WASM trap is a runtime-trap whatever it says", () => {
+  assert.equal(classify(new WebAssembly.RuntimeError("divide result unrepresentable"), "ort").code, "runtime-trap");
+});
+
+test("an unmatched failure stays unknown and shows its own text", () => {
+  const failure = classify("No speech was found in that audio.", "ort");
+  assert.equal(failure.code, "unknown");
+  assert.equal(failure.message, "No speech was found in that audio.");
+});
+
+test("a ForgeError passes through classify unchanged", () => {
+  const thrown = new ForgeError("output-contract", "expected an array, got object");
+  assert.equal(classify(thrown, "ort"), thrown);
+});
+
+test("fromWire trusts only bodies carrying Forge's marker", () => {
+  const ours = ForgeError.fromWire(new ForgeError("no-webgpu", "no adapter").toWire(), 500);
+  assert.equal(ours.code, "no-webgpu");
+  assert.equal(ours.detail, "no adapter");
+  assert.equal(ForgeError.fromWire({ error: { message: "Forbidden" } }, 403).code, "edge-rejected");
+  assert.equal(ForgeError.fromWire("<html>blocked</html>", 403).detail, "HTTP 403");
+  assert.equal(ForgeError.fromWire({ forge: 1, code: "not-a-code", detail: "x" }, 502).code, "edge-rejected");
+});
+
+test("a local server's wording becomes a next step", () => {
+  assert.equal(classify(new Error('model "llama3" not found, try pulling it first'), "local-endpoint").code, "model-not-installed");
+  assert.match(classify(new TypeError("Failed to fetch"), "local-endpoint").message, /Ollama running/);
+});
+
+test("a provider failure from the AI SDK reads its status and what the provider's body said", async () => {
+  const { APICallError } = await import("ai");
+  const failed = (statusCode, responseBody) =>
+    new APICallError({ message: "The request was rejected as invalid", url: "https://x", requestBodyValues: {}, statusCode, responseBody });
+  const spent = providerFailure(failed(402, JSON.stringify({ error: { message: "You have exceeded your monthly credits" } })));
+  assert.equal(spent.code, "allowance-spent");
+  assert.equal(spent.message, "You have exceeded your monthly credits");
+  assert.equal(providerFailure(failed(429, "<html>slow down</html>")).code, "rate-limited");
+  assert.equal(providerFailure(failed(500, "<html>oops</html>")).message, "The request was rejected as invalid");
+  assert.equal(providerFailure(new Error("socket hang up")).code, "upstream-failed");
+});

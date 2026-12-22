@@ -18,26 +18,23 @@
 // and a public deploy doesn't depend on a CDN for its build tooling.
 const ESBUILD_WASM_URL = "/vendor/esbuild.wasm";
 
-let ready: Promise<typeof import("esbuild-wasm")> | null = null;
+type Esbuild = typeof import("esbuild-wasm");
 
-function getEsbuild(): Promise<typeof import("esbuild-wasm")> {
-  // initialize() may run only ONCE per page — cache the whole init behind a
-  // module-level promise so repeated compiles (and re-renders) reuse it.
-  ready ??= (async () => {
+// initialize() may run only ONCE per page. The promise lives on globalThis, not
+// in this module, because a hot reload re-runs this module while esbuild-wasm
+// stays initialized.
+const page = globalThis as { forgeEsbuild?: Promise<Esbuild> };
+
+function getEsbuild(): Promise<Esbuild> {
+  page.forgeEsbuild ??= (async () => {
     const esbuild = await import("esbuild-wasm");
-    try {
-      await esbuild.initialize({ wasmURL: ESBUILD_WASM_URL });
-    } catch (error) {
-      // A hot reload can re-enter after esbuild is already initialized; that
-      // specific failure is safe to ignore, anything else is real.
-      if (!String(error).includes('"initialize" was called more than once')) {
-        ready = null;
-        throw error;
-      }
-    }
+    await esbuild.initialize({ wasmURL: ESBUILD_WASM_URL });
     return esbuild;
-  })();
-  return ready;
+  })().catch((error) => {
+    page.forgeEsbuild = undefined;
+    throw error;
+  });
+  return page.forgeEsbuild;
 }
 
 /** TSX → ESM JS. Imports (react, forge substrate) are left for the iframe's import map. */

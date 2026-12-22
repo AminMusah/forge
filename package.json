@@ -15,7 +15,18 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "lint:proofs": "node --test eslint-rules/proofs.test.mjs eslint-rules/rhythm-tokens.test.mjs scripts/lint-exceptions.test.mjs && node scripts/lint-exceptions.mjs",
+    "check": "pnpm typecheck && pnpm lint && pnpm lint:proofs && pnpm verify:test && pnpm build",
+    "verify": "node scripts/verify/run.mjs",
+    "verify:catalog": "node scripts/verify/run.mjs --layer catalog",
+    "verify:attest": "node scripts/verify/attest.mjs",
+    "check:attested": "node scripts/verify/attest.mjs --check",
+    "verify:doctor": "node scripts/verify/doctor.mjs",
+    "verify:launch": "node scripts/verify/launch.mjs",
+    "verify:cleanup": "node scripts/verify/cleanup.mjs",
+    "verify:prove": "node scripts/verify/prove.mjs",
+    "verify:test": "node --test scripts/verify/harness.test.mjs scripts/verify/selection.test.mjs scripts/verify/output-shape.test.mjs scripts/verify/browser-models.test.mjs scripts/verify/forge-error.test.mjs scripts/verify/api-client.test.mjs scripts/verify/lifetime.test.mjs scripts/verify/worker-client.test.mjs scripts/verify/deployment.test.mjs scripts/verify/rhythm.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/huggingface": "^2.0.7",
@@ -50,6 +61,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.2.10",
+    "playwright-core": "^1.66.1",
     "shadcn": "^4.13.0",
     "tailwindcss": "^4",
     "typescript": "^5"

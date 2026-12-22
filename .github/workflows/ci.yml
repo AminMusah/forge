@@ -25,4 +25,56 @@ jobs:
 
       - run: pnpm lint
 
+      - run: pnpm lint:proofs
+
       - run: pnpm build
+
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # --changed diffs against the merge base with the PR's base branch.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm verify:test
+
+      - name: Feature map in the verify-forge skill matches the checks
+        run: node scripts/verify/run.mjs --map --check
+
+      - name: Every guarded check has a current proof
+        run: node scripts/verify/prove.mjs --check
+
+      # This runner has no GPU, so a GPU run on a developer's machine vouches for the
+      # worker, the task registry and the curated models (scripts/verify/attestation.json).
+      - name: The gpu layer ran on the current worker, tasks and curated models
+        run: pnpm check:attested
+
+      - run: pnpm exec playwright-core install --with-deps chromium
+
+      # No GPU on this runner: the gpu layer runs locally with `pnpm verify --gpu`.
+      # Checks marked hub: true are skipped here; the next step runs them.
+      - run: pnpm verify
+
+      # Hub checks download models, so a Hub outage must not fail a change that
+      # can't affect them: they run only when the diff touches a file in their
+      # `files` globs, and retry errors (each check's `retries`). The catalog
+      # layer (pnpm verify:catalog) is made of Hub checks, so it runs here too.
+      - name: Hub checks for the files this change touches
+        run: node scripts/verify/run.mjs --hub --changed --base "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-evidence
+          path: .verify/runs/
+          if-no-files-found: ignore
