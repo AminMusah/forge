@@ -1,17 +1,7 @@
 import { isLocalBaseURL } from "@/lib/connection";
 import type { Model } from "@/lib/types";
 
-/**
- * Which backend a chat model resolves to. Named because the answer is needed in
- * three places that must agree: conversationOf picks the transport, onFinish and
- * onError branch on whether failures look like the HF router's, and
- * useConversation keys its instance memo on it.
- *
- * A string rather than a constructed transport, deliberately — a primitive is
- * what makes it usable as a memo dependency. Two transports built from the same
- * model are never reference-equal, so an object here would rebuild the
- * conversation on every render.
- */
+/** Which backend answers a chat model. */
 export type TransportKind = "browser" | "local" | "byo" | "hf-router";
 
 /**
@@ -61,26 +51,4 @@ export function selectTransport(
     return isLocalBaseURL(chatBaseURL ?? "") ? "local" : "byo";
   }
   return "hf-router";
-}
-
-/**
- * The kind, plus everything else a transport is built from, as one primitive.
- *
- * A conversation is only reusable while its identity holds. Both halves matter
- * and neither implies the other: a provider edited from a cloud URL to a
- * localhost one changes the KIND with no rebind, and re-pinning one browser
- * model to another changes the MODEL with no kind change — BrowserTransport
- * freezes its model id at construction.
- *
- * Defined once because two callers must agree exactly on it: conversationOf
- * decides whether its cached instance still stands, and useConversation keys its
- * memo on the same string.
- */
-export function transportFor(
-  model: Model | null | undefined,
-  chatBaseURL: string | null,
-  modelId: string | undefined
-): { kind: TransportKind; identity: string } {
-  const kind = selectTransport(model, chatBaseURL, modelId);
-  return { kind, identity: `${kind}:${modelId ?? ""}` };
 }

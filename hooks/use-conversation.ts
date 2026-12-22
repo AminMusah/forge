@@ -3,32 +3,13 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useChat } from "@ai-sdk/react";
 
-import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import { useChatStore } from "@/hooks/use-chat-store";
-import { useModel } from "@/hooks/use-model-store";
 import {
   conversationOf,
-  flushSupersededConversations,
   sendToConversation,
   syncTranscript,
   transcriptOf,
 } from "@/lib/conversation";
-import { transportFor } from "@/lib/transport-kind";
 import type { ChatMessage, MessageFile } from "@/lib/types";
-
-/**
- * What this chat's transport is built from, tracked reactively. useModel
- * resolves the synthetic BYO model, which is derived from the chat connection
- * rather than stored, like any other.
- */
-function useTransportIdentity(chatId: string): string {
-  const modelId = useChatStore((state) =>
-    state.chats.find((c) => c.id === chatId)?.modelId
-  );
-  const model = useModel(modelId);
-  const baseURL = useChatProviderStore((state) => state.baseURL);
-  return transportFor(model, baseURL, modelId).identity;
-}
 
 interface UseConversation {
   /** The transcript, including a placeholder row while awaiting first tokens. */
@@ -47,19 +28,7 @@ interface UseConversation {
  * four verbs.
  */
 export function useConversation(chatId: string): UseConversation {
-  // An instance picks its transport once and keeps it, so when the inputs change
-  // conversationOf builds a replacement — and this is what re-subscribes to it.
-  // Without it useChat stays bound to the superseded instance while sends stream
-  // into the new one, and the transcript appears to freeze.
-  const transport = useTransportIdentity(chatId);
-  const instance = useMemo(() => conversationOf(chatId, transport), [chatId, transport]);
-
-  // Stop whatever this rebuild superseded — after commit, not during the memo.
-  // Keyed on the instance so it runs exactly when a rebuild actually landed.
-  useEffect(() => {
-    flushSupersededConversations();
-  }, [instance]);
-
+  const instance = useMemo(() => conversationOf(chatId), [chatId]);
   const {
     messages: uiMessages,
     status,
