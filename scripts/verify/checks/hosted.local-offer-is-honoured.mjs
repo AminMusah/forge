@@ -39,12 +39,13 @@ export async function run({ page, baseURL, evidence, fakeOpenAI }) {
   const outcome = page.getByText(/^(Chat provider saved|Connection rejected)$/);
   await outcome.waitFor({ timeout: 20_000 });
   const saved = (await outcome.innerText()) === "Chat provider saved";
+  const toast = (await page.locator("[data-sonner-toast]").first().innerText()).replace(/\s+/g, " ");
   await evidence.screenshot("saved-local-endpoint");
-  evidence.note("saving a localhost endpoint", saved ? "accepted" : "rejected");
+  evidence.note("saving a localhost endpoint", toast);
 
   const inProviders = offered["Chat provider"].some((label) => OLLAMA.test(label));
   const onDownloaded = sections.some((heading) => OLLAMA.test(heading));
-  const verdict = saved ? "saves" : "refuses";
-  assert.equal(inProviders, saved, `Providers ${inProviders ? "offers" : "hides"} Ollama, but Forge ${verdict} a localhost endpoint`);
-  assert.equal(onDownloaded, saved, `the Downloaded page ${onDownloaded ? "offers" : "hides"} Ollama, but Forge ${verdict} a localhost endpoint`);
+  const verdict = `${saved ? "saves" : "refuses"} a localhost endpoint ("${toast}")`;
+  assert.equal(inProviders, saved, `Providers ${inProviders ? "offers" : "hides"} Ollama, but Forge ${verdict}`);
+  assert.equal(onDownloaded, saved, `the Downloaded page ${onDownloaded ? "offers" : "hides"} Ollama, but Forge ${verdict}`);
 }
