@@ -35,7 +35,7 @@ const valueInfo = (name, elemType, dims) =>
   [...str(1, name), ...bytes(2, bytes(1, [...int(1, elemType), ...bytes(2, dims.flatMap((d) => bytes(1, typeof d === "string" ? str(2, d) : int(1, d))))]))];
 
 /** ONNX ModelProto (opset 17) for pixel_values -> logits that traps when it runs. */
-function trapGraph() {
+function trapGraph(padding) {
   const int64Min = Buffer.alloc(8);
   int64Min.writeBigInt64LE(-(2n ** 63n));
   const FLOAT = 1;
@@ -51,35 +51,70 @@ function trapGraph() {
     ...bytes(11, valueInfo("pixel_values", FLOAT, ["batch", 3, "height", "width"])),
     ...bytes(12, valueInfo("logits", INT64, [4])),
   ];
-  return Buffer.from([...int(1, 8), ...str(2, "forge-verify"), ...bytes(7, graph), ...bytes(8, [...str(1, ""), ...int(2, 17)])]);
+  const model = Buffer.from([...int(1, 8), ...str(2, "forge-verify"), ...bytes(7, graph), ...bytes(8, [...str(1, ""), ...int(2, 17)])]);
+  // ModelProto.doc_string: bytes ONNX Runtime reads and ignores.
+  return padding ? Buffer.concat([model, Buffer.from([...varint((6 << 3) | 2), ...varint(padding)]), Buffer.alloc(padding, "x")]) : model;
 }
 
-const REPO_FILES = {
-  "config.json": JSON.stringify({ architectures: ["SegformerForSemanticSegmentation"], model_type: "segformer", id2label: { 0: "wall" }, label2id: { wall: 0 } }),
-  "preprocessor_config.json": JSON.stringify({
-    image_processor_type: "SegformerFeatureExtractor",
-    do_normalize: true,
-    do_rescale: true,
-    do_resize: true,
-    image_mean: [0.485, 0.456, 0.406],
-    image_std: [0.229, 0.224, 0.225],
-    rescale_factor: 1 / 255,
-    size: { height: 64, width: 64 },
-  }),
-  "onnx/model_quantized.onnx": trapGraph(),
-};
+/** The trap model's files. `padding` bytes are added to the graph; `externalData` makes transformers.js also load its .onnx_data. */
+export function trapRepoFiles({ externalData = false, padding = 0 } = {}) {
+  return {
+    "config.json": JSON.stringify({
+      architectures: ["SegformerForSemanticSegmentation"],
+      model_type: "segformer",
+      id2label: { 0: "wall" },
+      label2id: { wall: 0 },
+      ...(externalData && { "transformers.js_config": { use_external_data_format: true } }),
+    }),
+    "preprocessor_config.json": JSON.stringify({
+      image_processor_type: "SegformerFeatureExtractor",
+      do_normalize: true,
+      do_rescale: true,
+      do_resize: true,
+      image_mean: [0.485, 0.456, 0.406],
+      image_std: [0.229, 0.224, 0.225],
+      rescale_factor: 1 / 255,
+      size: { height: 64, width: 64 },
+    }),
+    "onnx/model_quantized.onnx": trapGraph(padding),
+  };
+}
 
-/** Serves the trap model's repo in place of the Hub, to the page and to the model worker. */
-export async function stubTrapRepo(stub) {
-  const prefix = `https://huggingface.co/${TRAP_MODEL.id}/resolve/main/`;
-  await stub(new RegExp(`^https://huggingface\\.co/${TRAP_MODEL.id}/`), (route) => {
+/**
+ * Serves `files` in place of a Hub repo, to the page and to the model worker, with
+ * the size answers the Hub gives a Range request. A file in `hold` starts
+ * downloading only when released.
+ */
+export async function stubHubRepo(stub, modelId, files, { hold = [] } = {}) {
+  const gates = Object.fromEntries(
+    hold.map((file) => {
+      const gate = {};
+      gate.released = new Promise((resolve) => (gate.release = resolve));
+      gate.requested = new Promise((resolve) => (gate.request = resolve));
+      return [file, gate];
+    })
+  );
+  const prefix = `https://huggingface.co/${modelId}/resolve/main/`;
+  await stub(new RegExp(`^https://huggingface\\.co/${modelId}/`), async (route) => {
     const url = route.request().url().split("?")[0];
-    const body = url.startsWith(prefix) ? REPO_FILES[url.slice(prefix.length)] : undefined;
-    return body === undefined
-      ? route.fulfill({ status: 404, body: "Entry not found" })
-      : route.fulfill({ status: 200, body, headers: { "access-control-allow-origin": "*", "content-length": String(Buffer.byteLength(body)) } });
+    const file = url.startsWith(prefix) ? url.slice(prefix.length) : "";
+    const body = files[file];
+    if (body === undefined) return route.fulfill({ status: 404, body: "Entry not found" });
+    const size = Buffer.byteLength(body);
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-expose-headers": "content-range, content-length" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (route.request().headers().range) {
+      return route.fulfill({ status: 206, body: Buffer.from(body).subarray(0, 1), headers: { ...headers, "content-range": `bytes 0-0/${size}` } });
+    }
+    gates[file]?.request();
+    await gates[file]?.released;
+    return route.fulfill({ status: 200, body, headers: { ...headers, "content-length": String(size) } });
   });
+  return { requested: (file) => gates[file].requested, release: (file) => gates[file].release() };
 }
+
+/** Serves the trap model's repo in place of the Hub. */
+export const stubTrapRepo = (stub) => stubHubRepo(stub, TRAP_MODEL.id, trapRepoFiles());
 
 export const TRAP_CHAT = playgroundChat(TRAP_MODEL, "trap");
 

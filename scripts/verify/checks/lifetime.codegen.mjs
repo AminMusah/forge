@@ -14,6 +14,7 @@ export const guards = [
 ];
 export const files = [
   "components/chat/playground-view.tsx",
+  "lib/lifetime.ts",
   "lib/playground/codegen-client.ts",
   "lib/api/client.ts",
   "next.config.ts",

@@ -1,19 +1,26 @@
 import { importApp } from "./harness.mjs";
 
 /**
- * Counts the worker's token messages (what the model really produced, whatever
- * the UI does with it) and keeps the microphone stream, so a check can end its track.
+ * Records the chat jobs sent to the worker and the token messages it answers with (what the
+ * model really produced, whatever the UI does with it) and keeps the microphone stream, so a check can end its track.
  */
 function instrument() {
   if (window.top !== window) return;
   window.__verifyTokens = [];
+  window.__verifyJobs = [];
+  window.__verifyEnded = [];
   const NativeWorker = window.Worker;
   window.Worker = class extends NativeWorker {
     constructor(...args) {
       super(...args);
       this.addEventListener("message", (event) => {
         if (event.data?.type === "token") window.__verifyTokens.push({ at: performance.now(), id: event.data.id });
+        if (/^(done|error)$/.test(event.data?.type)) window.__verifyEnded.push(event.data.id);
       });
+    }
+    postMessage(message, ...rest) {
+      if (message?.type === "generate") window.__verifyJobs.push(message.id);
+      super.postMessage(message, ...rest);
     }
   };
   const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
@@ -43,7 +50,15 @@ export async function openBrowserChat(page) {
 
 export const now = (page) => page.evaluate(() => performance.now());
 
-export const tokenCount = (page, since = 0) => page.evaluate((since) => window.__verifyTokens.filter((t) => t.at > since).length, since);
+/** Whether the worker has finished with the `job`-th message sent (from 0). */
+export const jobEnded = (page, job) => page.evaluate((job) => window.__verifyEnded.includes(window.__verifyJobs[job]), job);
+
+/** Tokens the worker produced, after `since` and for the `job`-th message sent (from 0) when given. */
+export const tokenCount = (page, { since = 0, job } = {}) =>
+  page.evaluate(
+    ({ since, job }) => window.__verifyTokens.filter((t) => t.at > since && (job === undefined || t.id === window.__verifyJobs[job])).length,
+    { since, job }
+  );
 
 /** The conversation as the user reads it, without the composer's draft. */
 export function transcript(page) {

@@ -27,12 +27,12 @@ const SETTLE_MS = 2_000;
 const LOAD_MS = 5 * 60_000;
 const QUIET_MS = 4_000;
 
-async function assertNothingAfter(page, evidence, label, since, allowed = 0) {
+async function assertNothingAfter(page, evidence, label, since) {
   const before = await transcript(page);
   await page.waitForTimeout(QUIET_MS);
-  const late = await tokenCount(page, since);
+  const late = await tokenCount(page, { since });
   evidence.note(`${label}: worker tokens after`, late);
-  assert.ok(late <= allowed, `${label}: the model kept generating after Stop (${late} more tokens from the worker)`);
+  assert.ok(late === 0, `${label}: the model kept generating after Stop (${late} more tokens from the worker)`);
   assert.equal(await transcript(page), before, `${label}: the reply kept growing after Stop`);
 }
 
@@ -43,15 +43,18 @@ export async function run({ page, evidence }) {
   const loading = await stop(page, LOAD_MS);
   evidence.note("stop while loading: ms until Send", loading.settledMs);
   assert.notEqual(loading.settledMs, null, `stop while ${model.id} loads: the composer still offered Stop after ${LOAD_MS / 60_000} min`);
-  // The stopping criteria run after each step, so the first step of an already-stopped generation still emits one token.
-  await assertNothingAfter(page, evidence, "stop while loading", loading.stoppedAt, 1);
   await evidence.screenshot("stopped-while-loading");
 
   await send(page, "Count from one to two hundred in words.");
   const streamed = await page
-    .waitForFunction((n) => window.__verifyTokens.length >= n, (await tokenCount(page)) + 10, { timeout: LOAD_MS })
+    .waitForFunction(() => window.__verifyTokens.filter((t) => t.id === window.__verifyJobs[1]).length >= 10, null, { timeout: LOAD_MS })
     .then(() => true, () => false);
   assert.ok(streamed, `${model.id} never streamed a reply`);
+  // Jobs run in order, so by now the stopped one has finished with the worker. Older commits
+  // ran the stopping criteria only after its first step, which emits one token.
+  const leaked = await tokenCount(page, { job: 0, since: loading.stoppedAt });
+  evidence.note("stop while loading: worker tokens after", leaked);
+  assert.ok(leaked <= 1, `stop while loading: the model kept generating after Stop (${leaked} more tokens from the worker)`);
   const midReply = await stop(page, SETTLE_MS);
   evidence.note("stop mid-reply: ms until Send", midReply.settledMs);
   await evidence.screenshot("stopped-mid-reply");
