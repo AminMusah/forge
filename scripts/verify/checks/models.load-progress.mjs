@@ -10,7 +10,7 @@ export const layer = "ci";
 // The ?forge-device=wasm hook exists only in development builds, so this runs on next dev.
 export const mode = "local";
 export const guards = ["61e46500bdad36e046eccec578872727bb8473aa"];
-export const files = ["lib/browser-models/**", "lib/playground/bridge.ts", "scripts/verify/playground.mjs", "scripts/verify/trap.mjs", "package.json"];
+export const files = ["lib/browser-models/**", "lib/deployment/client.ts", "lib/playground/bridge.ts", "scripts/verify/playground.mjs", "scripts/verify/trap.mjs", "package.json"];
 export const asserts =
   "While a model downloads, the percentage is the share of all its bytes: near 0 while only the small files have arrived, the graph's share once the graph has, and 100 only when the last file lands; it never goes back";
 export const timeoutMs = 5 * 60_000;

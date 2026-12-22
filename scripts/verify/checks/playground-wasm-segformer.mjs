@@ -13,6 +13,7 @@ export const retries = 3;
 export const guards = [];
 export const files = [
   "lib/browser-models/**",
+  "lib/deployment/client.ts",
   "lib/output-shape.ts",
   "lib/models.ts",
   "lib/tasks.ts",

@@ -7,6 +7,7 @@ export const mode = "local";
 export const guards = [];
 export const files = [
   "lib/local-chat-transport.ts",
+  "lib/deployment/client.ts",
   "lib/conversation.ts",
   "hooks/use-conversation.ts",
   "components/chat/chat-input.tsx",

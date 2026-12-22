@@ -6,15 +6,16 @@ export const id = "hosted.local-offer-is-honoured";
 export const feature = "hosted";
 export const layer = "ci";
 export const mode = "hosted";
-export const gating = false;
-export const guards = [];
+export const guards = ["27465e980ca058cdc685ccb8b7d2224e566cf0a2"];
 export const files = [
   "components/modals/providers-modal.tsx",
   "app/models/downloaded/**",
   "app/api/chat-provider/**",
   "app/layout.tsx",
+  "hooks/use-provider-store.ts",
   "lib/connection.ts",
   "lib/connection-policy.ts",
+  "lib/deployment/**",
   "lib/provider-route.ts",
   "scripts/verify/providers.mjs",
 ];

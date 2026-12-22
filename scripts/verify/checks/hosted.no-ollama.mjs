@@ -11,6 +11,7 @@ export const files = [
   "components/modals/providers-modal.tsx",
   "app/models/downloaded/**",
   "lib/connection.ts",
+  "lib/deployment/**",
   "app/layout.tsx",
   "scripts/verify/providers.mjs",
 ];

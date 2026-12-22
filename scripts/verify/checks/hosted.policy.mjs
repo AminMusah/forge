@@ -13,6 +13,7 @@ export const files = [
   "lib/api/**",
   "lib/provider-route.ts",
   "lib/connection-policy.ts",
+  "lib/deployment/**",
   "lib/connection.ts",
   "lib/forge-error.ts",
   "lib/playground/codegen-provider.ts",
