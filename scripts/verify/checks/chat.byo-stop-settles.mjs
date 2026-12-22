@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import { STREAM_CHAT, content, openFromSidebar, saveChatProvider, seedChats, send } from "../budgets.mjs";
+
 export const id = "chat.byo-stop-settles";
 export const feature = "chat";
 export const layer = "ci";
@@ -13,6 +15,7 @@ export const files = [
   "components/chat/chat-input.tsx",
   "components/chat/chat-view.tsx",
   "components/modals/providers-modal.tsx",
+  "scripts/verify/budgets.mjs",
 ];
 export const asserts =
   "Pressing Stop mid-reply on the user's own local endpoint returns the composer to Send within 2 s, aborts the request to the endpoint and the reply stops growing";
@@ -20,35 +23,15 @@ export const asserts =
 const SETTLE_MS = 2_000;
 const QUIET_MS = 3_000;
 
-const reply = (page) => page.locator("body").innerText();
-
 export async function run({ page, context, evidence, fakeOpenAI }) {
   const fake = await fakeOpenAI({ tokens: 400, delayMs: 50 });
-  const chat = { id: "verify-byo", title: "Verify BYO", updatedAt: "2026-01-01", modelId: "byo-chat:fake-model", messages: [] };
-  await context.addInitScript((chat) => {
-    if (window.top === window && !sessionStorage.getItem("verify-seeded")) {
-      sessionStorage.setItem("verify-seeded", "1");
-      localStorage.setItem("forge-chats", JSON.stringify({ state: { chats: [chat] }, version: 1 }));
-    }
-  }, chat);
-
-  await page.goto("/");
-  await page.getByRole("button", { name: "Providers" }).first().click();
-  const section = page.getByRole("dialog").locator("section").filter({ has: page.getByRole("heading", { name: "Chat provider" }) });
-  const inputs = section.locator("input");
-  await inputs.nth(0).fill(fake.baseURL);
-  await inputs.nth(1).fill("fake-model");
-  await section.getByRole("button", { name: "Save" }).click();
-  await page.getByText(/saved/i).first().waitFor({ timeout: 20_000 });
-  await page.keyboard.press("Escape");
-
-  await page.goto(`/c/${chat.id}`);
-  await page.locator("textarea").fill("Stream until I stop you.");
-  await page.getByRole("button", { name: "Send message" }).click();
+  await seedChats(context, [STREAM_CHAT]);
+  await saveChatProvider(page, fake.baseURL);
+  // Not by URL: that way the reply shows nothing until it ends (chat.reply-streams), so one that kept growing would go unseen.
+  await openFromSidebar(page, STREAM_CHAT);
+  await send(page, "Stream until I stop you.");
   await page.getByRole("button", { name: "Stop generating" }).waitFor({ timeout: 10_000 });
-  const deadline = Date.now() + 30_000;
-  while (!fake.requests.some((r) => r.body?.stream) && Date.now() < deadline) await page.waitForTimeout(100);
-  await page.waitForTimeout(1_000);
+  await content(page).getByText("t10").waitFor({ timeout: 30_000 });
 
   await page.getByRole("button", { name: "Stop generating" }).click();
   const stoppedAt = Date.now();
@@ -58,9 +41,9 @@ export async function run({ page, context, evidence, fakeOpenAI }) {
     .then(() => Date.now() - stoppedAt, () => null);
   const streamed = fake.requests.find((r) => r.url.endsWith("/chat/completions") && r.body?.stream);
   while (streamed && !streamed.aborted && Date.now() - stoppedAt < SETTLE_MS) await page.waitForTimeout(100);
-  const before = await reply(page);
+  const before = await content(page).innerText();
   await page.waitForTimeout(QUIET_MS);
-  const after = await reply(page);
+  const after = await content(page).innerText();
   await evidence.screenshot("stopped");
   evidence.note("ms to Send", settled);
   evidence.note("endpoint request aborted", streamed?.aborted ?? "no streaming request");
