@@ -3,6 +3,7 @@
 import * as React from "react";
 import { toast } from "sonner";
 
+import { RunSharingSetting } from "@/components/benchmark/run-sharing-setting";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -96,6 +97,7 @@ export function ProvidersModal() {
             onSave={codegen.save}
             onClear={codegen.clear}
           />
+          <RunSharingSetting />
         </div>
       </DialogContent>
     </Dialog>

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Raleway } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { runStoreAttributes } from "@/lib/benchmark/store";
+import { RunSharingNotice } from "@/components/benchmark/run-sharing-notice";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { ModalProvider } from "@/components/modals/modal-provider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -40,6 +42,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      {...runStoreAttributes()}
       suppressHydrationWarning
       className={cn(
         "h-full",
@@ -76,7 +79,8 @@ export default function RootLayout({
                   <header className="w-full flex items-center gap-2 border-b px-4 h-10 shrink-0">
                     <SidebarTrigger />
                   </header>
-                  <div className="overflow-auto w-full h-[calc(100svh-40px)] lg:h-[calc(100svh-56px)]">
+                  <RunSharingNotice />
+                  <div className="overflow-auto w-full min-h-0 flex-1">
                     {children}
                   </div>
                 </div>
