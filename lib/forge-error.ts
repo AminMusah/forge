@@ -18,6 +18,10 @@ export type FailureCode =
   | "runtime-trap"
   /** A run's output broke its task's Shape in lib/tasks.ts. */
   | "output-contract"
+  /** The Hub, or the CDN with ONNX Runtime, stopped answering while a model loaded. */
+  | "download-failed"
+  /** The user's image isn't one this browser can decode. */
+  | "unreadable-image"
   /** Transcription ran and heard nobody speak. */
   | "no-speech"
   /** A response without Forge's marker: a CDN, firewall or proxy answered, not a Forge route. */
@@ -79,6 +83,11 @@ const FAILURES: Record<FailureCode, Failure> = {
   "runtime-trap": { quarantines: true },
   // The task's adapter, not the model, is what broke the contract.
   "output-contract": { quarantines: false },
+  "download-failed": {
+    copy: "The model's download was interrupted. Check your connection and try again.",
+    quarantines: false,
+  },
+  "unreadable-image": { copy: "That image couldn't be read. Try a JPEG, PNG or WebP.", quarantines: false },
   "no-speech": {
     copy: "No speech was heard in that audio. Check your microphone, or try a clearer recording.",
     quarantines: false,
@@ -168,6 +177,11 @@ const PATTERNS = {
     // A malformed ONNX export, or a graph WebGPU's provider can't place.
     ["bad-export", /can't create a session|invalid model|InitializeStateFromModelFileGraphProto|Subgraph output/i],
     ["out-of-memory", /out of memory|OOM|failed to allocate/i],
+    // What fetch and a body cut off half way say in each engine, then transformers.js on a busy or broken Hub.
+    [
+      "download-failed",
+      /failed to fetch|network ?error|load failed|error in input stream|(timeout|server error|gateway|unavailable) error occurred while trying to load|Error \((429|5\d\d)\) occurred while trying to load/i,
+    ],
   ],
   // A provider call from a route. Its status and body carry the meaning, not its text.
   "ai-sdk": [],

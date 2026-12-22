@@ -1,5 +1,6 @@
 import type { Infer, ObjectType } from "convex/values";
 
+import { countsAgainstModel } from "@/lib/benchmark/failures";
 import type { RunRecord } from "@/lib/browser-models/run-record";
 
 import type { tallyFields, Workload } from "./schema";
@@ -41,10 +42,11 @@ export type Tally = ObjectType<typeof tallyFields>;
 
 const NOTHING: Tally = { loads: 0, loadFailures: 0, runs: 0, runFailures: 0, speed: [], ttftMs: [], prefillTokensPerSecond: [] };
 
-/** What one record adds. A stopped run says nothing about the model, and a warm model wasn't loaded. */
+/** What one record adds. A stopped run, or one that failed for another reason than its model, adds nothing, and a warm model wasn't loaded. */
 export function tallyOf({ origin, outcome }: RunRecord): Tally {
   if (outcome.result === "stopped") return NOTHING;
   if (outcome.result === "failed") {
+    if (!countsAgainstModel(outcome.code)) return NOTHING;
     return outcome.phase === "load" ? { ...NOTHING, loads: 1, loadFailures: 1 } : { ...NOTHING, runs: 1, runFailures: 1 };
   }
   const { load, work } = outcome;

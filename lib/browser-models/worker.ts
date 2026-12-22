@@ -198,7 +198,11 @@ async function run(request: Job<"run">) {
   // RawImage handles a data URL in-worker (no main-thread decode). Audio was
   // decoded to samples by the bridge. Text passes straight through.
   const { RawImage } = await transformers();
-  const image = input.image ? await RawImage.fromURL(input.image) : undefined;
+  const image = input.image
+    ? await RawImage.fromURL(input.image).catch((error: unknown) => {
+        throw new ForgeError("unreadable-image", String(error));
+      })
+    : undefined;
   const primary = input.audioSamples ?? image ?? input.text;
   const text = input.text;
 

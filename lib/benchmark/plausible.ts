@@ -1,5 +1,5 @@
+import { isJobFailure } from "@/lib/benchmark/failures";
 import { DTYPES, TRANSFORMERS_VERSION, type RunRecord } from "@/lib/browser-models/run-record";
-import type { FailureCode } from "@/lib/forge-error";
 import { dtypePlan, taskSpec } from "@/lib/tasks";
 
 /**
@@ -35,26 +35,6 @@ const ROUNDING_MS = 1;
 
 /** A standard chat run's fixed work. Its prompt is one text, which tokenizers split differently. */
 const STANDARD_CHAT = { newTokens: 128, minPromptTokens: 256, maxPromptTokens: 1_024 };
-
-/** Failures of Forge's routes and of model providers. A job in the browser meets neither. */
-const NOT_A_JOBS: ReadonlySet<FailureCode> = new Set([
-  "edge-rejected",
-  "invalid-request",
-  "needs-token",
-  "needs-provider",
-  "allowance-spent",
-  "rate-limited",
-  "no-code",
-  "upstream-failed",
-  "token-rejected",
-  "hf-unreachable",
-  "endpoint-refused",
-  "endpoint-unverified",
-  "local-when-hosted",
-  "local-unreachable",
-  "model-not-installed",
-  "run-refused",
-]);
 
 type Worked = Extract<RunRecord["outcome"], { result: "worked" }>;
 type Generation = Extract<Worked["work"], { kind: "generation" }>;
@@ -112,7 +92,7 @@ export function implausible(record: RunRecord): string | null {
   }
   if (outcome.result === "stopped") return null;
   if (outcome.result === "failed") {
-    if (NOT_A_JOBS.has(outcome.code)) return "a browser job doesn't fail that way";
+    if (!isJobFailure(outcome.code)) return "a browser job doesn't fail that way";
     if (outcome.code === "output-contract" && outcome.phase !== "run") return "only a run has an output";
     return null;
   }
