@@ -41,8 +41,9 @@ export async function run({ page, context, evidence, stub }) {
   });
   await pretendStore(context);
   await recordWorker(context);
+  // The warm profile keeps localStorage between runs, an earlier answer included.
+  await context.addInitScript(() => window.top === window && localStorage.setItem("forge-run-sharing", JSON.stringify({ state: { answer: "on" }, version: 1 })));
   const model = await openBrowserChat(page);
-  await page.getByRole("region", { name: "Sharing benchmark results" }).getByRole("button", { name: "Keep on" }).click();
   const dialog = page.getByRole("dialog");
   const start = async () => {
     await page.locator("form").getByRole("button", { name: model.name }).click();
@@ -54,7 +55,7 @@ export async function run({ page, context, evidence, stub }) {
   await start();
   await dialog.getByRole("status").filter({ hasText: "Measured run 2 of 3" }).waitFor(WAIT);
   await evidence.screenshot("running");
-  await dialog.getByRole("button", { name: "Run again" }).waitFor(WAIT);
+  await dialog.getByRole("button", { name: "Done" }).waitFor(WAIT);
   await dialog.getByText("Shared with the community benchmark.").waitFor();
   await page.waitForTimeout(QUIET_MS);
   const said = await dialog.innerText();

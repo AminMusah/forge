@@ -108,7 +108,7 @@ export async function run({ page: home, context, evidence, stub }) {
         await dialog.getByRole("button", { name: "Start" }).waitFor();
       },
       start: () => dialog.getByRole("button", { name: "Start" }).click(),
-      settled: () => dialog.getByRole("button", { name: "Run again" }).waitFor({ timeout: 60_000 }),
+      settled: () => dialog.getByRole("button", { name: "Done" }).waitFor({ timeout: 60_000 }),
     };
   };
   const sentBy = async (tab, act) => {

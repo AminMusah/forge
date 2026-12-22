@@ -99,12 +99,15 @@ function Benchmark({ model, onClose }: { model: Model; onClose: () => void }) {
           <Button variant="outline" onClick={cancel}>
             Cancel
           </Button>
+        ) : view.at === "result" ? (
+          // No "Run again" here: a ranking takes five records, and one person shouldn't be led to supply them.
+          <Button onClick={onClose}>Done</Button>
         ) : (
           <>
             <Button variant="outline" onClick={onClose}>
-              {view.at === "offer" ? "Not now" : "Close"}
+              {view.at === "offer" ? "Not now" : "Done"}
             </Button>
-            <Button onClick={begin}>{view.at === "offer" ? "Start" : "Run again"}</Button>
+            <Button onClick={begin}>{view.at === "offer" ? "Start" : "Try again"}</Button>
           </>
         )}
       </DialogFooter>
@@ -120,8 +123,8 @@ function sampleOf(work: StandardWork): string {
 
 function inWords(ms: number): string {
   if (ms < 10_000) return "a few seconds";
-  if (ms < 55_000) return `about ${Math.ceil(ms / 10_000) * 10} seconds`;
-  const minutes = Math.round(ms / 60_000);
+  if (ms <= 50_000) return `about ${Math.ceil(ms / 10_000) * 10} seconds`;
+  const minutes = Math.ceil(ms / 60_000);
   return minutes <= 1 ? "about a minute" : `about ${minutes} minutes`;
 }
 
