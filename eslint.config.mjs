@@ -79,6 +79,11 @@ export default [
     rules: { "forge/no-raw-abort-controller": "error" },
   },
   {
+    // lib/deployment owns the answer, and lib/connection-policy.ts is its address guard.
+    ignores: ["lib/deployment/**", "lib/connection-policy.ts"],
+    rules: { "forge/no-env-branching": "error", "forge/endpoint-via-policy": "error" },
+  },
+  {
     // The one place zustand's persist is wrapped.
     ignores: ["lib/persisted.ts"],
     rules: { "forge/persist-through-schema": "error" },

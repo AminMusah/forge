@@ -8,6 +8,11 @@ const isString = (side) => `[${side}.type="Literal"][${side}.value=/./]`;
 const isErrorText = (path) =>
   `:matches([${path}.property.name="message"], [${path}.name=/^(message|msg|errorMessage|detail)$/], [${path}.callee.name="String"])`;
 
+const envName = "/^(NODE_ENV|VERCEL|VERCEL_ENV)$/";
+// A page origin that is judged: passed to a function, compared, or matched on.
+// Building a link from it (origin + path) decides nothing.
+const isPageOrigin = `MemberExpression:matches([object.name="location"], [object.property.name="location"])[property.name=/^(origin|host|hostname)$/]`;
+
 const forge = {
   meta: { name: "forge" },
   rules: {
@@ -42,6 +47,26 @@ const forge = {
       selector: 'NewExpression:matches([callee.name="AbortController"], [callee.property.name="AbortController"])',
       message:
         "A hand-made AbortController has no owner: nothing aborts it when a newer run starts or the component unmounts. That is how codegen kept billing after the user left the page (d0ef1bd), how StrictMode's second mount never restarted an aborted generation (99913be), and how a superseded run wrote \"Stopped\" over the live one (397440b). In a component or hook, use useLatestRun(run, handlers) from \"@/lib/lifetime\": it aborts the previous run and on unmount, and only the current run's result reaches your handlers. In a route, use the signal serve() or serveStream() from lib/api/server.ts passes you. For work that must outlive the page, pass DETACHED from \"@/lib/lifetime\".",
+    }),
+    "no-env-branching": restricted({
+      selector: [
+        `MemberExpression[object.property.name="env"]:matches([property.name=${envName}], [property.value=${envName}])`,
+        `VariableDeclarator[init.property.name="env"] > ObjectPattern > Property[key.name=${envName}]`,
+        'CallExpression[callee.name="isHostedDeploy"]',
+        `CallExpression > ${isPageOrigin}.arguments`,
+        `BinaryExpression[operator=/^[!=]==?$/] > ${isPageOrigin}`,
+        `MemberExpression > ${isPageOrigin}.object`,
+      ].join(", "),
+      message:
+        "Don't work out \"hosted or local\" here. The answer decides which addresses the server fetches, cookie Secure, free-codegen metering and whether Ollama is offered, and every copy of the test drifted: metering ignored it (aa43822), and the page asked its origin while the server asked NODE_ENV, so Forge offered an Ollama its server refused to save (27465e9). Ask the policy: policy.* from \"@/lib/deployment/server\" on the server, useLocalEndpoints() from \"@/lib/deployment/client\" in the browser. If it lacks your question, add a verb there.",
+    }),
+    "endpoint-via-policy": restricted({
+      selector: [
+        "ImportDeclaration[source.value=/^(@ai-sdk\\/openai-compatible|@\\/lib\\/connection-policy)$/]",
+        "ImportExpression[source.value=/^(@ai-sdk\\/openai-compatible|@\\/lib\\/connection-policy)$/]",
+      ].join(", "),
+      message:
+        "Reach a user's endpoint through lib/deployment. A model built with createOpenAICompatible directly skips the address guard and the redirect refusal, which is how chat and codegen kept calling unchecked addresses after the save route was guarded (9bb56d0). On the server, use policy.endpointModel(connection, name), policy.fetchEndpoint and policy.assertReachable from \"@/lib/deployment/server\". In the browser, use localModel(baseURL, modelId) from \"@/lib/deployment/client\".",
     }),
     "no-task-name-branch": restricted({
       selector:
