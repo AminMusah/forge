@@ -86,8 +86,22 @@ export function headSha(cwd = ROOT) {
   return git(["rev-parse", "HEAD"], cwd);
 }
 
-export function isDirty(cwd = ROOT) {
-  return git(["status", "--porcelain", "--untracked-files=no"], cwd) !== "";
+// The harness writes the first two itself: proving two checks in a row left the first one's
+// ledger entry uncommitted, and the second was recorded as proven on a changed tree. No check
+// reads a Markdown file at the root.
+const NOT_JUDGED = ["scripts/verify/proofs.json", "scripts/verify/attestation.json", "*.md"].map((glob) => `:(top,exclude,glob)${glob}`);
+
+/** Uncommitted files, new ones included, that could change what a check sees. */
+export function uncommittedFiles(cwd = ROOT) {
+  return git(["status", "--porcelain", "--untracked-files=all", "--", ":(top)", ...NOT_JUDGED], cwd)
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.trim().replace(/^\S+\s+/, ""));
+}
+
+/** The commit a result vouches for, marked when the files were not exactly that commit's. */
+export function headLabel(cwd = ROOT) {
+  return `${headSha(cwd)}${uncommittedFiles(cwd).length ? "+dirty" : ""}`;
 }
 
 function lines(text) {

@@ -10,14 +10,14 @@ import {
   ROOT,
   WORKTREE_ROOT,
   git,
-  headSha,
-  isDirty,
+  headLabel,
   ledgerProblems,
   loadChecks,
   mkdirp,
   moduleHash,
   readLedger,
   removeWorktree,
+  uncommittedFiles,
   writeLedger,
 } from "./harness.mjs";
 
@@ -63,7 +63,8 @@ if (!shas.length) {
   console.error(`${check.id} guards no commit. Add the sha it guards to its \`guards\` export, or pass --sha.`);
   process.exit(2);
 }
-if (isDirty()) console.warn("warning: this checkout has uncommitted changes; the green run uses them.");
+const uncommitted = uncommittedFiles();
+if (uncommitted.length) console.warn(`warning: the green run uses uncommitted changes, so the proof will say +dirty: ${uncommitted.join(", ")}`);
 
 const playwrightDir = path.dirname(fs.realpathSync(createRequire(path.join(ROOT, "package.json")).resolve("playwright-core/package.json")));
 
@@ -124,26 +125,28 @@ for (const sha of shas) {
 }
 
 console.log(`\n== ${check.id}: expecting GREEN on HEAD ==`);
+const head = headLabel();
 const headResults = runCheckIn(ROOT, "green-head");
-const green = headResults.length > 0 && headResults.every((r) => r.status === "pass");
-if (!green) failures.push(`HEAD: expected every run to PASS, got ${headResults.map((r) => `${r.mode}=${r.status}`).join(", ")}`);
+const headNow = headLabel();
+const green = headNow === head && headResults.length > 0 && headResults.every((r) => r.status === "pass");
+if (headNow !== head) failures.push(`HEAD: the checkout changed during the green run (${head} to ${headNow}); run prove again`);
+else if (!green) failures.push(`HEAD: expected every run to PASS, got ${headResults.map((r) => `${r.mode}=${r.status}`).join(", ")}`);
 
 const at = new Date().toISOString().slice(0, 10);
-const head = headSha();
 const ledger = readLedger();
 const previous = ledger[check.id]?.module === moduleHash(check) ? ledger[check.id].proofs : [];
 ledger[check.id] = {
   module: moduleHash(check),
   proofs: [
     ...previous.filter((p) => !shas.includes(p.guard)),
-    ...proofs.map((p) => ({ ...p, greenOnHead: green, head: `${head}${isDirty() ? "+dirty" : ""}`, at })),
+    ...proofs.map((p) => ({ ...p, greenOnHead: green, head, at })),
   ].sort((a, b) => a.guard.localeCompare(b.guard)),
 };
 writeLedger(ledger);
 
 console.log("");
 for (const p of proofs) {
-  console.log(`prove ${check.id}: ${p.redOnParent ? "red" : "NOT red"} on ${p.guard.slice(0, 7)}^ (${p.parent.slice(0, 7)})${p.failure ? ` [${p.failure}]` : ""}, ${green ? "green" : "NOT green"} on HEAD ${head.slice(0, 7)}`);
+  console.log(`prove ${check.id}: ${p.redOnParent ? "red" : "NOT red"} on ${p.guard.slice(0, 7)}^ (${p.parent.slice(0, 7)})${p.failure ? ` [${p.failure}]` : ""}, ${green ? "green" : "NOT green"} on HEAD ${head.slice(0, 7)}${head.endsWith("+dirty") ? "+dirty" : ""}`);
 }
 for (const failure of failures) console.error(`FAILED ${failure}`);
 process.exit(failures.length ? 1 : 0);

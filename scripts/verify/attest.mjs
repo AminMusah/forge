@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { ROOT, headSha, importApp, isDirty, loadChecks, mkdirp, normalizedSource } from "./harness.mjs";
+import { ROOT, headLabel, importApp, loadChecks, mkdirp, normalizedSource } from "./harness.mjs";
 
 const USAGE = `Usage:
   node scripts/verify/attest.mjs
@@ -80,6 +80,7 @@ if (opts.check) {
   process.exit(0);
 }
 
+const head = headLabel();
 const gpuChecks = (await loadChecks()).filter((c) => c.layer === "gpu");
 const json = path.join(mkdirp(path.join(ROOT, ".verify", "attest")), "report.json");
 fs.rmSync(json, { force: true });
@@ -92,6 +93,10 @@ if (!report?.gpu?.adapter || missing.length) {
   console.error(`not attested: ${report?.gpu?.adapter ? `${missing.join(", ")} did not pass` : "no WebGPU adapter"}`);
   process.exit(1);
 }
+if (headLabel() !== head) {
+  console.error(`not attested: the checkout changed during the run (${head} to ${headLabel()}); run it again`);
+  process.exit(1);
+}
 fs.writeFileSync(
   ATTESTATION_PATH,
   `${JSON.stringify(
@@ -99,7 +104,7 @@ fs.writeFileSync(
       key,
       gpu: { vendor: report.gpu.vendor, architecture: report.gpu.architecture },
       checks: passed,
-      head: `${headSha()}${isDirty() ? "+dirty" : ""}`,
+      head,
       at: new Date().toISOString().slice(0, 10),
     },
     null,

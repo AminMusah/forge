@@ -16,7 +16,6 @@ import {
   defaultBrowserKind,
   fakeOpenAI,
   headSha,
-  isDirty,
   launchBrowser,
   launchServer,
   liveServer,
@@ -25,6 +24,7 @@ import {
   probeWebGPU,
   serverLog,
   stopServer,
+  uncommittedFiles,
 } from "./harness.mjs";
 import { selectChecks, unmetRequest, withoutAdapter } from "./selection.mjs";
 
@@ -102,7 +102,7 @@ const unselected = checks.filter((c) => !selected.includes(c));
 const runDir = mkdirp(path.join(RUNS_DIR, new Date().toISOString().replace(/[:.]/g, "-")));
 const report = {
   sha: headSha(),
-  dirty: isDirty(),
+  dirty: uncommittedFiles().length > 0,
   startedAt: new Date().toISOString(),
   browser: kind,
   gpu,

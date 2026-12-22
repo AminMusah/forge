@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
+import { headLabel, uncommittedFiles } from "./harness.mjs";
 import { selectChecks, unmetRequest, withoutAdapter } from "./selection.mjs";
 
 const check = (id, layer, files, extra = {}) => ({ id, layer, feature: "chat", files, file: `scripts/verify/checks/${id}.mjs`, ...extra });
@@ -63,4 +66,28 @@ test("run.mjs exits 1 when the options select nothing it can run", () => {
     assert.equal(run.status, 1, `${args.join(" ")} exited ${run.status}`);
     assert.match(run.stdout, says);
   }
+});
+
+test("a proof names a clean commit after the harness writes its own records, and not after any other change", (t) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "forge-tree-"));
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const write = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    fs.writeFileSync(path.join(repo, file), text);
+  };
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: repo, encoding: "utf8" });
+  const records = ["scripts/verify/proofs.json", "scripts/verify/attestation.json"];
+  git("init", "-q");
+  for (const file of [...records, "lib/a.ts"]) write(file, "1\n");
+  git("add", ".");
+  git("commit", "-qm", "first");
+  const sha = git("rev-parse", "HEAD").trim();
+
+  for (const file of records) write(file, "2\n");
+  assert.equal(headLabel(repo), sha);
+  write("scripts/verify/checks/new.mjs", "1\n");
+  assert.deepEqual(uncommittedFiles(repo), ["scripts/verify/checks/new.mjs"]);
+  fs.rmSync(path.join(repo, "scripts/verify/checks"), { recursive: true });
+  write("lib/a.ts", "2\n");
+  assert.equal(headLabel(repo), `${sha}+dirty`);
 });
