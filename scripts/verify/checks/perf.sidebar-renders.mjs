@@ -32,8 +32,6 @@ export async function run({ page, context, evidence, fakeOpenAI }) {
 
   await send(page, "Stream to me");
   await content(page).getByText("t0").waitFor({ timeout: 60_000 });
-  // The first message names the chat, so its row has its new title before counting starts.
-  await page.getByRole("link", { name: "Stream to me" }).waitFor();
   const recents = page.getByText("Recents", { exact: true }).locator("xpath=..");
   const { sidebar, reply } = await countWhileStreaming(page, { regions: { sidebar: recents }, release, last: "t199" });
   await evidence.screenshot("streamed");

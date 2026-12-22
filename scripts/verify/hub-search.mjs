@@ -65,6 +65,8 @@ export async function openModelSearch(page) {
   if (await server.isVisible()) {
     await server.click();
     await page.getByRole("menuitemradio", { name: "Browser" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu").waitFor({ state: "hidden" });
   }
   await rowsFor(page, "trending").first().waitFor({ timeout: 60_000 });
   await page.waitForLoadState("networkidle");

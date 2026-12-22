@@ -34,7 +34,7 @@ export async function run({ page, context, evidence, fakeOpenAI }) {
   await content(page).getByText("t0").waitFor({ timeout: 60_000 });
   await page.getByRole("button", { name: "Search chats" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Stream to me" }).waitFor();
+  await dialog.getByRole("button", { name: "Verify other" }).waitFor();
   await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
   const { search, reply } = await countWhileStreaming(page, { regions: { search: dialog }, release, last: "t199" });
   await evidence.screenshot("streamed");
