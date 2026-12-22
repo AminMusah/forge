@@ -6,8 +6,7 @@ export const id = "perf.search-dialog-renders";
 export const feature = "perf";
 export const layer = "ci";
 export const mode = "local";
-export const gating = false;
-export const guards = [];
+export const guards = ["33d31f8fb070579d21964549a74d1a7ecdc1f25c"];
 export const files = [
   "components/modals/search-chats-modal.tsx",
   "components/ui/dialog.tsx",
