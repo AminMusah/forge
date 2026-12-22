@@ -52,11 +52,12 @@ export const ALLOWED_KEYS = new Set([
 ]);
 
 /** The exact keys of a record of real use on a one-dtype model, given its outcome. */
-export function expectedKeys({ outcome }) {
-  if (outcome.result === "stopped") return COMMON;
-  if (outcome.result === "failed") return [...COMMON, "outcome.phase", "outcome.code"];
+export function expectedKeys({ gpu, outcome }) {
+  const common = gpu ? COMMON : COMMON.filter((key) => !key.startsWith("gpu."));
+  if (outcome.result === "stopped") return common;
+  if (outcome.result === "failed") return [...common, "outcome.phase", "outcome.code"];
   const load = outcome.load.source === "memory" ? LOADED.slice(0, 2) : outcome.load.phases ? LOADED : LOADED.slice(0, 4);
-  return [...COMMON, ...load, ...WORK, ...{ load: [], generation: GENERATION, inference: INFERENCE }[outcome.work.kind]];
+  return [...common, ...load, ...WORK, ...{ load: [], generation: GENERATION, inference: INFERENCE }[outcome.work.kind]];
 }
 
 const BASE = { v: 1, runtime: "browser", transformers: "4.2.0", device: "webgpu", gpu: { vendor: "intel", architecture: "gen-12lp" }, engine: "blink", os: "windows", origin: { kind: "use" } };

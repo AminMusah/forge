@@ -224,8 +224,8 @@ export async function run({ page: home, context, evidence, stub, console: consol
     answerWith = async () => ({ status: 200, contentType: "application/json", body: JSON.stringify({ result: "not-configured" }) });
     assert.equal((await sentBy(unlucky.tab, async () => worked(await unlucky.segment(), "without a store"))).length, 1);
     assert.deepEqual(await sentBy(unlucky.tab, async () => worked(await unlucky.segment(), "without a store, again")), [], "a server with no store is asked again");
-    // Chrome itself logs a request that failed, and an adapter option it ignores on Windows. Nothing else may speak up.
-    const noise = consoleEntries.slice(quietFrom).filter(({ type, text }) => /error|warning/.test(type) && !/^(Failed to load resource|The powerPreference option)/.test(text));
+    // Chrome itself logs a request that failed, an adapter option it ignores on Windows, and a machine without an adapter. Nothing else may speak up.
+    const noise = consoleEntries.slice(quietFrom).filter(({ type, text }) => /error|warning/.test(type) && !/^(Failed to load resource|The powerPreference option|No available adapters)/.test(text));
     assert.deepEqual(noise, [], "a failing store made noise in the console");
 
     for (const body of sent) {
