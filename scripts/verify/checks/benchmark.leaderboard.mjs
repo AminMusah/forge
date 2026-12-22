@@ -125,7 +125,7 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     assert.match(await rowOf("org/breaks").innerText(), /Low reliability/);
     assert.match(await rowOf("org/breaks").innerText(), /56% of 25 loads/);
     assert.equal(await table.getByText("Low reliability").count(), 1, "a reliable or unknown model is flagged");
-    assert.match(await rowOf("org/four-runs").innerText(), /0 of 20 loads/);
+    assert.match(await rowOf("org/four-runs").innerText(), /4 of 20 runs/);
     assert.match(await rowOf(QWEN).innerText(), /q4 · WebGPU · 756MB download/);
     assert.match(await rowOf(QWEN).innerText(), /30\d 8 runs/, "real use is missing");
     assert.match(await rowOf(QWEN).innerText(), /100% of 30 loads/);
