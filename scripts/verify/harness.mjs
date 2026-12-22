@@ -21,8 +21,9 @@ export const LEDGER_PATH = path.join(import.meta.dirname, "proofs.json");
 export const SKILL_PATH = path.join(ROOT, ".claude", "skills", "verify-forge", "SKILL.md");
 const NEXT_BIN = path.join(ROOT, "node_modules", "next", "dist", "bin", "next");
 
-export const FIRST_PORT = 3100;
-const LAST_PORT = 3199;
+/** Two agents verifying on one machine each take a range; everything they launch inherits the variable. */
+export const FIRST_PORT = Number(process.env.FORGE_VERIFY_FIRST_PORT ?? 3100);
+const LAST_PORT = FIRST_PORT + 99;
 export const MODES = ["hosted", "local"];
 export const LAYERS = ["ci", "gpu", "catalog"];
 /** Catalog checks run in Node against the Hub, with no server or browser. */

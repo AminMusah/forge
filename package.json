@@ -26,7 +26,7 @@
     "verify:launch": "node scripts/verify/launch.mjs",
     "verify:cleanup": "node scripts/verify/cleanup.mjs",
     "verify:prove": "node scripts/verify/prove.mjs",
-    "verify:test": "node --test scripts/verify/harness.test.mjs scripts/verify/output-shape.test.mjs scripts/verify/browser-models.test.mjs scripts/verify/forge-error.test.mjs scripts/verify/api-client.test.mjs scripts/verify/lifetime.test.mjs scripts/verify/worker-client.test.mjs scripts/verify/stats.test.mjs scripts/verify/run-record.test.mjs"
+    "verify:test": "node --test scripts/verify/harness.test.mjs scripts/verify/output-shape.test.mjs scripts/verify/browser-models.test.mjs scripts/verify/forge-error.test.mjs scripts/verify/api-client.test.mjs scripts/verify/lifetime.test.mjs scripts/verify/worker-client.test.mjs scripts/verify/stats.test.mjs scripts/verify/run-record.test.mjs scripts/verify/benchmark.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/huggingface": "^2.0.7",
@@ -40,6 +40,7 @@
     "ai": "^7.0.22",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "convex": "^1.52.0",
     "esbuild-wasm": "^0.28.1",
     "next": "16.2.10",
     "next-themes": "^0.4.6",
@@ -59,6 +60,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "convex-test": "^0.0.76",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.2.10",
     "playwright-core": "^1.66.1",

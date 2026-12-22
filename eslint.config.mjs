@@ -21,6 +21,7 @@ export default [
       ".verify/**",
       "node_modules/**",
       "next-env.d.ts",
+      "convex/_generated/**",
       // Verbatim past mistakes, linted only by eslint-rules/proofs.test.mjs.
       "eslint-rules/proofs/**",
     ],

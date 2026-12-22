@@ -39,6 +39,8 @@ export type FailureCode =
   | "local-when-hosted"
   | "local-unreachable"
   | "model-not-installed"
+  /** A run record that no browser could have measured, or whose model isn't public. */
+  | "run-refused"
   | "unknown";
 
 interface Failure {
@@ -97,6 +99,7 @@ const FAILURES: Record<FailureCode, Failure> = {
     copy: "That model isn't installed on your local server. Pull it (for Ollama, `ollama pull <model id>`) or pick another from the list.",
     quarantines: false,
   },
+  "run-refused": { quarantines: false },
   unknown: { quarantines: false },
 };
 

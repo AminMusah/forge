@@ -8,6 +8,8 @@ import { DTYPES, TRANSFORMERS_VERSION } from "./spec";
 import { DEVICES, type RunStats } from "./stats";
 import type { GpuAdapter } from "./webgpu";
 
+export { DTYPES, TRANSFORMERS_VERSION };
+
 /**
  * Everything one run may record, and the only definition of it: the browser
  * builds a record with runRecord() and a server must parse it with the same

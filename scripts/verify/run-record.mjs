@@ -58,3 +58,27 @@ export function expectedKeys({ outcome }) {
   const load = outcome.load.source === "memory" ? LOADED.slice(0, 2) : outcome.load.phases ? LOADED : LOADED.slice(0, 4);
   return [...COMMON, ...load, ...WORK, ...{ load: [], generation: GENERATION, inference: INFERENCE }[outcome.work.kind]];
 }
+
+const BASE = { v: 1, runtime: "browser", transformers: "4.2.0", device: "webgpu", gpu: { vendor: "intel", architecture: "gen-12lp" }, engine: "blink", os: "windows", origin: { kind: "use" } };
+const recordOf = (model, usualWork, { load = { source: "memory" }, work = {}, ...fields }) => ({
+  ...BASE,
+  ...model,
+  outcome: { result: "worked", load, work: work.kind && work.kind !== usualWork.kind ? work : { ...usualWork, ...work } },
+  ...fields,
+});
+
+/** A record: a warm reply of the curated chat model, or what `fields` changes. */
+export const chatRun = (fields = {}) =>
+  recordOf(
+    { modelId: "onnx-community/Qwen2.5-0.5B-Instruct", task: "text-generation", dtype: "q4" },
+    { kind: "generation", firstRun: false, promptTokens: 533, newTokens: 96, ttftMs: 5700, prefillTokensPerSecond: 94.2, decodeTokensPerSecond: 11.4 },
+    fields
+  );
+
+/** The same for a warm SegFormer playground run. */
+export const playgroundRun = (fields = {}) =>
+  recordOf(
+    { modelId: "Xenova/segformer-b0-finetuned-ade-512-512", task: "image-segmentation", dtype: "q8" },
+    { kind: "inference", firstRun: false, inferenceMs: 271.4 },
+    fields
+  );
