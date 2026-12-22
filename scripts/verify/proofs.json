@@ -23,7 +23,7 @@
     ]
   },
   "api.own-failures-carry-marker": {
-    "module": "sha256:d95a29652914b7c1b353f9555bc4cefb1f972a8184de1210fa5f915ea1d131f7",
+    "module": "sha256:70736a94b2bdd00bae596dc646e6bbf1caa7c2e32792273fbdb22b7d69171e7c",
     "proofs": [
       {
         "guard": "6b85c110e437f2a32f0a95465642b7927a762022",
@@ -31,8 +31,8 @@
         "redOnParent": true,
         "failure": "these failures from our own routes read as edge rejections, because they lack {forge: 1, code}",
         "greenOnHead": true,
-        "head": "41f7cb65f413a522f76db959f92092a1d5317155",
-        "at": "2026-12-21"
+        "head": "b0f7b622556fafa8a2d91b4159ca132ff6a5020a",
+        "at": "2026-12-22"
       }
     ]
   },
@@ -45,7 +45,7 @@
         "redOnParent": true,
         "failure": "the chat shows the file's contents as if the user had typed them",
         "greenOnHead": true,
-        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "head": "b0f7b622556fafa8a2d91b4159ca132ff6a5020a",
         "at": "2026-12-22"
       }
     ]
@@ -130,7 +130,7 @@
     ]
   },
   "dialogs.content-reachable": {
-    "module": "sha256:adace45671702adf787fa8a303a29c2994e2cac5b513f903b6df03879ca7f0c5",
+    "module": "sha256:a7a0eee308c0d9609a5e4ca1e099065c321c1016c7889fe298591ad02ac9e032",
     "proofs": [
       {
         "guard": "7c13150a0dff07c7492505a2f683cf087aabe2d0",
@@ -138,7 +138,7 @@
         "redOnParent": true,
         "failure": "Providers at 390x480: h2 \"Providers\": its top edge stays 136px outside the screen",
         "greenOnHead": true,
-        "head": "c848372ae1d1145ed68ef2b4e76d68a01de5db8a",
+        "head": "b0f7b622556fafa8a2d91b4159ca132ff6a5020a",
         "at": "2026-12-22"
       }
     ]
@@ -399,7 +399,7 @@
     ]
   },
   "rhythm.audit": {
-    "module": "sha256:ac0333ded46bab28abf9746c4ef52cc63c73c707406de9928a797876305b6749",
+    "module": "sha256:d94b88581379c8874608118b51e10c4307a3c1f7d3778e5f885f902406625cb5",
     "proofs": [
       {
         "guard": "de05c3c7af1a17cc52b26d68ac7a043540a71d84",
@@ -407,7 +407,7 @@
         "redOnParent": true,
         "failure": "4 places set vertical spacing off the scale (8, 12, 16, 24, 32, 40 px):",
         "greenOnHead": true,
-        "head": "b5f8891116ad04422a8fac194347bd18d1dacd17",
+        "head": "b0f7b622556fafa8a2d91b4159ca132ff6a5020a",
         "at": "2026-12-22"
       }
     ]
