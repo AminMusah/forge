@@ -46,10 +46,11 @@
     "architecture": "gen-12lp"
   },
   "checks": [
+    "chat.stop-settles",
     "models.broken-is-quarantined",
     "tasks.outputs-match-contract",
     "worker.recovers"
   ],
-  "head": "dc2ef14b5712c17ff2beeb4f9248fd99cbc968d1",
-  "at": "2026-12-20"
+  "head": "56729e56cae0c9ac9d1786353042ed62ed6813fa",
+  "at": "2026-12-22"
 }
