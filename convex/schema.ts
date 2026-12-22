@@ -9,7 +9,8 @@ import type { RunRecord } from "@/lib/browser-models/run-record";
  * record with it. Spelling the shape again here would be a second definition.
  */
 export const parsedByRoute = <T>() => v.any() as VAny<T>;
-const oneOf = <T extends string>() => v.string() as VString<T>;
+/** A string whose values runRecordSchema limits. */
+export const oneOf = <T extends string>() => v.string() as VString<T>;
 
 const sketch = v.array(v.object({ bucket: v.number(), count: v.number() }));
 

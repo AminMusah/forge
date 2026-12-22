@@ -214,10 +214,9 @@ test("nothing the public can call returns a raw record or the time it arrived", 
 test("one read of a crowded group is bounded, keeps the best-measured models and says it left some out", async () => {
   const t = await store();
   await t.run(async (ctx) => {
-    const [seed] = [playgroundRun()];
     const empty = { loads: 0, loadFailures: 0, runFailures: 0, speed: [], ttftMs: [], prefillTokensPerSecond: [] };
+    const { task, dtype, device, engine, os, transformers } = playgroundRun();
     for (let i = 0; i < 320; i++) {
-      const { task, dtype, device, engine, os, transformers } = seed;
       await ctx.db.insert("summaries", { key: `${i}`, modelId: `org/m${i}`, task, dtype, device, gpuGroup: "intel/gen-12lp", engine, os, transformers, workload: null, volume: i, runs: i, ...empty });
     }
   });

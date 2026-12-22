@@ -1,7 +1,9 @@
 import { v } from "convex/values";
 
+import type { RunRecord } from "@/lib/browser-models/run-record";
+
 import { query } from "./_generated/server";
-import type { Workload } from "./schema";
+import { oneOf, type Workload } from "./schema";
 import { dtypeKey, gpuGroup, mergeTallies, published, publishedSpeeds, type Tally } from "./summary";
 
 /** At most this many summaries per read. Convex stops a query at 16 MiB, and a summary is at most about 40 KB. */
@@ -14,7 +16,7 @@ const MAX_SUMMARIES = 300;
  */
 export const forGroup = query({
   args: {
-    task: v.string(),
+    task: oneOf<RunRecord["task"]>(),
     gpu: v.union(v.null(), v.object({ vendor: v.union(v.string(), v.null()), architecture: v.union(v.string(), v.null()) })),
     engine: v.optional(v.string()),
     os: v.optional(v.string()),
@@ -22,7 +24,7 @@ export const forGroup = query({
   handler: async (ctx, { task, gpu, engine, os }) => {
     const summaries = await ctx.db
       .query("summaries")
-      .withIndex("by_group", (q) => q.eq("task", task as never).eq("gpuGroup", gpuGroup(gpu)))
+      .withIndex("by_group", (q) => q.eq("task", task).eq("gpuGroup", gpuGroup(gpu)))
       .order("desc")
       .take(MAX_SUMMARIES);
 
