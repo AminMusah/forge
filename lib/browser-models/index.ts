@@ -24,5 +24,6 @@ export {
   type HealthReport,
   type Run,
 } from "./client";
-export type { ChatTurn, RouteTurn, RunInput, RunStats } from "./protocol";
+export type { ChatTurn, RouteTurn, RunInput } from "./protocol";
+export type { Device, GenerationStats, InferenceStats, LoadStats, RunStats } from "./stats";
 export { hasWebGPU, webgpuAdapter, type GpuAdapter } from "./webgpu";

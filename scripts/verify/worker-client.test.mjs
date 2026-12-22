@@ -51,7 +51,7 @@ function reply() {
   return { owner, heard, job, worker, id: worker.jobs().at(-1).id };
 }
 
-const stats = { loadMs: 1, tokensPerSecond: 1, inferenceMs: 0 };
+const stats = { load: { source: "memory" }, device: "webgpu", dtype: "q4", kind: "inference", inferenceMs: 1 };
 
 test("stop during a load settles the caller at once, tells the worker, and drops its late messages", SETTLES, async () => {
   const health = [];
@@ -63,7 +63,7 @@ test("stop during a load settles the caller at once, tells the worker, and drops
   assert.deepEqual(worker.jobs("interrupt"), [{ type: "interrupt", id }]);
   worker.answer({ type: "progress", id, text: "Downloading weights… 50%" });
   worker.answer({ type: "token", id, delta: "late" });
-  worker.answer({ type: "stats", id, ...stats });
+  worker.answer({ type: "stats", id, stats });
   worker.answer({ type: "done", id });
   unsubscribe();
   assert.deepEqual(heard, ["Loading model…"]);

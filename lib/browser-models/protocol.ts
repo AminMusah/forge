@@ -1,9 +1,10 @@
 import type { FailureCode } from "@/lib/forge-error";
 
 import type { LoadSpec } from "./spec";
+import type { RunStats } from "./stats";
 
 export type WorkerRequest =
-  | { type: "generate"; id: string; spec: LoadSpec; messages: ChatTurn[] }
+  | { type: "generate"; id: string; spec: LoadSpec; messages: ChatTurn[]; exactNewTokens?: number }
   // Audio arrives already decoded to 16kHz mono: decodeAudioData lives on
   // AudioContext, which a worker doesn't have.
   | { type: "transcribe"; id: string; spec: LoadSpec; audio: Float32Array }
@@ -42,21 +43,10 @@ export interface RunInput {
   options?: Record<string, unknown>;
 }
 
-/**
- * Perf signals for one job. loadMs is ~0 when the model was already warm. A
- * classifier emits no tokens and a chat model has no single "run", so whichever
- * of the other two doesn't apply is 0.
- */
-export interface RunStats {
-  loadMs: number;
-  tokensPerSecond: number;
-  inferenceMs: number;
-}
-
 export type WorkerResponse =
   | { type: "progress"; id: string; text: string }
   | { type: "token"; id: string; delta: string }
-  | ({ type: "stats"; id: string } & RunStats)
+  | { type: "stats"; id: string; stats: RunStats }
   | { type: "done"; id: string }
   | { type: "result"; id: string; data: unknown }
   // The main thread turns this back into a ForgeError and picks the copy.

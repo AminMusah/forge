@@ -63,7 +63,11 @@ export function ModelChip({ task }: ModelChipProps) {
   const pathname = usePathname();
   const selectedModel = useSelectedModel();
   // Live perf for the active browser model, if it's generated at least once.
-  const stats = useModelPerfStore((state) => state.stats[selectedModel.id]);
+  const { loadMs, decodeTokensPerSecond } = useModelPerfStore((state) => state.stats[selectedModel.id]) ?? {};
+  const perf = [
+    loadMs !== undefined && `${(loadMs / 1000).toFixed(1)}s`,
+    decodeTokensPerSecond !== undefined && `${Math.round(decodeTokensPerSecond)} tok/s`,
+  ].filter(Boolean);
 
   // Includes the BYO-chat model (when a chat connection is set) alongside the
   // catalog, filtered to the open chat's task.
@@ -99,11 +103,8 @@ export function ModelChip({ task }: ModelChipProps) {
       >
         <Sparkles className="size-3.5" />
         <span className="max-w-44 truncate">{selectedModel.name}</span>
-        {stats && (
-          <span className="hidden shrink-0 text-muted-foreground sm:inline">
-            {stats.loadMs > 0 && `${(stats.loadMs / 1000).toFixed(1)}s · `}
-            {Math.round(stats.tokensPerSecond)} tok/s
-          </span>
+        {perf.length > 0 && (
+          <span className="hidden shrink-0 text-muted-foreground sm:inline">{perf.join(" · ")}</span>
         )}
         <ChevronExpandY className="size-3.5" />
       </DropdownMenuTrigger>

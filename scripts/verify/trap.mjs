@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { FIXTURE_INPUTS, openPlayground, playgroundChat, runInPlayground } from "./playground.mjs";
 
 /**
@@ -34,12 +36,21 @@ const node = (inputs, outputs, op) => bytes(1, [...inputs.flatMap((i) => str(1, 
 const valueInfo = (name, elemType, dims) =>
   [...str(1, name), ...bytes(2, bytes(1, [...int(1, elemType), ...bytes(2, dims.flatMap((d) => bytes(1, typeof d === "string" ? str(2, d) : int(1, d))))]))];
 
-/** ONNX ModelProto (opset 17) for pixel_values -> logits that traps when it runs. */
+/** ONNX ModelProto (opset 17) holding `graph`. */
+function modelProto(graph, padding) {
+  const model = Buffer.from([...int(1, 8), ...str(2, "forge-verify"), ...bytes(7, graph), ...bytes(8, [...str(1, ""), ...int(2, 17)])]);
+  // ModelProto.doc_string: bytes ONNX Runtime reads and ignores.
+  return padding ? Buffer.concat([model, Buffer.from([...varint((6 << 3) | 2), ...varint(padding)]), Buffer.alloc(padding, "x")]) : model;
+}
+
+const FLOAT = 1;
+const INT64 = 7;
+const PIXELS = bytes(11, valueInfo("pixel_values", FLOAT, ["batch", 3, "height", "width"]));
+
+/** pixel_values -> logits that traps when it runs. */
 function trapGraph(padding) {
   const int64Min = Buffer.alloc(8);
   int64Min.writeBigInt64LE(-(2n ** 63n));
-  const FLOAT = 1;
-  const INT64 = 7;
   const graph = [
     ...node(["pixel_values"], ["shape"], "Shape"),
     ...node(["shape", "shape"], ["ones"], "Div"),
@@ -48,12 +59,10 @@ function trapGraph(padding) {
     ...node(["int64_min", "minus_ones"], ["logits"], "Div"),
     ...str(2, "runtime-trap"),
     ...bytes(5, [...str(8, "int64_min"), ...int(1, 1), ...int(2, INT64), ...bytes(9, [...int64Min])]),
-    ...bytes(11, valueInfo("pixel_values", FLOAT, ["batch", 3, "height", "width"])),
+    ...PIXELS,
     ...bytes(12, valueInfo("logits", INT64, [4])),
   ];
-  const model = Buffer.from([...int(1, 8), ...str(2, "forge-verify"), ...bytes(7, graph), ...bytes(8, [...str(1, ""), ...int(2, 17)])]);
-  // ModelProto.doc_string: bytes ONNX Runtime reads and ignores.
-  return padding ? Buffer.concat([model, Buffer.from([...varint((6 << 3) | 2), ...varint(padding)]), Buffer.alloc(padding, "x")]) : model;
+  return modelProto(graph, padding);
 }
 
 /** The trap model's files. `padding` bytes are added to the graph; `externalData` makes transformers.js also load its .onnx_data. */
@@ -83,9 +92,9 @@ export function trapRepoFiles({ externalData = false, padding = 0 } = {}) {
 /**
  * Serves `files` in place of a Hub repo, to the page and to the model worker, with
  * the size answers the Hub gives a Range request. A file in `hold` starts
- * downloading only when released.
+ * downloading only when released, and one in `delayMs` that long after each request.
  */
-export async function stubHubRepo(stub, modelId, files, { hold = [] } = {}) {
+export async function stubHubRepo(stub, modelId, files, { hold = [], delayMs = {} } = {}) {
   const gates = Object.fromEntries(
     hold.map((file) => {
       const gate = {};
@@ -108,9 +117,23 @@ export async function stubHubRepo(stub, modelId, files, { hold = [] } = {}) {
     }
     gates[file]?.request();
     await gates[file]?.released;
+    if (delayMs[file]) await sleep(delayMs[file]);
     return route.fulfill({ status: 200, body, headers: { ...headers, "content-length": String(size) } });
   });
   return { requested: (file) => gates[file].requested, release: (file) => gates[file].release() };
+}
+
+/** The same repo with a graph that runs: each colour channel is one class's score, so every pixel gets a label. */
+export function workingRepoFiles() {
+  const files = trapRepoFiles();
+  const labels = { 0: "red", 1: "green", 2: "blue" };
+  const graph = [
+    ...node(["pixel_values"], ["logits"], "Identity"),
+    ...str(2, "channel-segmenter"),
+    ...PIXELS,
+    ...bytes(12, valueInfo("logits", FLOAT, ["batch", 3, "height", "width"])),
+  ];
+  return { ...files, "config.json": JSON.stringify({ ...JSON.parse(files["config.json"]), id2label: labels }), "onnx/model_quantized.onnx": modelProto(graph, 0) };
 }
 
 /** Serves the trap model's repo in place of the Hub. */

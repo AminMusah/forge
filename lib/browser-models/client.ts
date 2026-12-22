@@ -1,8 +1,9 @@
 import { ForgeError, quarantines, type FailureCode } from "@/lib/forge-error";
 import { DETACHED } from "@/lib/lifetime";
 
-import type { ChatTurn, RouteTurn, RunInput, RunStats, WorkerRequest, WorkerResponse } from "./protocol";
+import type { ChatTurn, RouteTurn, RunInput, WorkerRequest, WorkerResponse } from "./protocol";
 import type { LoadSpec } from "./spec";
+import type { RunStats } from "./stats";
 
 /** What a finished job says about the model that ran it, in this browser. */
 export interface HealthReport {
@@ -84,6 +85,7 @@ export interface Run {
   signal: AbortSignal;
   /** Download/compile status: transient, never content. */
   onProgress?(text: string): void;
+  /** Called once, when the job succeeded. */
   onStats?(stats: RunStats): void;
 }
 
@@ -120,7 +122,7 @@ function request(
           onToken?.(msg.delta);
           break;
         case "stats":
-          onStats?.({ loadMs: msg.loadMs, tokensPerSecond: msg.tokensPerSecond, inferenceMs: msg.inferenceMs });
+          onStats?.(msg.stats);
           break;
         case "done":
           cleanup();
@@ -177,9 +179,18 @@ function request(
   });
 }
 
+export interface Generation extends Run {
+  onToken(delta: string): void;
+  /**
+   * Decode greedily to exactly this many new tokens, past any end of reply, so
+   * two runs do the same work. Absent, the reply is sampled and ends itself.
+   */
+  exactNewTokens?: number;
+}
+
 /** Streams a chat reply token by token. */
-export async function generate(spec: LoadSpec, messages: ChatTurn[], o: Run & { onToken(delta: string): void }): Promise<void> {
-  await request({ type: "generate", spec, messages }, o);
+export async function generate(spec: LoadSpec, messages: ChatTurn[], o: Generation): Promise<void> {
+  await request({ type: "generate", spec, messages, exactNewTokens: o.exactNewTokens }, o);
 }
 
 export async function transcribe(spec: LoadSpec, audio: Float32Array, o: Run): Promise<string> {
