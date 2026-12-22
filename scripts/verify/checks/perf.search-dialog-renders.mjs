@@ -9,6 +9,7 @@ export const mode = "local";
 export const guards = ["33d31f8fb070579d21964549a74d1a7ecdc1f25c"];
 export const files = [
   "components/modals/search-chats-modal.tsx",
+  "components/modals/spotlight-dialog.tsx",
   "components/ui/dialog.tsx",
   "hooks/use-chat-store.ts",
   "hooks/use-conversation.ts",
