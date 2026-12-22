@@ -114,6 +114,8 @@ export async function run({ page, context, baseURL, mode, console, evidence, stu
 
 - Endpoint-policy checks can't use a loopback fake: a hosted server refuses it. The hosted server's connections to `PUBLIC_ADDRESS` and `METADATA_ADDRESS` (`harness.mjs`) land on 127.0.0.1 at the same port (`reroute.mjs`), so one local HTTP server plays both and tells them apart by the `Host` header. The app still judges the address it was given.
 - Checks on what Forge offers for local endpoints use `scripts/verify/providers.mjs` (`openProviders`, `offeredPresets`, `downloadedSections`).
+- Layout checks use `scripts/verify/layout.mjs`: `seedBrowser` stores chats and downloaded models, `settle` waits for fonts and animations, and `outOfReach(dialog)` lists the controls and text a user can't scroll on screen. `scripts/verify/dialogs.mjs` opens each dialog the way a user does; add a new dialog to `OPEN` there and to `dialogs.content-reachable`.
+- `rhythm.audit` measures the vertical spacing of the rendered page (`scripts/verify/rhythm.mjs`) and names the class and line that set it. Its report is in the check's `notes` in `report.json`: `values` counts every distance in use, `offScale` lists what is off the scale, `spacing` lists it all. It skips what a part in `components/ui/` sets for itself, and it does not open dialogs or menus.
 
 Then regenerate the map, and prove the check if it has guards.
 
