@@ -16,7 +16,7 @@ export interface RunHandlers<T> {
   debounceMs?: number;
 }
 
-/** Must settle on abort, and must check `signal` before writing state of its own between awaits. */
+/** Handlers are guarded; a write the run makes itself after an await is not, so call `signal.throwIfAborted()` before it. */
 type RunFn<A extends unknown[], T> = (signal: AbortSignal, ...args: A) => Promise<T>;
 
 export interface LatestRun<A extends unknown[]> {
