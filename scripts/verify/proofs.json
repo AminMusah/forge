@@ -315,15 +315,15 @@
     ]
   },
   "perf.search-dialog-renders": {
-    "module": "sha256:c84676fecda05147c63964156afeec2434c2d5c3eac49f4b5b83f0b89185789b",
+    "module": "sha256:a37484e1c1ca9bf059c5ac769fc10a823af0dfd7509c00177e69ebffb735d72c",
     "proofs": [
       {
         "guard": "33d31f8fb070579d21964549a74d1a7ecdc1f25c",
         "parent": "ac3328d15fb6de73165c571b35aad86e75fdd956",
         "redOnParent": true,
-        "failure": "the open search dialog rendered 201 times while the reply rendered 599 times; the budget is 3",
+        "failure": "the open search dialog rendered 201 times while the reply rendered 593 times; the budget is 3",
         "greenOnHead": true,
-        "head": "4f1d6e9a958b0513fc63dfbd75300a122cb48387+dirty",
+        "head": "5d8f4ae4a7e5180315af7570d8b53fcaf9789b87",
         "at": "2026-12-22"
       }
     ]
