@@ -60,7 +60,8 @@ export async function stubHubSearch(stub) {
 export async function openModelSearch(page) {
   await page.clock.install();
   await page.goto("/models");
-  await page.getByPlaceholder("Search models").waitFor({ timeout: 120_000 });
+  // Rows mean the page has hydrated, so a click on its menu is heard.
+  await rowsFor(page, "trending").first().waitFor({ timeout: 120_000 });
   const server = page.getByRole("button", { name: "Server", exact: true });
   if (await server.isVisible()) {
     await server.click();
@@ -68,7 +69,7 @@ export async function openModelSearch(page) {
     await page.keyboard.press("Escape");
     await page.getByRole("menu").waitFor({ state: "hidden" });
   }
-  await rowsFor(page, "trending").first().waitFor({ timeout: 60_000 });
+  await rowsFor(page, "trending").getByRole("button", { name: "Download" }).first().waitFor({ timeout: 60_000 });
   await page.waitForLoadState("networkidle");
 }
 

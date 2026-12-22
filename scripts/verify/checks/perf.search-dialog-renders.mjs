@@ -43,7 +43,7 @@ export async function run({ page, context, evidence, fakeOpenAI }) {
 
   assert.ok(
     search.renders <= BUDGET,
-    `the open search dialog rendered ${search.renders} times while the reply rendered ${reply.renders} times; the budget is ${BUDGET}. Rendered: ${JSON.stringify(search.components)}`
+    `the open search dialog rendered ${search.renders} times while the reply rendered ${reply.renders} times; the budget is ${BUDGET}`
   );
   assert.ok(search.mutations <= BUDGET, `the open search dialog changed the DOM ${search.mutations} times while a reply streamed; the budget is ${BUDGET}`);
 }

@@ -40,7 +40,7 @@ export async function run({ page, context, evidence, fakeOpenAI }) {
 
   assert.ok(
     sidebar.renders <= BUDGET,
-    `the sidebar's recent chats rendered ${sidebar.renders} times while the reply rendered ${reply.renders} times; the budget is ${BUDGET}. Rendered: ${JSON.stringify(sidebar.components)}`
+    `the sidebar's recent chats rendered ${sidebar.renders} times while the reply rendered ${reply.renders} times; the budget is ${BUDGET}`
   );
   assert.ok(sidebar.mutations <= BUDGET, `the sidebar's recent chats changed the DOM ${sidebar.mutations} times while a reply streamed; the budget is ${BUDGET}`);
 }
