@@ -35,8 +35,8 @@ export async function openFromSidebar(page, chat) {
   await page.waitForURL(`**/c/${chat.id}`, { timeout: 120_000 });
 }
 
-/** The page beside the sidebar. The layout has no main landmark, so it is found by the bar above it. */
-export const content = (page) => page.locator("header + div");
+/** The page beside the sidebar. The layout has no main landmark, so it is found as the last thing under the bar above it. */
+export const content = (page) => page.locator("header ~ div:last-child");
 
 export async function send(page, text) {
   await page.locator("textarea").fill(text);
