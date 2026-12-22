@@ -79,7 +79,7 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 type WorkerCall = DistributiveOmit<Exclude<WorkerRequest, { type: "interrupt" | "configure" }>, "id">;
 
-/** What every job takes: an owner whose abort interrupts it, and optional status. */
+/** What every job takes: an owner whose abort interrupts it and rejects with the signal's reason, and optional status. */
 export interface Run {
   signal: AbortSignal;
   /** Download/compile status: transient, never content. */
@@ -89,13 +89,15 @@ export interface Run {
 
 /**
  * One round trip: mint an id, filter the shared channel down to this job's
- * replies, settle on the terminal message. `text` collects streamed tokens and
- * `data` a result; each verb below reads the one its job answers with.
+ * replies, settle on the terminal message or on abort, whichever comes first.
+ * `text` collects streamed tokens and `data` a result; each verb below reads the
+ * one its job answers with.
  */
 function request(
   message: WorkerCall,
   { signal, onProgress, onStats, onToken }: Run & { onToken?(delta: string): void }
 ): Promise<{ text: string; data: unknown }> {
+  if (signal.aborted) return Promise.reject(signal.reason);
   const id = crypto.randomUUID();
   // Reassigned if the worker restarts while this request waits in its queue.
   let worker = getWorker();
@@ -106,6 +108,8 @@ function request(
     const onMessage = (event: MessageEvent<WorkerResponse>) => {
       const msg = event.data;
       if (msg.id !== id) return;
+      const ended = msg.type === "done" || msg.type === "result" || msg.type === "error";
+      if (signal.aborted && !ended) return;
 
       switch (msg.type) {
         case "progress":
@@ -120,12 +124,12 @@ function request(
           break;
         case "done":
           cleanup();
-          reportHealth(message);
+          if (!signal.aborted) reportHealth(message);
           resolve({ text, data: undefined });
           break;
         case "result":
           cleanup();
-          reportHealth(message);
+          if (!signal.aborted) reportHealth(message);
           resolve({ text, data: msg.data });
           break;
         case "error":
@@ -139,10 +143,14 @@ function request(
       }
     };
 
-    // An interrupted generation still ends in `done`, so aborting settles this
-    // promise normally rather than rejecting.
+    // The worker answers an interrupt only once its current step ends, and a cold
+    // load is one step that takes minutes, so the caller settles here. The message
+    // listener stays: if the stopped job goes on to break the worker, the jobs
+    // queued behind it still need a fresh one.
     const onAbort = () => {
       worker.postMessage({ type: "interrupt", id } satisfies WorkerRequest);
+      pending.delete(id);
+      reject(signal.reason);
     };
 
     const cleanup = () => {
@@ -157,10 +165,6 @@ function request(
       worker.addEventListener("message", onMessage);
       signal.addEventListener("abort", onAbort);
       worker.postMessage({ ...message, id } as WorkerRequest);
-      // A signal can already be aborted by the time we post — the `abort` event
-      // fired before there was a listener, so nothing would ever interrupt this
-      // job. Post the request first so the worker knows the id, then cancel it.
-      if (signal.aborted) onAbort();
     };
 
     const resend = () => {
@@ -173,7 +177,7 @@ function request(
   });
 }
 
-/** Streams a chat reply token by token. Aborting stops generation and resolves. */
+/** Streams a chat reply token by token. */
 export async function generate(spec: LoadSpec, messages: ChatTurn[], o: Run & { onToken(delta: string): void }): Promise<void> {
   await request({ type: "generate", spec, messages }, o);
 }

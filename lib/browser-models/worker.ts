@@ -249,8 +249,8 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
   const { id, spec, messages } = request;
   const { InterruptableStoppingCriteria, TextStreamer } = await transformers();
 
-  // Interrupted before it ever dequeued. Still answer `done`: the client's
-  // promise settles on a terminal message, so skipping it would hang the caller.
+  // Interrupted before it ever dequeued. Still answer `done`: the client listens
+  // until a job's terminal message.
   if (interruptedIds.delete(id)) {
     post({ type: "done", id });
     return;
@@ -266,6 +266,11 @@ async function generate(request: Extract<WorkerRequest, { type: "generate" }>) {
     const loadStart = performance.now();
     const model = (await load(spec, id)) as unknown as TextGenerationPipeline;
     const loadMs = performance.now() - loadStart;
+    // Stopping criteria run after a step, so an already stopped reply would still cost its prompt and a token.
+    if (stopper.interrupted) {
+      post({ type: "done", id });
+      return;
+    }
 
     // Fill a missing chat template so apply_chat_template() (invoked when the
     // pipeline is called with a messages array) doesn't throw on base models.
