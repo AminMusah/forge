@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { importApp } from "../harness.mjs";
+import { pretendWebGPU } from "../layout.mjs";
 import { playgroundChat } from "../playground.mjs";
 
 export const id = "models.persisted-catalog";
@@ -29,16 +30,6 @@ const OPENED_HUB_MODEL = {
   runtime: "browser",
   dtype: "q4",
 };
-
-/** The landing cards say "Needs WebGPU" without an adapter, and CI has none; the card text is what this check reads. */
-function stubWebGPU() {
-  if ("gpu" in navigator) return;
-  const adapter = { features: new Set(), limits: {}, info: {}, requestDevice: () => new Promise(() => {}) };
-  Object.defineProperty(Navigator.prototype, "gpu", {
-    configurable: true,
-    get: () => ({ requestAdapter: async () => adapter, getPreferredCanvasFormat: () => "bgra8unorm" }),
-  });
-}
 
 function galleryCard(page, name) {
   return page
@@ -78,7 +69,7 @@ export async function run({ page, context, evidence }) {
   const stale = { ...curated, description: "Segments images (an old copy)", dtype: "fp32", downloadBytes: 1, order: 99 };
   assert.notEqual(stale.dtype, curated.dtype, "the stale copy's dtype differs from the curated one");
 
-  await context.addInitScript(stubWebGPU);
+  await pretendWebGPU(context);
   await context.addInitScript(recordClipboard);
   await page.goto("/");
   await page.evaluate(
