@@ -17,7 +17,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+/** `benchmark`: this server has results to show. Without them the page only says so, which is no use in the menu. */
+export function AppSidebar({ benchmark, ...props }: React.ComponentProps<typeof Sidebar> & { benchmark: boolean }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
 
@@ -53,7 +54,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain />
+        <NavMain benchmark={benchmark} />
         <NavRecents />
       </SidebarContent>
       <SidebarFooter>

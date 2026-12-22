@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Raleway } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
-import { runStoreAttributes } from "@/lib/benchmark/store";
+import { leaderboardUrl, runStoreAttributes } from "@/lib/benchmark/store";
 import { RunSharingNotice } from "@/components/benchmark/run-sharing-notice";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { ModalProvider } from "@/components/modals/modal-provider";
@@ -73,7 +73,7 @@ export default function RootLayout({
           <TooltipProvider>
             <SidebarProvider>
               <ModalProvider />
-              <AppSidebar />
+              <AppSidebar benchmark={leaderboardUrl() !== null} />
               <div className="h-svh overflow-hidden lg:p-2 pl-0 w-full">
                 <div className="lg:border lg:rounded-lg overflow-hidden flex flex-col items-center justify-start bg-background h-full w-full">
                   <header className="w-full flex items-center gap-2 border-b px-4 h-10 shrink-0">

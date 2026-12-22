@@ -8,6 +8,8 @@ import { closeBenchmarkOffer } from "@/hooks/use-benchmark-offer-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { useModelPerfStore } from "@/hooks/use-model-perf-store";
 import { useRunSharing } from "@/hooks/use-run-sharing-store";
+import { duration, rate } from "@/lib/benchmark/format";
+import { gpuName } from "@/lib/benchmark/gpu-group";
 import { BenchmarkInterrupted, runBenchmark, type BenchmarkResult, type Interruption, type Step } from "@/lib/benchmark/standard-run";
 import { estimateMs, workloadFor, type StandardWork } from "@/lib/benchmark/workloads";
 import { webgpuAdapter, type GpuAdapter } from "@/lib/browser-models";
@@ -188,14 +190,7 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
   );
 }
 
-const duration = (ms: number) => (ms < 1_000 ? `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms` : `${(ms / 1_000).toFixed(1)} s`);
-const speed = (perSecond: number | null) => (perSecond === null ? "Not measured" : `${perSecond < 10 ? perSecond.toFixed(1) : Math.round(perSecond)} tokens per second`);
-
-function deviceName(device: BenchmarkResult["device"], gpu: GpuAdapter | null): string {
-  if (device === "wasm") return "the CPU, because WebGPU couldn't run this model";
-  const name = [gpu?.vendor, gpu?.architecture].filter(Boolean).join(" ");
-  return name ? `${name} GPUs` : "GPUs your browser doesn't name";
-}
+const speed = (perSecond: number | null) => (perSecond === null ? "Not measured" : `${rate(perSecond)} tokens per second`);
 
 function Result({ result: { measured, device, shared }, gpu, work }: { result: BenchmarkResult; gpu: GpuAdapter | null; work: StandardWork }) {
   const rows =
@@ -220,7 +215,7 @@ function Result({ result: { measured, device, shared }, gpu, work }: { result: B
           </React.Fragment>
         ))}
         <dt className="text-muted-foreground">Device group</dt>
-        <dd className="text-right font-medium">{deviceName(device, gpu)}</dd>
+        <dd className="text-right font-medium">{device === "wasm" ? "the CPU, because WebGPU couldn't run this model" : gpuName(gpu)}</dd>
       </dl>
       <p role="status" className="text-muted-foreground">
         <React.Suspense fallback="Sharing the result…">

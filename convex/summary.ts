@@ -1,6 +1,8 @@
 import type { Infer, ObjectType } from "convex/values";
 
 import { countsAgainstModel } from "@/lib/benchmark/failures";
+import { gpuGroup } from "@/lib/benchmark/gpu-group";
+import { ENOUGH_LOADS, ENOUGH_RUNS } from "@/lib/benchmark/ranking";
 import type { RunRecord } from "@/lib/browser-models/run-record";
 
 import type { tallyFields, Workload } from "./schema";
@@ -80,11 +82,6 @@ export function mergeTallies(a: Tally, b: Tally): Tally {
 
 export const volumeOf = (tally: Tally) => tally.loads + tally.runs;
 
-/** "intel/gen-12lp". A name the browser withheld is "?", and no adapter at all is "none". */
-export function gpuGroup(gpu: RunRecord["gpu"]): string {
-  return gpu ? `${gpu.vendor ?? "?"}/${gpu.architecture ?? "?"}` : "none";
-}
-
 /** What a record is summed with. `device` keeps a model's CPU speed out of its speed on the GPU. */
 export function groupOf(record: RunRecord) {
   const { modelId, task, dtype, device, gpu, engine, os, transformers, origin } = record;
@@ -98,10 +95,6 @@ export const dtypeKey = (dtype: RunRecord["dtype"]) =>
 export function groupKey(group: ReturnType<typeof groupOf>): string {
   return JSON.stringify([group.modelId, group.task, dtypeKey(group.dtype), group.device, group.gpuGroup, group.engine, group.os, group.transformers, group.workload]);
 }
-
-/** Below these counts a number says more about one person's machine than about the model, so readers get null. */
-const ENOUGH_RUNS = 5;
-const ENOUGH_LOADS = 20;
 
 const whenEnough = (sketch: Sketch) => (countOf(sketch) >= ENOUGH_RUNS ? medianOf(sketch) : null);
 

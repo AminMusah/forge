@@ -129,6 +129,10 @@ function engineOf(browser: Browser): RunRecord["engine"] {
 
 const slugOrNull = (name: string) => slug.safeParse(name).data ?? null;
 
+/** An adapter as a record names it. */
+export const recordedGpu = (gpu: GpuAdapter | null): RunRecord["gpu"] =>
+  gpu && { vendor: slugOrNull(gpu.vendor), architecture: slugOrNull(gpu.architecture) };
+
 /** The record names the device and the dtype once, for every outcome. */
 function worked({ load, device, dtype, ...work }: RunStats): Extract<RunRecord["outcome"], { result: "worked" }> {
   return { result: "worked", load, work };
@@ -152,7 +156,7 @@ export function runRecord(
     task: spec.task,
     dtype: spec.dtype,
     device: spec.device,
-    gpu: gpu && { vendor: slugOrNull(gpu.vendor), architecture: slugOrNull(gpu.architecture) },
+    gpu: recordedGpu(gpu),
     engine: engineOf(browser),
     os: osOf(browser),
     origin,

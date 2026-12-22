@@ -1,13 +1,36 @@
 import { v } from "convex/values";
 
+import { gpuGroup, gpuOf, type Gpu } from "@/lib/benchmark/gpu-group";
 import type { RunRecord } from "@/lib/browser-models/run-record";
 
 import { query } from "./_generated/server";
 import { oneOf, type Workload } from "./schema";
-import { dtypeKey, gpuGroup, mergeTallies, published, publishedSpeeds, type Tally } from "./summary";
+import { dtypeKey, mergeTallies, published, publishedSpeeds, type Tally } from "./summary";
 
 /** At most this many summaries per read. Convex stops a query at 16 MiB, and a summary is at most about 40 KB. */
 const MAX_SUMMARIES = 300;
+/** At most this many GPU groups per task, one index read and one summary each. */
+const MAX_GROUPS = 200;
+
+/** The GPU groups with anything measured for a task. `complete` is false when there are more. */
+export const groups = query({
+  args: { task: oneOf<RunRecord["task"]>() },
+  handler: async (ctx, { task }) => {
+    const found: Gpu[] = [];
+    let last = "";
+    // Convex has no distinct, so each read starts past the last group and stops at the first summary after it.
+    while (found.length < MAX_GROUPS) {
+      const summary = await ctx.db
+        .query("summaries")
+        .withIndex("by_group", (q) => q.eq("task", task).gt("gpuGroup", last))
+        .first();
+      if (!summary) return { complete: true, groups: found };
+      found.push(gpuOf(summary.gpuGroup));
+      last = summary.gpuGroup;
+    }
+    return { complete: false, groups: found };
+  },
+});
 
 /**
  * Every model measured for a task on one GPU group, with its browsers and

@@ -84,6 +84,13 @@ the model is public and names only the model. The store keeps the time each reco
 any request, the server's host sees the IP address it came from. Forge doesn't store that address or
 pass it on.
 
+The **Benchmark** page compares the models of one task on one GPU group, starting with yours. Only
+benchmarks people start are ranked, and only with at least five of them for a model. Models whose
+speeds are within 25% of each other share a range of places, because repeats on one laptop differ by
+up to that much. The page reads the results straight from the store, so opening it connects your
+browser to Convex, and it asks Hugging Face for the download size of the models on screen. Without
+`NEXT_PUBLIC_CONVEX_URL` the page says there is nothing to compare, and the sidebar leaves it out.
+
 To turn sharing off, choose **Turn off** in the notice, or switch off **Share benchmark results**
 under Providers. It takes effect at once, in every open tab, for models that are already running too.
 A browser that sends Global Privacy Control counts as turned off. Your choice is kept in the

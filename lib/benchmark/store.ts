@@ -14,5 +14,8 @@ export function runStore() {
   return data ? { url: data.NEXT_PUBLIC_CONVEX_URL, secret: data.BENCHMARK_WRITE_SECRET } : null;
 }
 
+/** Where a page reads the leaderboard, or null without a store. Reading needs no secret. */
+export const leaderboardUrl = (): string | null => storeConfig.pick({ NEXT_PUBLIC_CONVEX_URL: true }).safeParse(process.env).data?.NEXT_PUBLIC_CONVEX_URL ?? null;
+
 /** Spread on <html> by app/layout.tsx, so a page of a Forge without a store never asks about one. */
 export const runStoreAttributes = () => (runStore() ? { [RUN_STORE_ATTRIBUTE]: "" } : {});
