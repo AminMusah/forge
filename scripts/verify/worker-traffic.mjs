@@ -17,7 +17,7 @@ function record() {
           job.text += data.delta;
           job.texts++;
         }
-        if (data.type === "stats") job.stats = data.stats ?? data;
+        if (data.type === "stats") job.stats = data.stats;
         if (data.type === "error") job.error = data.detail;
         if (/^(done|result|error)$/.test(data.type)) job.endedAt = at;
       });
