@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { HelpCircle } from "reicon-react";
 
 import { DownloadSize } from "@/components/benchmark/download-size";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { useOwnBenchmark } from "@/hooks/use-own-benchmark-store";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { duration, rate } from "@/lib/benchmark/format";
@@ -223,7 +225,10 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
         <thead className="border-b text-xs text-muted-foreground">
           <tr className="align-bottom">
             <th scope="col" className="w-20 pr-2 pb-stack-xs font-medium">
-              Rank
+              <span className="inline-flex h-4 items-center gap-1">
+                Rank
+                <Legend task={task} isChat={isChat} ranking={ranking} complete={board.complete} />
+              </span>
             </th>
             <th scope="col" className="pr-4 pb-stack-xs font-medium">
               Model
@@ -254,42 +259,49 @@ export function LeaderboardTable({ board, task, gpu }: { board: Board; task: HfT
           ))}
         </tbody>
       </table>
-      <Legend task={task} isChat={isChat} ranking={ranking} complete={board.complete} />
     </div>
   );
 }
 
+/** What the columns mean. A button and not a tooltip, so that touch and the keyboard open it too. */
 function Legend({ task, isChat, ranking, complete }: { task: HfTask; isChat: boolean; ranking: ReturnType<typeof rankModels>; complete: boolean }) {
   const { transformers, workload, outdated } = ranking;
+  const entries: [string, string][] = [
+    workloadFor(task)
+      ? [
+          "Rank",
+          `Comes only from "Benchmark on my device", which gives every model the same input. It takes ${ENOUGH_TO_RANK} benchmarks, and each browser can share one a day per model. A range like 1–3 means too close to call: the speeds are within 25%, and repeats on one laptop differ by up to that much.`,
+        ]
+      : ["Rank", "No one input works for every model of this task, so it has no benchmark and nothing here is ranked."],
+    ...(isChat ? ([["Writes, Reads, First token", "The speed of the reply, which the rank goes by, the speed through the prompt, and the wait before the reply starts."]] as [string, string][]) : []),
+    ["Real use", "The middle speed when people just use the model. It never changes the rank. The first use after a load is always slow, so its speed is left out."],
+    ["Works", `How often the model loads, or how often it works once used if that is worse. It takes ${ENOUGH_LOADS} loads or tries to show. Low reliability means it isn't shown to work at least 80% of the time, so it is listed last without a rank.`],
+    ["Yours", "Your last benchmark of the model, kept in this browser only."],
+    ["Small numbers", "How many results are behind a value. Several can come from one computer, so treat a low count as a hint."],
+  ];
+  const source = [
+    `Every number is from transformers.js ${transformers}${workload ? ` and the ${workload} benchmark` : ""}.`,
+    outdated > 0 && `${outdated === 1 ? "One result from older versions is" : `${outdated} results from older versions are`} left out.`,
+    !complete && "This group has more results than fit here, so the least measured are left out.",
+  ];
+
   return (
-    <section aria-labelledby="how-to-read" className="flex max-w-3xl flex-col gap-stack-xs text-sm text-muted-foreground">
-      <h2 id="how-to-read" className="font-medium text-foreground">
-        How to read this
-      </h2>
-      {isChat && <p>Writes is the speed of the reply, and what the rank goes by. Reads is the speed through your prompt. First token is the wait before the reply starts.</p>}
-      {workloadFor(task) ? (
-        <p>
-          Ranks come only from Benchmark on my device, which gives every model the same input. A model needs{" "}
-          {ENOUGH_TO_RANK} benchmarks to get one, and each browser can share one a day per model. Using a model never changes
-          its rank: that counts as real use, the middle speed on whatever each model was given. Real use leaves out the
-          first use after a model loads, which is always slow. Yours is
-          your last benchmark of that model, kept in this browser only.
-        </p>
-      ) : (
-        <p>No one input works for every model of this task, so it has no benchmark and nothing here is ranked.</p>
-      )}
-      <p>A rank like 1–3 means too close to call: speeds within 25% of each other aren&apos;t put in order, because repeats on one laptop differed by up to that much.</p>
-      <p>The small numbers count benchmarks, uses or loads. Several can come from the same computer, so treat a low count as a hint.</p>
-      <p>
-        Works is the share of loads that succeeded, or of tries (uses and benchmarks) when those fail more often. It takes{" "}
-        {ENOUGH_LOADS} loads or tries to show. Low reliability means the counts don&apos;t yet show that the model works at least 80% of the time. Those models are listed last,
-        without a rank.
-      </p>
-      <p>
-        Every number is from transformers.js {transformers}
-        {workload && ` and the ${workload} benchmark`}.{outdated > 0 && ` ${outdated === 1 ? "One result" : `${outdated} results`} from older versions ${outdated === 1 ? "is" : "are"} left out.`}
-        {!complete && " This group has more results than fit here, so the least measured are left out."}
-      </p>
-    </section>
+    <Popover>
+      <PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label="How to read this" />}>
+        <HelpCircle className="size-4" />
+      </PopoverTrigger>
+      <PopoverContent>
+        <PopoverTitle>How to read this</PopoverTitle>
+        <dl className="flex flex-col gap-stack-xs pt-stack-xs text-xs">
+          {entries.map(([term, meaning]) => (
+            <div key={term}>
+              <dt className="font-medium">{term}</dt>
+              <dd className="text-muted-foreground">{meaning}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="pt-stack-xs text-xs text-muted-foreground">{source.filter(Boolean).join(" ")}</p>
+      </PopoverContent>
+    </Popover>
   );
 }

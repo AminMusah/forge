@@ -138,12 +138,21 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     assert.equal(await table.getByText("Yours:").count(), 1, "a result from another transformers.js is shown as comparable");
     await rowOf("org/near-tie").getByText("size unknown").waitFor();
     assert.ok(await table.getByRole("columnheader", { name: "Real use typical, not ranked" }).isVisible(), "real-use speed looks ranked");
+    const help = page.getByRole("button", { name: "How to read this" });
+    const helpText = page.getByRole("dialog", { name: "How to read this" });
+    assert.equal(await helpText.count(), 0);
+    await help.focus();
+    await page.keyboard.press("Enter");
+    await helpText.waitFor();
     const words = await page.locator("body").innerText();
-    assert.match(words, /speeds within 25% of each other aren't put in order/);
+    assert.match(words, /the speeds are within 25%/);
     assert.match(words, /transformers\.js 4\.2\.0 and the chat-v1 benchmark\. One result from older versions is left out\./);
-    assert.match(words, /needs 2 benchmarks to get one/);
-    assert.match(words, /Using a model never changes its rank/);
+    assert.match(words, /takes 2 benchmarks, and each browser/);
+    assert.match(words, /never changes the rank/);
     assert.ok(!/\d+ (people|users|visitors|devices)/.test(words), "a count of runs is called something else");
+    await page.keyboard.press("Escape");
+    await helpText.waitFor({ state: "detached" });
+    assert.ok(await help.evaluate((el) => el === document.activeElement), "closing the help loses the keyboard's place");
 
     await store.write(standardChat("org/one-benchmark", 200, 1));
     await until(async () => (await rows())[0], ["1", "org/one-benchmark", "203 2 benchmarks"], "a second benchmark didn't show without a reload");
@@ -187,6 +196,14 @@ export async function run({ page, context, baseURL, evidence, stub }) {
         assert.deepEqual(await sidewaysScroll(), [], `${view}: something scrolls sideways`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, `${view}: the document scrolls behind the page`);
         await evidence.screenshot(`table-${view}-${theme}`);
+        await help.click();
+        await helpText.waitFor();
+        await page.waitForTimeout(300);
+        const box = await helpText.boundingBox();
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height, `${view}: the help runs off the screen`);
+        await evidence.screenshot(`help-${view}-${theme}`);
+        await page.keyboard.press("Escape");
+        await helpText.waitFor({ state: "detached" });
       }
     }
     assert.ok(await table.getByText("Real use, typical, not ranked").first().isVisible(), "a phone leaves values out");
