@@ -92,7 +92,7 @@ export async function run({ page, context, stub, evidence }) {
 
   const spacings = await spacingOn(page, evidence, views);
   // Judged before the benchmark, which the commit this guards against doesn't have.
-  assertOnScale(spacings);
+  assertOnScale(evidence, spacings);
 
   const store = await liveStore(context, STORE_URL);
   await store.write(RECORDS);
@@ -108,11 +108,7 @@ export async function run({ page, context, stub, evidence }) {
     server.stop();
   }
 
-  const groups = groupSpacing(spacings);
-  const values = Object.groupBy(groups, (g) => g.px);
-  evidence.note("values", Object.fromEntries(Object.entries(values).map(([px, of]) => [px, { places: of.length, elements: of.reduce((n, g) => n + g.elements, 0), onScale: onScale(Number(px)) }])));
-  evidence.note("spacing", groups);
-  assertOnScale(spacings);
+  assertOnScale(evidence, spacings);
 }
 
 async function spacingOn(page, evidence, views) {
@@ -134,8 +130,14 @@ async function spacingOn(page, evidence, views) {
   return spacings;
 }
 
-function assertOnScale(spacings) {
-  const offScale = groupSpacing(spacings).filter((g) => !onScale(g.px));
+function assertOnScale(evidence, spacings) {
+  const groups = groupSpacing(spacings);
+  const values = Object.groupBy(groups, (g) => g.px);
+  evidence.note("values", Object.fromEntries(Object.entries(values).map(([px, of]) => [px, { places: of.length, elements: of.reduce((n, g) => n + g.elements, 0), onScale: onScale(Number(px)) }])));
+  const offScale = groups.filter((g) => !onScale(g.px));
+  evidence.note("offScale", offScale);
+  evidence.note("spacing", groups);
+
   const lines = offScale.map((g) => `${g.at} ${g.utility} = ${g.px}px (${g.properties.join(", ")}) on ${g.elements} <${g.element}> in ${g.views.join(", ")}; first: ${g.example}`);
   assert.equal(offScale.length, 0, `${offScale.length} places set vertical spacing off the scale (${SCALE.join(", ")} px):\n${lines.join("\n")}`);
 }
