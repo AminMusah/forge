@@ -108,6 +108,7 @@ export async function run({ page: home, context, evidence, stub }) {
         await dialog.getByRole("button", { name: "Start" }).waitFor();
       },
       start: () => dialog.getByRole("button", { name: "Start" }).click(),
+      says: async (text, why) => assert.ok(await dialog.getByText(text).waitFor({ timeout: 5_000 }).then(() => true, () => false), `${why}; the dialog says: ${await dialog.innerText()}`),
       settled: () => dialog.getByRole("button", { name: "Done" }).waitFor({ timeout: 60_000 }),
     };
   };
@@ -148,7 +149,7 @@ export async function run({ page: home, context, evidence, stub }) {
     await first.dialog.getByRole("button", { name: "Start" }).focus();
     await first.tab.keyboard.press("Enter");
     await first.settled();
-    await first.dialog.getByText("Shared with the community benchmark.").waitFor();
+    await first.says("Shared with the community benchmark.", "a benchmark nothing disturbed wasn't shared");
   });
   const jobs = (await first.jobs()).slice(1);
   assert.deepEqual(jobs.map((job) => job.type), ["preload", ...Array(6).fill("run")], "a playground benchmark is a load, a warm-up and five runs");
@@ -179,6 +180,11 @@ export async function run({ page: home, context, evidence, stub }) {
   const cancelled = await sentBy(first.tab, async () => {
     await midRun(first);
     await evidence.screenshot("running", first.tab);
+    const moving = await first.tab.evaluate(() => ({
+      animations: document.getAnimations().filter((a) => a.playState === "running").map((a) => a.animationName ?? a.transitionProperty ?? "script"),
+      canvases: document.querySelectorAll("[role=dialog] canvas").length,
+    }));
+    assert.deepEqual(moving, { animations: [], canvases: 0 }, "the page animates on the GPU it is measuring");
     await first.dialog.getByRole("button", { name: "Cancel" }).click();
     await first.dialog.waitFor({ state: "detached" });
     const count = (await first.jobs()).length;
@@ -192,7 +198,7 @@ export async function run({ page: home, context, evidence, stub }) {
     await first.tab.evaluate(() => window.__setHidden(true));
     await first.tab.evaluate(() => window.__setHidden(false));
     await first.settled();
-    await first.dialog.getByText(/went to the background/).waitFor();
+    await first.says(/went to the background/, "it kept the numbers of a tab in the background");
     await first.dialog.getByRole("button", { name: "Close" }).first().click();
   });
   assert.deepEqual(hidden, [], "a benchmark the browser slowed down sent a record");
@@ -202,7 +208,7 @@ export async function run({ page: home, context, evidence, stub }) {
     const { error } = await first.use();
     assert.equal(error, undefined, "the person's own run failed because of the benchmark");
     await first.settled();
-    await first.dialog.getByText(/Another model job started/).waitFor();
+    await first.says(/Another model job started/, "it kept numbers another job disturbed");
   });
   assert.deepEqual(interrupted.map((r) => r.origin), [{ kind: "use" }], "a run the person started must be the only record of an interrupted benchmark");
   await first.tab.close();
@@ -254,10 +260,10 @@ export async function run({ page: home, context, evidence, stub }) {
     const visitor = await visit(CHANNEL_MODEL, options);
     const records = await sentBy(visitor.tab, async () => {
       await visitor.openFromMenu();
-      await visitor.dialog.getByText("The result is not shared. It stays on this device.").waitFor();
+      await visitor.says("The result is not shared. It stays on this device.", `although ${why}`);
       await visitor.start();
       await visitor.settled();
-      await visitor.dialog.getByText(says).waitFor();
+      await visitor.says(says, `although ${why}`);
       assert.match(await visitor.dialog.innerText(), /One run\s+[\d.]+ m?s/, `${why}: no result`);
     });
     assert.deepEqual(records, [], `a record left although ${why}`);

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { ThinkingOrb } from "thinking-orbs";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -154,6 +153,10 @@ function Plan({ model, work }: { model: Model; work: StandardWork }) {
   );
 }
 
+/**
+ * Nothing in here may move. The page is drawn by the GPU being measured, and one
+ * small animation over the blurred page cut the measured speed by half.
+ */
 function Progress({ step, detail, work }: { step: Step; detail: string | null; work: StandardWork }) {
   const total = 1 + work.warmUps + work.measured;
   const done = step.kind === "load" ? 0 : step.kind === "warm-up" ? step.run : work.warmUps + step.run;
@@ -162,7 +165,6 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <ThinkingOrb state="working" size={20} aria-hidden />
         <p role="status" ref={takeFocus} tabIndex={-1} className="font-medium outline-none">
           {label}
         </p>
@@ -178,7 +180,7 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
         aria-valuenow={done}
         className="h-1.5 overflow-hidden rounded-full bg-muted"
       >
-        <div className="h-full origin-left bg-primary transition-transform duration-300 ease-out" style={{ transform: `scaleX(${done / total})` }} />
+        <div className="h-full origin-left bg-primary" style={{ transform: `scaleX(${done / total})` }} />
       </div>
       {/* Not announced: a download reports every percent. */}
       <p className="text-muted-foreground">{(step.kind === "load" && detail) || "Keep this tab in front. Cancel records nothing."}</p>
