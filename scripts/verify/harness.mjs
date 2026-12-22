@@ -21,13 +21,19 @@ export const LEDGER_PATH = path.join(import.meta.dirname, "proofs.json");
 export const SKILL_PATH = path.join(ROOT, ".claude", "skills", "verify-forge", "SKILL.md");
 const NEXT_BIN = path.join(ROOT, "node_modules", "next", "dist", "bin", "next");
 
-export const FIRST_PORT = 3100;
-const LAST_PORT = 3199;
+/** Two agents verifying on one machine each take a range; everything they launch inherits the variable. */
+export const FIRST_PORT = Number(process.env.FORGE_VERIFY_FIRST_PORT ?? 3100);
+const LAST_PORT = FIRST_PORT + 99;
 export const MODES = ["hosted", "local"];
 export const LAYERS = ["ci", "gpu", "catalog"];
 /** Catalog checks run in Node against the Hub, with no server or browser. */
 export const NODE_MODE = "node";
 export const HOSTED_HOST = "forge.test";
+/** A public address to the app (TEST-NET-3, never routed on the internet), and the cloud
+ *  metadata address. The hosted server's connections to both land on loopback, so a check can
+ *  play a public endpoint, and see a request that should never have been made. */
+export const PUBLIC_ADDRESS = "203.0.113.10";
+export const METADATA_ADDRESS = "169.254.169.254";
 
 // A worktree nested inside this checkout makes Next infer the OUTER checkout as
 // the workspace root (two lockfiles), so an old commit could build against this
@@ -253,12 +259,14 @@ export async function launchServer(mode, { port } = {}) {
   }
   const log = serverLog(mode);
   const out = fs.openSync(log, "w");
-  const child = spawn(process.execPath, [NEXT_BIN, mode === "hosted" ? "start" : "dev", "-p", String(port)], {
+  const hosted = mode === "hosted";
+  const preload = hosted ? ["--import", pathToFileURL(path.join(import.meta.dirname, "reroute.mjs")).href] : [];
+  const child = spawn(process.execPath, [...preload, NEXT_BIN, hosted ? "start" : "dev", "-p", String(port)], {
     cwd: ROOT,
     detached: true,
     stdio: ["ignore", out, out],
     windowsHide: true,
-    env: serverEnv(),
+    env: { ...serverEnv(), ...(hosted && { FORGE_VERIFY_REROUTE: `${PUBLIC_ADDRESS},${METADATA_ADDRESS}` }) },
   });
   child.unref();
   fs.closeSync(out);
