@@ -69,6 +69,7 @@ export async function run({ page: home, context, evidence, stub, console: consol
     return { status: answer.status, contentType: "application/json", body: await answer.text() };
   };
   let answerWith = toStore;
+  let hangUp;
   await stub(/\/api\/runs$/, async (route) => {
     sent.push(route.request().postData());
     const answer = await answerWith(route.request());
@@ -129,8 +130,8 @@ export async function run({ page: home, context, evidence, stub, console: consol
     assert.ok(record, "a finished run sent nothing");
     assert.deepEqual(more, [], "one run sent several records");
     evidence.note("record", record);
-    assert.deepEqual(runRecordSchema.parse(record), record);
     assert.deepEqual(keysOf(record).sort(), expectedKeys(record).toSorted());
+    assert.deepEqual(runRecordSchema.parse(record), record);
     assert.deepEqual([record.modelId, record.device, record.origin, record.outcome.work.kind], [CHANNEL_MODEL.id, "wasm", { kind: "use" }, "inference"]);
     const { runs } = await backend.stored();
     assert.deepEqual(runs.map((run) => run.record), [record], "the store holds something other than what the page sent");
@@ -204,8 +205,8 @@ export async function run({ page: home, context, evidence, stub, console: consol
     const quietFrom = consoleEntries.length;
     const unlucky = await visit({ answer: "on" });
     worked(await unlucky.segment(), "warming up");
-    let hangUp;
-    answerWith = () => new Promise((resolve) => (hangUp = resolve));
+    const hanging = new Promise((resolve) => (hangUp = resolve));
+    answerWith = () => hanging;
     const whileHanging = await sentBy(unlucky.tab, async () => {
       for (const label of ["first", "second", "third"]) worked(await unlucky.segment(), `${label} run while the store hangs`);
     });
@@ -229,6 +230,7 @@ export async function run({ page: home, context, evidence, stub, console: consol
     }
     evidence.note("records sent", sent.length);
   } finally {
+    hangUp?.("dropped");
     store.stop();
     backend.close();
   }
