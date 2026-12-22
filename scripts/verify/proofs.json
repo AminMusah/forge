@@ -221,6 +221,62 @@
       }
     ]
   },
+  "perf.code-block-renders": {
+    "module": "sha256:bd3727fbae3dc511d7f1cb4f109f63b3495acb364d75c33cb40961cdf174695a",
+    "proofs": [
+      {
+        "guard": "6401e46005376ccbd643dbf44b8da3e3011e1843",
+        "parent": "2abcc8d208631351bd5661afd179482ac125edff",
+        "redOnParent": true,
+        "failure": "the finished code block was thrown away and rebuilt 200 times while the reply rendered 573 times",
+        "greenOnHead": true,
+        "head": "772fd282f3f3d623ff9edc0ce8615c18da5d3aad+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.search-requests": {
+    "module": "sha256:7a76ef2822106add1fd62c884aea5dd240447536026ba7c3bd529937568bb0e2",
+    "proofs": [
+      {
+        "guard": "1ad7c4bd3e4c928e257dd8cf568fc9c205cd90e3",
+        "parent": "f154210ac340e8a5dc4878b5c0154f062608eaf2",
+        "redOnParent": true,
+        "failure": "typing re-read the whole model cache 1 time(s)",
+        "greenOnHead": true,
+        "head": "2a52697cfbf6044475d4325ba041ff9364e3e231+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.sidebar-renders": {
+    "module": "sha256:d584bd96507d832b81c0f11dc1f41e1b214ffc368228a7867f7a2c5fe470b7bd",
+    "proofs": [
+      {
+        "guard": "82a1469fbca6867539cbf5d3af11bef929ea5f01",
+        "parent": "a6ae352286a76c103482b879f41b14aae9e9deb4",
+        "redOnParent": true,
+        "failure": "the sidebar's recent chats rendered 201 times while the reply rendered 587 times; the budget is 3",
+        "greenOnHead": true,
+        "head": "2a52697cfbf6044475d4325ba041ff9364e3e231+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
+  "perf.size-lookups": {
+    "module": "sha256:29d3bb0c5c423ecb2d56e944093a29fa57afc4423fdc95b5856c76e4846e1b71",
+    "proofs": [
+      {
+        "guard": "1ad7c4bd3e4c928e257dd8cf568fc9c205cd90e3",
+        "parent": "f154210ac340e8a5dc4878b5c0154f062608eaf2",
+        "redOnParent": true,
+        "failure": "sizes were looked up for 20 models with 5 rows on screen",
+        "greenOnHead": true,
+        "head": "772fd282f3f3d623ff9edc0ce8615c18da5d3aad+dirty",
+        "at": "2026-12-22"
+      }
+    ]
+  },
   "tasks.outputs-match-contract": {
     "module": "sha256:9222aeab06aa2f7147e06836b380ffa5423f999afd21267dc310d7b09b34ea3d",
     "proofs": [
