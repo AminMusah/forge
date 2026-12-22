@@ -37,7 +37,7 @@
       }
     ],
     "sources": {
-      "lib/browser-models/worker.ts": "sha256:1d16bdd48a5e8b87c57594276652175fb574ad2f1f715522ed9690db9fdf3a80",
+      "lib/browser-models/worker.ts": "sha256:e71b81cdd878f9cd56efba7d8ac37733dc13667d22dee4008b7c43a1c4b8a4c4",
       "lib/tasks.ts": "sha256:0e69411e62e71460810557aae53490859cc8ba2eab3eda33297865f910fe843b"
     }
   },
@@ -47,10 +47,11 @@
   },
   "checks": [
     "chat.stop-settles",
+    "chat.stop-while-loading",
     "models.broken-is-quarantined",
     "tasks.outputs-match-contract",
     "worker.recovers"
   ],
-  "head": "56729e56cae0c9ac9d1786353042ed62ed6813fa",
+  "head": "ff3368db6b9ac4859c3adbdb3a8225982c3ae32a",
   "at": "2026-12-22"
 }
