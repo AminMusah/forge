@@ -1,5 +1,5 @@
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 
 /**
  * Whether a user-supplied base URL may be fetched BY THIS SERVER.
@@ -20,35 +20,44 @@ export function isHostedDeploy(): boolean {
   return process.env.NODE_ENV === "production";
 }
 
-/** Private, loopback, link-local and other non-routable space. */
+/**
+ * Private, loopback, link-local and other non-routable space. A BlockList
+ * compares parsed addresses, because one address has many spellings and
+ * `new URL()` picks its own. It also judges an IPv4-mapped IPv6 address by the
+ * IPv4 rules.
+ */
+const NOT_PUBLIC = new BlockList();
+for (const [net, prefix] of [
+  ["0.0.0.0", 8], // "this network"
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10], // CGNAT
+  ["127.0.0.0", 8], // loopback
+  ["169.254.0.0", 16], // link-local (cloud metadata lives here)
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24], // IETF protocol assignments
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15], // benchmarking
+  ["224.0.0.0", 3], // multicast + reserved
+] as const) {
+  NOT_PUBLIC.addSubnet(net, prefix, "ipv4");
+}
+for (const [net, prefix] of [
+  ["::", 96], // unspecified, loopback, IPv4-compatible
+  ["64:ff9b::", 96], // NAT64: carries an IPv4 address
+  ["64:ff9b:1::", 48], // local-use NAT64
+  ["2002::", 16], // 6to4: carries an IPv4 address
+  ["fc00::", 7], // unique-local
+  ["fe80::", 10], // link-local
+  ["fec0::", 10], // site-local (deprecated)
+  ["ff00::", 8], // multicast
+] as const) {
+  NOT_PUBLIC.addSubnet(net, prefix, "ipv6");
+}
+
 function isPrivateAddress(ip: string): boolean {
-  const v = isIP(ip);
-  if (v === 4) {
-    const p = ip.split(".").map(Number);
-    if (p.length !== 4 || p.some((n) => Number.isNaN(n))) return true;
-    const [a, b] = p;
-    return (
-      a === 0 || // "this network"
-      a === 10 || // 10/8
-      a === 127 || // loopback
-      (a === 169 && b === 254) || // link-local (cloud metadata lives here)
-      (a === 172 && b >= 16 && b <= 31) || // 172.16/12
-      (a === 192 && b === 168) || // 192.168/16
-      (a === 100 && b >= 64 && b <= 127) || // CGNAT 100.64/10
-      a >= 224 // multicast + reserved
-    );
-  }
-  if (v === 6) {
-    const ip6 = ip.toLowerCase().replace(/^\[|\]$/g, "");
-    if (ip6 === "::1" || ip6 === "::") return true;
-    // Unique-local fc00::/7 and link-local fe80::/10.
-    if (/^f[cd]/.test(ip6) || /^fe[89ab]/.test(ip6)) return true;
-    // IPv4-mapped (::ffff:10.0.0.1) — judge the embedded v4 address.
-    const mapped = ip6.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapped) return isPrivateAddress(mapped[1]);
-    return false;
-  }
-  return true; // Not an IP literal at all — caller resolves first.
+  const version = isIP(ip);
+  if (version === 0) return true; // Not an IP literal at all — caller resolves first.
+  return NOT_PUBLIC.check(ip, version === 4 ? "ipv4" : "ipv6");
 }
 
 /** One message for every refusal — see assertFetchableBaseURL. */
