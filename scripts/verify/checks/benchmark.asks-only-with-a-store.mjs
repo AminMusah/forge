@@ -77,7 +77,7 @@ export async function run({ page, baseURL, context, evidence }) {
         await notice.waitFor();
         assert.ok(await inView(notice), `${view}: the notice is cut off`);
         assert.ok(await inView(composer), `${view}: the notice pushed the composer out of view`);
-        const [off, on] = await Promise.all(["Turn off", "Keep on"].map((name) => notice.getByRole("button", { name }).evaluate((button) => ({ className: button.className, height: button.offsetHeight }))));
+        const [off, on] = await Promise.all(["Don't share", "Keep sharing"].map((name) => notice.getByRole("button", { name }).evaluate((button) => ({ className: button.className, height: button.offsetHeight }))));
         assert.deepEqual(off, on, `${view}: one answer looks more important than the other`);
         await evidence.screenshot(`notice-${view}-${theme}`);
         await openSettings();
@@ -98,9 +98,9 @@ export async function run({ page, baseURL, context, evidence }) {
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().focus();
     const focused = () => page.evaluate(() => document.activeElement?.textContent);
     await page.keyboard.press("Tab");
-    assert.equal(await focused(), "Turn off");
+    assert.equal(await focused(), "Don't share");
     await page.keyboard.press("Tab");
-    assert.equal(await focused(), "Keep on");
+    assert.equal(await focused(), "Keep sharing");
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Enter");
     await notice.waitFor({ state: "detached" });

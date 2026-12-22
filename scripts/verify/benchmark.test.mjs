@@ -186,6 +186,7 @@ test("the leaderboard adds browsers and systems up, and keeps CPU runs, real use
   assert.deepEqual(gpu.standard.map(({ workload, runs }) => [workload, runs]), [["playground-v1", 5]]);
   near(gpu.standard[0].speed, 22);
   assert.equal(gpu.typical.runs, 5);
+  assert.ok(gpu.typical.tries >= gpu.typical.runs);
   near(gpu.typical.speed, 100);
 
   const [firefox] = (await board(t, { engine: "gecko" })).models;

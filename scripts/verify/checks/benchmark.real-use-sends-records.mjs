@@ -153,7 +153,7 @@ export async function run({ page: home, context, evidence, stub, console: consol
       result.catch(() => {});
       await held.requested(GRAPH);
       await home.reload();
-      await notice(home).getByRole("button", { name: "Turn off" }).click();
+      await notice(home).getByRole("button", { name: "Don't share" }).click();
       const heard = await notice(running.tab).waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false);
       assert.ok(heard, "turning it off in one tab doesn't reach another");
       held.release(GRAPH);

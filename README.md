@@ -93,7 +93,7 @@ up to that much. The page reads the results straight from the store, so opening 
 browser to Convex, and it asks Hugging Face for the download size of the models on screen. Without
 `NEXT_PUBLIC_CONVEX_URL` the page says there is nothing to compare, and the sidebar leaves it out.
 
-To turn sharing off, choose **Turn off** in the notice, or switch off **Share benchmark results**
+To turn sharing off, choose **Don't share** in the notice, or switch off **Share benchmark results**
 under Providers. It takes effect at once, in every open tab, for models that are already running too.
 A browser that sends Global Privacy Control counts as turned off. Your choice is kept in the
 browser's local storage, and a browser that can't keep it sends nothing.

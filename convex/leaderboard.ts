@@ -75,8 +75,8 @@ export const forGroup = query({
           device: of.device,
           transformers: of.transformers,
           ...published(all),
-          /** Median speed in real use, whatever the prompt or input. Shown as typical, never ranked. */
-          typical: use ? { runs: publishedSpeeds(use).runs, speed: publishedSpeeds(use).speed } : null,
+          /** Median speed in real use, whatever the prompt or input. Shown as typical, never ranked. `tries` has the runs without a speed too, like the first after a load. */
+          typical: use ? { tries: use.runs, runs: publishedSpeeds(use).runs, speed: publishedSpeeds(use).speed } : null,
           /** The comparable speeds, per workload version. */
           standard: [...byWorkload].flatMap(([workload, tally]) => (workload ? [{ workload, ...publishedSpeeds(tally) }] : [])),
         };

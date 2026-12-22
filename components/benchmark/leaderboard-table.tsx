@@ -55,8 +55,9 @@ function columnsFor(task: HfTask): { speed: Column; others: Column[] } {
     name: "Real use",
     note: "typical, not ranked",
     cell: ({ model: { typical } }) => {
-      if (!typical?.runs) return <Missing>No runs yet</Missing>;
-      if (!typical.speed) return <Missing>{`${typical.runs} of ${ENOUGH_RUNS} runs`}</Missing>;
+      if (!typical?.tries) return <Missing>No runs yet</Missing>;
+      // Past five runs, fewer than five had a speed, and "6 of 5 runs" would explain nothing.
+      if (!typical.speed) return <Missing>{typical.tries < ENOUGH_RUNS ? `${typical.tries} of ${ENOUGH_RUNS} runs` : `${typical.runs} of ${ENOUGH_RUNS} timed`}</Missing>;
       return <Value count={counted(typical.runs, "run")}>{show(typical.speed)}</Value>;
     },
   };
@@ -241,7 +242,8 @@ function Legend({ task, isChat, ranking, complete }: { task: HfTask; isChat: boo
       {workloadFor(task) ? (
         <p>
           Ranks come only from standard runs, which give every model the same input. A model needs {ENOUGH_RUNS}{" "}
-          runs to get one. Real use is the middle speed on whatever each model was given, so it isn&apos;t ranked.
+          runs to get one. Real use is the middle speed on whatever each model was given, so it isn&apos;t ranked. It
+          leaves out the first run after a model loads, which is always slow.
         </p>
       ) : (
         <p>No one input works for every model of this task, so it has no standard run and nothing here is ranked.</p>

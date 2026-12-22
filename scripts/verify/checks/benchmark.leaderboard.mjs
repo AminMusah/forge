@@ -52,6 +52,7 @@ const RECORDS = [
   ...standardChat("org/near-tie", 23, 5),
   ...standardChat("org/firefox-only", 5, 5, { engine: "gecko", os: "linux" }),
   ...standardChat("org/four-runs", 200, 4),
+  chatRun({ modelId: "org/four-runs", work: { firstRun: true } }),
   ...standardChat("org/breaks", 90, 6),
   ...loads("org/breaks", 14, 11),
   // Only the store sees these versions: /api/runs refuses a library it doesn't run.
@@ -125,7 +126,7 @@ export async function run({ page, context, baseURL, evidence, stub }) {
     assert.match(await rowOf("org/breaks").innerText(), /Low reliability/);
     assert.match(await rowOf("org/breaks").innerText(), /56% of 25 loads/);
     assert.equal(await table.getByText("Low reliability").count(), 1, "a reliable or unknown model is flagged");
-    assert.match(await rowOf("org/four-runs").innerText(), /4 of 20 runs/);
+    assert.match(await rowOf("org/four-runs").innerText(), /1 of 5 runs\s+5 of 20 runs/, "the first reply after a load is missing from real use");
     assert.match(await rowOf(QWEN).innerText(), /q4 · WebGPU · 756MB download/);
     assert.match(await rowOf(QWEN).innerText(), /30\d 8 runs/, "real use is missing");
     assert.match(await rowOf(QWEN).innerText(), /100% of 30 loads/);

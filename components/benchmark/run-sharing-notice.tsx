@@ -36,17 +36,18 @@ function Notice() {
       className="flex flex-col gap-stack-xs border-b bg-muted/40 px-4 py-stack-xs sm:flex-row sm:items-center sm:gap-x-4"
     >
       <p className="text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">Forge shares how models run with a community benchmark.</span>{" "}
-        After a model runs in your browser, Forge sends the model&apos;s name, its speed, whether it worked, your GPU
-        family, and your browser engine and operating system family. It never sends your prompts, outputs or files,
-        and no identifier is attached. You can change this any time under Providers.
+        <span className="font-medium text-foreground">Forge shares how fast models run on your device.</span>{" "}
+        This happens as you use them, and no test is started. After each run, a community benchmark gets the
+        model&apos;s name, its speed, whether it worked, your GPU family, and your browser engine and operating system
+        family. Forge never sends your prompts, outputs or files,
+        and attaches no identifier. You can change this any time under Providers.
       </p>
       <div className="flex shrink-0 gap-2">
         <Button variant="outline" size="lg" className="flex-1 sm:flex-none" onClick={() => answerRunSharing("off")}>
-          Turn off
+          Don&apos;t share
         </Button>
         <Button variant="outline" size="lg" className="flex-1 sm:flex-none" onClick={() => answerRunSharing("on")}>
-          Keep on
+          Keep sharing
         </Button>
       </div>
     </section>
