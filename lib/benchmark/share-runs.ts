@@ -14,7 +14,15 @@ import { DETACHED } from "@/lib/lifetime";
 /** Runs that finish while a post is under way. Past this many the store is too slow to be worth waiting for. */
 const MAX_WAITING = 20;
 
+/**
+ * Records of real use that one tab sends in a minute. A playground on a live
+ * camera runs its model on frame after frame, and a record of each would drown
+ * out everyone else's and use up the rate limit /api/runs shares with codegen.
+ */
+const MAX_USE_PER_MINUTE = 6;
+
 let waiting = 0;
+let useSentAt: number[] = [];
 let lastPost: Promise<unknown> = Promise.resolve();
 /** The server said it has no store, which a page built with one can still meet. */
 let noStore = false;
@@ -27,11 +35,21 @@ async function post(record: RunRecord): Promise<boolean> {
   return Boolean(answer?.ok && answer.value.result === "stored");
 }
 
+/** Takes one of the minute's places, whatever the run came to: keeping only failures would make a model look worse than it is. */
+function takeUsePlace(): boolean {
+  const now = performance.now();
+  useSentAt = useSentAt.filter((at) => now - at < 60_000);
+  if (useSentAt.length >= MAX_USE_PER_MINUTE) return false;
+  useSentAt.push(now);
+  return true;
+}
+
 /** Sends one record, while the person allows it. Resolves with whether the benchmark has it. */
 export async function share(report: JobReport): Promise<boolean> {
   if (noStore || !maySendRuns()) return false;
   const record = runRecord(report, { gpu: await webgpuAdapter(), browser: navigator, origin: report.origin });
   if (!record || waiting >= MAX_WAITING) return false;
+  if (report.origin.kind === "use" && !takeUsePlace()) return false;
   waiting++;
   const posted = lastPost.then(() => {
     waiting--;
@@ -53,7 +71,7 @@ export async function shareBenchmark(report: JobReport): Promise<Sharing> {
   return "shared";
 }
 
-/** Starts sending a record of every job of real use that ends. Returns the way to stop. A standard run sends its own, once. */
+/** Starts sending records of the jobs of real use that end, up to MAX_USE_PER_MINUTE. Returns the way to stop. A standard run sends its own, once. */
 export function shareRuns(): () => void {
   return subscribeJobs((report) => {
     if (report.origin.kind === "use") void share(report);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { SECRET, pretendStore, standIns, startBuild } from "../benchmark-server.mjs";
+import { SECRET, movableClock, pretendStore, skipMinute, standIns, startBuild } from "../benchmark-server.mjs";
 import { importApp } from "../harness.mjs";
 import { FIXTURE_INPUTS, openPlayground, playgroundChat, runInPlayground } from "../playground.mjs";
 import { expectedKeys, keysOf } from "../run-record.mjs";
@@ -34,7 +34,7 @@ export const files = [
   "package.json",
 ];
 export const asserts =
-  "A finished playground run sends exactly one record, whose keys are the schema's and which holds none of the text put in the run; nothing is sent before the notice was on screen, after turning it off (even in another tab, with the model still running), under Global Privacy Control, when the browser can't store the answer, or once the server says it has no store; a store that hangs, fails or can't be reached changes nothing for the run";
+  "A finished playground run sends exactly one record, up to six a minute however often a playground runs its model, whose keys are the schema's and which holds none of the text put in the run; nothing is sent before the notice was on screen, after turning it off (even in another tab, with the model still running), under Global Privacy Control, when the browser can't store the answer, or once the server says it has no store; a store that hangs, fails or can't be reached changes nothing for the run";
 export const timeoutMs = 8 * 60_000;
 
 const MARKERS = { output: "cobaltoutput", option: "maplelabel", chat: "zebraprompt" };
@@ -196,6 +196,15 @@ export async function run({ page: home, context, evidence, stub, console: consol
     assert.equal(await notice(forgetful.tab).count(), 0, "someone is asked a question whose answer can't be kept");
     await forgetful.tab.close();
 
+    const live = await visit({ answer: "on", before: movableClock });
+    const frames = await sentBy(live.tab, async () => {
+      for (let i = 1; i <= 9; i++) worked(await live.segment(), `frame ${i}`);
+    });
+    assert.equal(frames.length, 6, "a playground that runs its model over and over must send six records a minute, and no more");
+    await skipMinute(live.tab);
+    assert.equal((await sentBy(live.tab, async () => worked(await live.segment(), "a minute later"))).length, 1, "a tab that reached the limit never sends again");
+    await live.tab.close();
+
     const quietFrom = consoleEntries.length;
     const unlucky = await visit({ answer: "on" });
     worked(await unlucky.segment(), "warming up");
@@ -212,9 +221,11 @@ export async function run({ page: home, context, evidence, stub, console: consol
       answerWith = async () => answer;
       assert.equal((await sentBy(unlucky.tab, async () => worked(await unlucky.segment(), "with a failing store"))).length, 1, "a failed post was retried");
     }
+    // A new tab, whose minute is unused.
+    const storeless = await visit({ answer: "on" });
     answerWith = async () => ({ status: 200, contentType: "application/json", body: JSON.stringify({ result: "not-configured" }) });
-    assert.equal((await sentBy(unlucky.tab, async () => worked(await unlucky.segment(), "without a store"))).length, 1);
-    assert.deepEqual(await sentBy(unlucky.tab, async () => worked(await unlucky.segment(), "without a store, again")), [], "a server with no store is asked again");
+    assert.equal((await sentBy(storeless.tab, async () => worked(await storeless.segment(), "without a store"))).length, 1);
+    assert.deepEqual(await sentBy(storeless.tab, async () => worked(await storeless.segment(), "without a store, again")), [], "a server with no store is asked again");
     // Chrome itself logs a request that failed, an adapter option it ignores on Windows, and a machine without an adapter. Nothing else may speak up.
     const noise = consoleEntries.slice(quietFrom).filter(({ type, text }) => /error|warning/.test(type) && !/^(Failed to load resource|The powerPreference option|No available adapters)/.test(text));
     assert.deepEqual(noise, [], "a failing store made noise in the console");
