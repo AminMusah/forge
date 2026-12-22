@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useChatStore } from "@/hooks/use-chat-store";
 import { useModal } from "@/hooks/use-modal-store";
-import type { Chat } from "@/lib/types";
+import type { ChatSummary } from "@/lib/types";
 
 export function RenameChatModal() {
   const { type, data, isOpen, onClose } = useModal();
@@ -36,7 +36,7 @@ export function RenameChatModal() {
 }
 
 /** The dialog mounts its content when it opens, so the field starts from the current title each time. */
-function RenameChatForm({ chat, onClose }: { chat: Chat; onClose: () => void }) {
+function RenameChatForm({ chat, onClose }: { chat: ChatSummary; onClose: () => void }) {
   const renameChat = useChatStore((state) => state.renameChat);
   const [title, setTitle] = React.useState(chat.title);
 

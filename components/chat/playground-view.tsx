@@ -8,7 +8,7 @@ import { ThinkingOrb } from "thinking-orbs";
 import { Button } from "@/components/ui/button";
 import { ChatInput } from "@/components/chat/chat-input";
 import { CodeBlock } from "@/components/chat/code-block";
-import { useChatStore } from "@/hooks/use-chat-store";
+import { useChatMessages, useChatStore } from "@/hooks/use-chat-store";
 import { modelById, selectModel, useModel } from "@/hooks/use-model-store";
 import { installPlaygroundBridge } from "@/lib/playground/bridge";
 import { requestPlayground, type CodegenBody } from "@/lib/playground/codegen-client";
@@ -51,9 +51,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   const modelId = useChatStore(
     (s) => s.chats.find((c) => c.id === chatId)?.modelId
   );
-  const messages = useChatStore(
-    (s) => s.chats.find((c) => c.id === chatId)?.messages ?? EMPTY
-  );
+  const messages = useChatMessages(chatId);
 
   const model = useModel(modelId);
 
@@ -422,5 +420,3 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
     </div>
   );
 }
-
-const EMPTY: ChatMessage[] = [];

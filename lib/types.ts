@@ -74,3 +74,6 @@ export interface Chat {
   modelId: string;
   messages: ChatMessage[];
 }
+
+/** A chat without its transcript, which changes on every streamed token. */
+export type ChatSummary = Omit<Chat, "messages">;

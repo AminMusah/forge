@@ -93,6 +93,9 @@ export default [
     rules: { "forge/persist-through-schema": "error" },
   },
   {
+    rules: { "forge/stable-store-selector": "error" },
+  },
+  {
     // Verify's catalog checks read the Hub through transformers.js in Node as an
     // oracle the app's own code can't bend.
     ignores: ["lib/browser-models/**", "scripts/verify/**"],

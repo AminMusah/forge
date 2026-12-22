@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { Chat, Model } from "@/lib/types";
+import type { ChatSummary, Model } from "@/lib/types";
 
 export type ModalType =
   | "searchChats"
@@ -10,7 +10,7 @@ export type ModalType =
   | "removeModel";
 
 export interface ModalData {
-  chat?: Chat;
+  chat?: ChatSummary;
   model?: Model;
   /** Size of the weights about to be freed, for the removeModel dialog. */
   size?: string;

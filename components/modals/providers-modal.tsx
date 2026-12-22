@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { useStore } from "zustand";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -37,9 +38,6 @@ export function ProvidersModal() {
   const { type, isOpen, onClose } = useModal();
   const open = isOpen && type === "providers";
 
-  const chat = useChatProviderStore();
-  const codegen = useCodegenProviderStore();
-
   const allowLocal = useLocalEndpoints();
 
   return (
@@ -71,12 +69,7 @@ export function ProvidersModal() {
                 : "Chat against your own OpenAI-compatible model, or just pick a Hugging Face model above. Local providers like Ollama only work when you run Forge on your own machine with pnpm dev."
             }
             allowLocal={allowLocal}
-            hasProvider={chat.hasProvider}
-            storedBaseURL={chat.baseURL}
-            storedModelId={chat.modelId}
-            storedModels={chat.models}
-            onSave={chat.save}
-            onClear={chat.clear}
+            store={useChatProviderStore}
           />
           <Separator />
           <ConnectionSection
@@ -84,12 +77,7 @@ export function ProvidersModal() {
             purpose="for playgrounds · optional"
             blurb="The AI that writes playground UIs. Any OpenAI-compatible endpoint. Your first few playgrounds are on us — bring a key to keep building."
             allowLocal={allowLocal}
-            hasProvider={codegen.hasProvider}
-            storedBaseURL={codegen.baseURL}
-            storedModelId={codegen.modelId}
-            storedModels={codegen.models}
-            onSave={codegen.save}
-            onClear={codegen.clear}
+            store={useCodegenProviderStore}
           />
         </div>
       </DialogContent>
@@ -184,17 +172,7 @@ interface ConnectionSectionProps {
   blurb: string;
   /** Whether to offer localhost endpoints: useLocalEndpoints(). */
   allowLocal: boolean;
-  hasProvider: boolean | null;
-  storedBaseURL: string | null;
-  storedModelId: string | null;
-  /** Model ids from the provider's /models catalog (cloud only; empty for local). */
-  storedModels: string[];
-  onSave: (conn: {
-    baseURL: string;
-    apiKey: string;
-    modelId: string;
-  }) => Promise<void>;
-  onClear: () => Promise<void>;
+  store: typeof useChatProviderStore;
 }
 
 /** An OpenAI-compatible connection — the shared shape for chat and codegen. */
@@ -203,13 +181,15 @@ function ConnectionSection({
   purpose,
   blurb,
   allowLocal,
-  hasProvider,
-  storedBaseURL,
-  storedModelId,
-  storedModels,
-  onSave,
-  onClear,
+  store,
 }: ConnectionSectionProps) {
+  const hasProvider = useStore(store, (s) => s.hasProvider);
+  const storedBaseURL = useStore(store, (s) => s.baseURL);
+  const storedModelId = useStore(store, (s) => s.modelId);
+  const storedModels = useStore(store, (s) => s.models);
+  const save = useStore(store, (s) => s.save);
+  const clear = useStore(store, (s) => s.clear);
+
   // What the user changed since the last save. Null shows the stored connection.
   const [draft, setDraft] = React.useState<{ baseURL: string; modelId: string } | null>(null);
   const [apiKey, setApiKey] = React.useState("");
@@ -278,7 +258,7 @@ function ConnectionSection({
     if (!canSave) return;
     setSaving(true);
     try {
-      await onSave({
+      await save({
         baseURL: baseURL.trim(),
         apiKey: apiKey.trim(),
         modelId: modelId.trim(),
@@ -296,7 +276,7 @@ function ConnectionSection({
   };
 
   const handleClear = async () => {
-    await onClear();
+    await clear();
     setDraft(null);
   };
 

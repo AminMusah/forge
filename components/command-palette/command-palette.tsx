@@ -31,7 +31,10 @@ interface Proposed {
  * the parse is visible before anything runs.
  */
 export function CommandPalette() {
-  const { isOpen, opening, open, close } = useCommandPaletteStore();
+  const isOpen = useCommandPaletteStore((s) => s.isOpen);
+  const opening = useCommandPaletteStore((s) => s.opening);
+  const open = useCommandPaletteStore((s) => s.open);
+  const close = useCommandPaletteStore((s) => s.close);
 
   // Global ⌘K / Ctrl+K opens the palette from anywhere in the app.
   React.useEffect(() => {

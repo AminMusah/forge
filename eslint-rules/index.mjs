@@ -1,5 +1,6 @@
 import { noOnnxFilename } from "./no-onnx-filename.mjs";
 import { restricted } from "./restricted.mjs";
+import { stableStoreSelector } from "./stable-store-selector.mjs";
 
 const modelCall = "/^(streamText|generateText|streamObject|generateObject)$/";
 
@@ -22,6 +23,7 @@ const forge = {
   meta: { name: "forge" },
   rules: {
     "no-onnx-filename": noOnnxFilename,
+    "stable-store-selector": stableStoreSelector,
     "forward-abort-signal": restricted({
       selector:
         `CallExpression:matches([callee.name=${modelCall}], [callee.property.name=${modelCall}])` +

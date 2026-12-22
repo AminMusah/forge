@@ -3,7 +3,7 @@ import type { PersistStorage, StorageValue } from "zustand/middleware";
 import { toast } from "sonner";
 
 import { persisted } from "@/lib/persisted";
-import type { Chat, ChatMessage, MessageFile } from "@/lib/types";
+import type { Chat, ChatMessage, ChatSummary, MessageFile } from "@/lib/types";
 
 // Warn once when storage fills; reset on the next successful write so a user
 // who frees space and later fills it again is warned again.
@@ -311,3 +311,32 @@ export const useChatStore = create<ChatStore>()(
     }
   )
 );
+
+const NO_CHATS: ChatSummary[] = [];
+const NO_MESSAGES: ChatMessage[] = [];
+let listed = NO_CHATS;
+
+/**
+ * Hands back the previous array, and each previous summary, until something in
+ * them changes. A streamed token replaces state.chats and changes none of it.
+ */
+function selectChatList({ chats }: ChatStore): ChatSummary[] {
+  if (chats.length === 0) return NO_CHATS;
+  const next = chats.map(({ id, title, updatedAt, modelId }, i) => {
+    const last = listed[i]?.id === id ? listed[i] : listed.find((c) => c.id === id);
+    const unchanged = last?.title === title && last.updatedAt === updatedAt && last.modelId === modelId;
+    return unchanged ? last : { id, title, updatedAt, modelId };
+  });
+  if (next.length !== listed.length || next.some((summary, i) => summary !== listed[i])) listed = next;
+  return listed;
+}
+
+/** Every chat, newest first, without its messages. Streaming a reply doesn't re-render it. */
+export function useChatList(): ChatSummary[] {
+  return useChatStore(selectChatList);
+}
+
+/** One chat's transcript. It re-renders on every token streamed into that chat. */
+export function useChatMessages(chatId: string): ChatMessage[] {
+  return useChatStore((state) => state.chats.find((c) => c.id === chatId)?.messages ?? NO_MESSAGES);
+}

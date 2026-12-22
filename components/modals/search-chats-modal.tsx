@@ -11,13 +11,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useChatStore } from "@/hooks/use-chat-store";
+import { useChatList } from "@/hooks/use-chat-store";
 import { useModal } from "@/hooks/use-modal-store";
 
 export function SearchChatsModal() {
   const router = useRouter();
   const { type, isOpen, onClose } = useModal();
-  const chats = useChatStore((state) => state.chats);
+  const chats = useChatList();
   const [query, setQuery] = React.useState("");
 
   const open = isOpen && type === "searchChats";
