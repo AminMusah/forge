@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { STREAM_CHAT, countWhileStreaming, fakeChatRoute, gate, installRenderCounter, openFromSidebar, seedChats, send } from "../budgets.mjs";
+import { STREAM_CHAT, countWhileStreaming, fakeChatRoute, gate, installRenderCounter, seedChats, send } from "../budgets.mjs";
 
 export const id = "perf.code-block-renders";
 export const feature = "perf";
@@ -30,8 +30,7 @@ export async function run({ page, context, evidence, stub }) {
   await seedChats(context, [chat]);
   const fake = await fakeChatRoute(stub, { tokens: REPLY, delayMs: 20, opened });
   try {
-    await page.goto("/");
-    await openFromSidebar(page, chat);
+    await page.goto(`/c/${chat.id}`);
     await send(page, "Write some code");
     const copy = page.getByRole("button", { name: "Copy code" });
     await copy.waitFor({ timeout: 120_000 });
