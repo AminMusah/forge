@@ -63,7 +63,6 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   const [srcdoc, setSrcdoc] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [compiling, setCompiling] = React.useState(false);
   const [showCode, setShowCode] = React.useState(false);
   /**
    * The credentials in play when codegen last dead-ended (402), or null. A 402
@@ -92,7 +91,8 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
   );
   const firstRequest = messages.find((m) => m.role === "user")?.content ?? "";
   const current = picked ?? versions.at(-1)?.id;
-  const currentCode = versions.find((v) => v.id === current)?.content ?? "";
+  const version = versions.find((v) => v.id === current);
+  const currentCode = version?.content ?? "";
 
   // Keep the model chip describing this chat.
   React.useEffect(() => {
@@ -179,39 +179,28 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   // Compile whatever version is being viewed (cached per version id, so reverting
   // is instant and a reload recompiles the stored code once).
-  React.useEffect(() => {
-    const version = versions.find((v) => v.id === current);
-    if (!version) return;
-
-    const cachedDoc = compiled.current.get(version.id);
-    if (cachedDoc) {
-      setSrcdoc(cachedDoc);
-      return;
-    }
-
-    let cancelled = false;
-    setCompiling(true);
-    setStatus("Compiling…");
-    void compilePlayground(version.content)
-      .then((js) => {
-        if (cancelled) return;
-        const doc = buildPlaygroundSrcdoc(js);
-        compiled.current.set(version.id, doc);
-        setSrcdoc(doc);
-        setStatus(null);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
+  const { start: show, running: compiling } = useLatestRun(
+    async (signal, { id, content }: ChatMessage): Promise<string> => {
+      const cached = compiled.current.get(id);
+      if (cached) return cached;
+      setStatus("Compiling…");
+      const doc = buildPlaygroundSrcdoc(await compilePlayground(content));
+      signal.throwIfAborted();
+      compiled.current.set(id, doc);
+      setStatus(null);
+      return doc;
+    },
+    {
+      onResult: setSrcdoc,
+      onError: (e) => {
         setError(e instanceof Error ? e.message : String(e));
         setStatus(null);
-      })
-      .finally(() => {
-        if (!cancelled) setCompiling(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [current, versions]);
+      },
+    }
+  );
+  React.useEffect(() => {
+    if (version) show(version);
+  }, [version, show]);
 
   // Proxy the iframe's forge.run() calls to the warm worker.
   React.useEffect(() => {
@@ -222,10 +211,9 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
 
   const modify = (raw: string) => {
     const change = raw.trim();
-    const code = versions.find((v) => v.id === current)?.content;
     // The catalog legitimately may not hold the pinned model.
-    if (!model || !change || !code) return;
-    generate({ task: model.task, previousCode: code, instruction: change }, change);
+    if (!model || !change || !currentCode) return;
+    generate({ task: model.task, previousCode: currentCode, instruction: change }, change);
   };
 
   const regenerate = () => {
