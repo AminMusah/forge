@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { openBrowserChat, send } from "../chat.mjs";
 import { importApp } from "../harness.mjs";
-import { endedJob, recordWorker } from "../worker-traffic.mjs";
+import { askWorker, endedJob, recordWorker } from "../worker-traffic.mjs";
 
 export const id = "chat.long-prompt-can-stop";
 export const feature = "chat";
@@ -34,10 +34,10 @@ export async function run({ page, context, evidence }) {
   assert.equal(stopped.error, undefined);
   assert.equal(stopped.stats, undefined, "the model read the whole message and began its reply after Stop");
 
-  await page.goto("/");
-  await openBrowserChat(page);
-  await send(page, `The secret word is "${WORD}". Remember it.\n\n${story}\n\nIgnore the story. What is the secret word? Answer with that word only.`);
-  const answered = await endedJob(page, 0, WAIT);
+  // Asked for an exact length, the model picks its likeliest words. A chat's reply is sampled, and a small model sometimes guesses.
+  const content = `The secret word is "${WORD}". Remember it.\n\n${story}\n\nIgnore the story. What is the secret word? Answer with that word only.`;
+  const answered = await askWorker(page, { type: "generate", spec: stopped.spec, messages: [{ role: "user", content }], exactNewTokens: 8 }, WAIT);
+  assert.equal(answered.error, undefined);
   evidence.note("reply", { text: answered.text, stats: answered.stats });
   assert.ok(answered.stats.promptTokens > 400, `the message was only ${answered.stats.promptTokens} tokens`);
   assert.match(answered.text.toLowerCase(), new RegExp(WORD), "the reply doesn't know how the message began");
