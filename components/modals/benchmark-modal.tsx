@@ -14,6 +14,7 @@ import { gpuName } from "@/lib/benchmark/gpu-group";
 import type { Sharing } from "@/lib/benchmark/share-runs";
 import { BenchmarkInterrupted, runBenchmark, type BenchmarkResult, type Interruption, type Step } from "@/lib/benchmark/standard-run";
 import { estimateMs, workloadFor, type StandardWork } from "@/lib/benchmark/workloads";
+import { isLocalModel } from "@/lib/browser-models";
 import { useLatestRun } from "@/lib/lifetime";
 import type { Model } from "@/lib/types";
 
@@ -91,7 +92,7 @@ function Benchmark({ model, onClose }: { model: Model; onClose: () => void }) {
       <div className="min-w-0 overflow-y-auto">
         {view.at === "offer" && <Plan model={model} work={work} />}
         {view.at === "running" && <Progress step={view.step} detail={view.detail} work={work} />}
-        {view.at === "result" && <Result result={view.result} work={work} />}
+        {view.at === "result" && <Result result={view.result} work={work} local={isLocalModel(model.id)} />}
         {view.at === "stopped" && (
           // A runtime's error can hold a path or a name too long for any line.
           <p ref={takeFocus} tabIndex={-1} className="wrap-anywhere outline-none">
@@ -153,7 +154,7 @@ function Plan({ model, work }: { model: Model; work: StandardWork }) {
         Keep this tab in front until it is done.
       </p>
       <p className="text-muted-foreground">
-        {status !== "on" && status !== "unanswered"
+        {isLocalModel(model.id) || (status !== "on" && status !== "unanswered")
           ? "The result is not shared. It stays on this device."
           : sharedToday
             ? "This browser already shared a benchmark of this model in the last 24 hours, so this result stays on this device."
@@ -200,7 +201,7 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
 
 const speed = (perSecond: number | null) => (perSecond === null ? "Not measured" : `${rate(perSecond)} tokens per second`);
 
-function Result({ result: { measured, device, gpu, sharing }, work }: { result: BenchmarkResult; work: StandardWork }) {
+function Result({ result: { measured, device, gpu, sharing }, work, local }: { result: BenchmarkResult; work: StandardWork; local: boolean }) {
   const rows =
     measured.kind === "inference"
       ? [["One run", duration(measured.inferenceMs)]]
@@ -227,7 +228,7 @@ function Result({ result: { measured, device, gpu, sharing }, work }: { result: 
       </dl>
       <p role="status" className="text-muted-foreground">
         <React.Suspense fallback="Sharing the result…">
-          <SharingLine sharing={sharing} />
+          {local ? "Not shared, because this model is only on this device." : <SharingLine sharing={sharing} />}
         </React.Suspense>
       </p>
     </Stack>

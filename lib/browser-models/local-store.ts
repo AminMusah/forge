@@ -28,6 +28,18 @@ export async function spaceLeft(): Promise<number | null> {
 }
 
 /**
+ * How much memory a model takes while it loads, next to its size. A 483 MB chat
+ * model took 3.8 GB on a laptop with an integrated GPU, which shares the memory.
+ */
+const MEMORY_PER_BYTE = 8;
+
+/** Whether loading a model of this size may be too much for the device. Browsers that don't tell their memory count as 8 GB. */
+export function mayNotFit(bytes: number): boolean {
+  const { deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number };
+  return bytes * MEMORY_PER_BYTE > deviceMemory * 1024 ** 3;
+}
+
+/**
  * Copies a model's files into the bucket transformers.js reads, under the
  * address it asks for them at, so a local model loads, lists and is removed like
  * a downloaded one. All of them are saved or none.

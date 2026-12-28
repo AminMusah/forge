@@ -37,10 +37,21 @@ export interface PlaygroundContract {
   adaptOutput?: (raw: unknown) => unknown;
 }
 
+/** Settings a pipeline reads beside the model: what turns text into ids, and what prepares an image or a sound. */
+export type SettingsKind = "tokenizer" | "preprocessor";
+
+/** How a model someone opens from their own files is told to be for this task. */
+export interface LocalContract {
+  /** Endings of the class names in config.json's `architectures` that say so. The longest match wins. */
+  heads: readonly string[];
+  needs: readonly SettingsKind[];
+}
+
 export type TaskSpec =
-  | { surface: "chat"; hubFilters?: readonly string[] }
+  | { surface: "chat"; local: LocalContract; hubFilters?: readonly string[] }
   | {
       surface: "playground";
+      local: LocalContract;
       playground: PlaygroundContract;
       openLabel?: string;
       dtypePlan?: (dtype: Dtype) => DtypePlan;
@@ -104,6 +115,7 @@ function cleanTranscript(text: string): string {
 export const TASKS = {
   "audio-classification": {
     surface: "playground",
+    local: { heads: ["ForAudioClassification", "Wav2Vec2ForSequenceClassification", "HubertForSequenceClassification", "WavLMForSequenceClassification"], needs: ["preprocessor"] },
     playground: {
       input: "audio",
       shape: ranked,
@@ -112,6 +124,7 @@ export const TASKS = {
   },
   "automatic-speech-recognition": {
     surface: "playground",
+    local: { heads: ["ForCTC", "ForSpeechSeq2Seq", "WhisperForConditionalGeneration", "MoonshineForConditionalGeneration"], needs: ["tokenizer", "preprocessor"] },
     openLabel: "Transcribe",
     // The encoder is the small graph and degrades badly quantized; the decoder
     // is the bulk of the weights and holds up at q4.
@@ -137,6 +150,7 @@ export const TASKS = {
   },
   "background-removal": {
     surface: "playground",
+    local: { heads: [], needs: ["preprocessor"] },
     playground: {
       input: "image",
       shape: rule(
@@ -154,6 +168,7 @@ export const TASKS = {
   "depth-estimation": { surface: null },
   "document-question-answering": {
     surface: "playground",
+    local: { heads: [], needs: ["tokenizer", "preprocessor"] },
     playground: {
       input: "image",
       inputHint:
@@ -169,6 +184,7 @@ export const TASKS = {
   "feature-extraction": { surface: null },
   "fill-mask": {
     surface: "playground",
+    local: { heads: ["ForMaskedLM"], needs: ["tokenizer"] },
     playground: {
       input: "text",
       shape: rule(
@@ -181,6 +197,7 @@ export const TASKS = {
   },
   "image-classification": {
     surface: "playground",
+    local: { heads: ["ForImageClassification"], needs: ["preprocessor"] },
     playground: {
       input: "image",
       shape: ranked,
@@ -190,6 +207,7 @@ export const TASKS = {
   "image-feature-extraction": { surface: null },
   "image-segmentation": {
     surface: "playground",
+    local: { heads: ["ForSemanticSegmentation", "ForInstanceSegmentation", "ForUniversalSegmentation", "ForImageSegmentation", "DetrForSegmentation"], needs: ["preprocessor"] },
     playground: {
       input: "image",
       shape: segments,
@@ -201,6 +219,7 @@ export const TASKS = {
   "image-text-to-text": { surface: null },
   "image-to-image": {
     surface: "playground",
+    local: { heads: ["ForImageSuperResolution"], needs: ["preprocessor"] },
     playground: {
       input: "image",
       shape: rule(image("Uint8Array"), "channels is 3 (RGB) or 4; expand RGB to RGBA before drawing"),
@@ -209,6 +228,7 @@ export const TASKS = {
   },
   "image-to-text": {
     surface: "playground",
+    local: { heads: ["VisionEncoderDecoderModel"], needs: ["tokenizer", "preprocessor"] },
     playground: {
       input: "image",
       shape: oneItem(array(object({ generated_text: string() }))),
@@ -217,6 +237,7 @@ export const TASKS = {
   },
   "object-detection": {
     surface: "playground",
+    local: { heads: ["ForObjectDetection"], needs: ["preprocessor"] },
     playground: {
       input: "image",
       shape: detections,
@@ -228,6 +249,7 @@ export const TASKS = {
   },
   "question-answering": {
     surface: "playground",
+    local: { heads: ["ForQuestionAnswering"], needs: ["tokenizer"] },
     playground: {
       input: "text",
       inputHint:
@@ -238,6 +260,7 @@ export const TASKS = {
   },
   "summarization": {
     surface: "playground",
+    local: { heads: [], needs: ["tokenizer"] },
     playground: {
       input: "text",
       shape: oneItem(array(object({ summary_text: string() }))),
@@ -246,6 +269,7 @@ export const TASKS = {
   },
   "text-classification": {
     surface: "playground",
+    local: { heads: ["ForSequenceClassification"], needs: ["tokenizer"] },
     playground: {
       input: "text",
       shape: ranked,
@@ -254,9 +278,10 @@ export const TASKS = {
   },
   // Base models also carry pipeline_tag=text-generation, but they can't hold a
   // conversation: the router rejects them, and locally they ramble.
-  "text-generation": { surface: "chat", hubFilters: ["conversational"] },
+  "text-generation": { surface: "chat", local: { heads: ["ForCausalLM", "LMHeadModel"], needs: ["tokenizer"] }, hubFilters: ["conversational"] },
   "text-to-audio": {
     surface: "playground",
+    local: { heads: ["VitsModel", "ForTextToSpeech"], needs: ["tokenizer"] },
     playground: {
       input: "text",
       shape: rule(object({ audio: typed("Float32Array"), sampling_rate: number() }), "raw mono PCM samples in [-1, 1]"),
@@ -265,6 +290,7 @@ export const TASKS = {
   },
   "text2text-generation": {
     surface: "playground",
+    local: { heads: ["ForConditionalGeneration", "ForSeq2SeqLM"], needs: ["tokenizer"] },
     playground: {
       input: "text",
       shape: oneItem(array(object({ generated_text: string() }))),
@@ -273,6 +299,7 @@ export const TASKS = {
   },
   "token-classification": {
     surface: "playground",
+    local: { heads: ["ForTokenClassification"], needs: ["tokenizer"] },
     playground: {
       input: "text",
       shape: rule(
@@ -284,6 +311,7 @@ export const TASKS = {
   },
   "translation": {
     surface: "playground",
+    local: { heads: ["MarianMTModel", "M2M100ForConditionalGeneration", "MBartForConditionalGeneration"], needs: ["tokenizer"] },
     playground: {
       input: "text",
       shape: oneItem(array(object({ translation_text: string() }))),
@@ -292,6 +320,7 @@ export const TASKS = {
   },
   "zero-shot-audio-classification": {
     surface: "playground",
+    local: { heads: ["ClapModel"], needs: ["tokenizer", "preprocessor"] },
     playground: {
       input: "audio",
       inputHint:
@@ -302,6 +331,7 @@ export const TASKS = {
   },
   "zero-shot-classification": {
     surface: "playground",
+    local: { heads: [], needs: ["tokenizer"] },
     playground: {
       input: "text",
       inputHint:
@@ -317,6 +347,7 @@ export const TASKS = {
   },
   "zero-shot-image-classification": {
     surface: "playground",
+    local: { heads: ["CLIPModel", "SiglipModel"], needs: ["tokenizer", "preprocessor"] },
     playground: {
       input: "image",
       inputHint:
@@ -327,6 +358,7 @@ export const TASKS = {
   },
   "zero-shot-object-detection": {
     surface: "playground",
+    local: { heads: ["OwlViTForObjectDetection", "Owlv2ForObjectDetection", "GroundingDinoForObjectDetection"], needs: ["tokenizer", "preprocessor"] },
     playground: {
       input: "image",
       inputHint:

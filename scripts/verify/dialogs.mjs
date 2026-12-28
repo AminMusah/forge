@@ -1,4 +1,5 @@
 import { importApp } from "./harness.mjs";
+import { colourModelFiles, pickFolder, withFolders } from "./local-model.mjs";
 import { outOfReach, pretendWebGPU, seedBrowser, settle } from "./layout.mjs";
 import { standInModel, steerModel } from "./stand-in-model.mjs";
 
@@ -58,6 +59,23 @@ async function startBenchmark(page, plays, shows) {
   await page.getByRole("dialog").getByText(shows).waitFor();
 }
 
+const LOCAL = "Open your own model";
+
+async function openLocal(page) {
+  await page.goto("/models");
+  await page.getByRole("button", { name: LOCAL }).click();
+  await page.getByRole("button", { name: "Continue without" }).waitFor();
+}
+
+async function pickLocal(page, files, shows) {
+  await openLocal(page);
+  await page.getByRole("button", { name: "Continue without" }).click();
+  await withFolders({ "my-first-fruit-classifier": files }, async ({ "my-first-fruit-classifier": folder }) => {
+    await pickFolder(page, folder);
+    await page.getByRole("dialog").getByText(shows).waitFor();
+  });
+}
+
 /** How a user opens each dialog, by the dialog's title. `title, state` is one that looks different as it goes. */
 const OPEN = {
   Providers: (page) => clickInSidebar(page, "Providers"),
@@ -69,13 +87,20 @@ const OPEN = {
   },
   "Search chats": (page) => clickInSidebar(page, "Search chats"),
   "Command palette": (page) => clickInSidebar(page, /^Command/),
+  [`${LOCAL}, key`]: openLocal,
+  [`${LOCAL}, problem`]: (page) => pickLocal(page, { "saved_model.pb": "x" }, "holds a TensorFlow model"),
+  [`${LOCAL}, review`]: (page) => {
+    const files = colourModelFiles();
+    return pickLocal(page, { ...files, "onnx/model_fp16.onnx": files["onnx/model_quantized.onnx"] }, "Saves a copy of");
+  },
   [`${BENCHMARK}, plan`]: openBenchmark,
   [`${BENCHMARK}, running`]: (page) => startBenchmark(page, "hangs", "Warming up"),
   [`${BENCHMARK}, result`]: (page) => startBenchmark(page, "works", "Median of 3 runs"),
   [`${BENCHMARK}, stopped`]: (page) => startBenchmark(page, "fails", "failed to call"),
 };
 
-export const BENCHMARK_STATES = Object.keys(OPEN).filter((title) => title.startsWith(BENCHMARK));
+/** The dialogs that look different as they go, one title per state. */
+export const STATES = Object.keys(OPEN).filter((title) => title.startsWith(BENCHMARK) || title.startsWith(LOCAL));
 
 /** Opens the dialog on that screen and returns what a user can't reach in it, as sentences. */
 export async function cutOffIn({ page, evidence }, title, screen) {

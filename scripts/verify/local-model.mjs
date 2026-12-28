@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import zlib from "node:zlib";
 
 import { playgroundChat } from "./playground.mjs";
@@ -21,13 +24,13 @@ function colourGraph() {
 }
 
 /** An image classifier as a person's own export folder holds it: no generation_config.json or other optional file. */
-export function colourModelFiles() {
+export function colourModelFiles(labels = ["red", "green", "blue"]) {
   return {
     "config.json": JSON.stringify({
       architectures: ["ViTForImageClassification"],
       model_type: "vit",
-      id2label: { 0: "red", 1: "green", 2: "blue" },
-      label2id: { red: 0, green: 1, blue: 2 },
+      id2label: { ...labels },
+      label2id: Object.fromEntries(labels.map((label, i) => [label, i])),
     }),
     "preprocessor_config.json": JSON.stringify({
       image_processor_type: "ViTImageProcessor",
@@ -92,6 +95,27 @@ export async function seedLocalModel(page) {
     { files, model: COLOUR_MODEL, chat: COLOUR_CHAT }
   );
 }
+
+/** Writes each folder (its files by path) to disk for `work`, then deletes them. */
+export async function withFolders(folders, work) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "forge-verify-"));
+  try {
+    const paths = Object.entries(folders).map(([name, files]) => {
+      for (const [file, body] of Object.entries(files)) {
+        const at = path.join(root, name, file);
+        fs.mkdirSync(path.dirname(at), { recursive: true });
+        fs.writeFileSync(at, body);
+      }
+      return [name, path.join(root, name)];
+    });
+    return await work(Object.fromEntries(paths));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** Gives the open dialog a folder, as its file picker does. */
+export const pickFolder = (page, folder) => page.getByLabel("Model folder").setInputFiles(folder);
 
 /** Records every request the page and its workers make. `told()` lists those that carry any of `secrets`, in the address or the body. */
 export function recordRequests(context) {

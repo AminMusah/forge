@@ -10,13 +10,13 @@ import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { forgetModel, isBroken, useCatalog, useLearned } from "@/hooks/use-model-store";
-import { formatBytes, listDownloads, removeDownload } from "@/lib/browser-models";
+import { formatBytes, isLocalModel, listDownloads, removeDownload } from "@/lib/browser-models";
 import { isLocalBaseURL } from "@/lib/connection";
 import { useLocalEndpoints } from "@/lib/deployment/client";
 import { useLatestRun } from "@/lib/lifetime";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
 import { useOpenModel } from "@/hooks/use-open-model";
-import { openLabel } from "@/lib/tasks";
+import { openLabel, taskLabel } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
 type Downloads = Awaited<ReturnType<typeof listDownloads>>;
@@ -37,6 +37,12 @@ interface Entry {
   model?: Model;
   /** It failed when it ran in this browser, so the catalog hides it everywhere else. */
   broken?: boolean;
+}
+
+/** How a model from the user's own files reads in the list. Its id is random and says nothing. */
+function localEntry(id: string, bytes: number, model: Model | undefined, broken: boolean): Entry {
+  if (!model) return { id, label: "Unnamed model", sub: "Only on this device. A save that didn't finish.", bytes };
+  return { id, label: model.name, sub: bytes ? `Only on this device · ${taskLabel(model.task)}` : "The browser cleared its files. Replace them to use it again.", bytes, model, broken };
 }
 
 /**
@@ -86,14 +92,17 @@ export default function DownloadedPage() {
     return stopOllama;
   }, [localBase, readOllama, stopOllama]);
 
-  const browser = React.useMemo(
-    () =>
-      downloads?.map(({ modelId, bytes }): Entry => {
-        const model = models.find((m) => m.id === modelId);
-        return { id: modelId, label: model?.name ?? modelId, sub: modelId, bytes, model, broken: isBroken(learned[modelId]) };
-      }) ?? null,
-    [downloads, models, learned]
-  );
+  const browser = React.useMemo(() => {
+    if (!downloads) return null;
+    // A local model is listed even when the browser cleared its files: nothing else says it is still here.
+    const cleared = models.filter((m) => isLocalModel(m.id) && !downloads.some(({ modelId }) => modelId === m.id));
+    return [...downloads, ...cleared.map(({ id }) => ({ modelId: id, bytes: 0 }))].map(({ modelId, bytes }): Entry => {
+      const model = models.find((m) => m.id === modelId);
+      const broken = isBroken(learned[modelId]);
+      if (isLocalModel(modelId)) return localEntry(modelId, bytes, model, broken);
+      return { id: modelId, label: model?.name ?? modelId, sub: modelId, bytes, model, broken };
+    });
+  }, [downloads, models, learned]);
   const ollama = React.useMemo(
     () =>
       installed && installed.base === localBase
@@ -112,8 +121,14 @@ export default function DownloadedPage() {
       name: e.label,
       size: formatBytes(e.bytes),
       location: "this browser",
+      ...(isLocalModel(e.id) && {
+        title: `Remove "${e.label}"?`,
+        description: `Forge's copy (${formatBytes(e.bytes)}) is deleted from this browser, and its chats and pages stop working. Your own files aren't touched.`,
+      }),
       onConfirm: async () => {
         await removeDownload(e.id);
+        // Without its files it is nothing: Forge can't download it again.
+        if (isLocalModel(e.id)) forgetModel(e.id);
         toast.success(`${e.label} removed`);
         setDownloads(await listDownloads());
       },
@@ -156,6 +171,7 @@ export default function DownloadedPage() {
           onFree={freeBrowser}
           onUse={openModel}
           onForget={forgetModel}
+          onReplace={(model) => onOpen("openLocalModel", { model })}
         />
 
         {localBase ? (
@@ -189,6 +205,7 @@ function Section({
   onFree,
   onUse,
   onForget,
+  onReplace,
 }: {
   title: string;
   entries: Entry[] | null;
@@ -198,6 +215,8 @@ function Section({
   onUse?: (model: Model) => void;
   /** Takes a broken model out of Forge's catalog. Its files stay until freed. */
   onForget?: (modelId: string) => void;
+  /** Gives a model from the user's own files new ones. */
+  onReplace?: (model: Model) => void;
 }) {
   return (
     <div>
@@ -211,9 +230,9 @@ function Section({
           {entries.map((entry) => (
             <li
               key={entry.id}
-              className="flex items-center gap-3 rounded-lg border bg-card p-stack-sm"
+              className="flex flex-wrap items-center gap-x-3 gap-y-stack-xs rounded-lg border bg-card p-stack-sm"
             >
-              <div className="grid min-w-0 flex-1 leading-tight">
+              <div className="grid min-w-0 flex-1 basis-40 leading-tight">
                 <span className="truncate text-sm font-medium">{entry.label}</span>
                 {entry.sub && entry.sub !== entry.label && (
                   <span className="truncate text-xs text-muted-foreground">
@@ -232,7 +251,12 @@ function Section({
               {/* Already downloaded, so opening it is the cheap, obvious next
                   step — this page listed what you have without offering any way
                   to use it. */}
-              {entry.broken && onForget ? (
+              {onReplace && entry.model && isLocalModel(entry.id) && (
+                <Button size="sm" variant="outline" onClick={() => onReplace(entry.model!)}>
+                  Replace files
+                </Button>
+              )}
+              {isLocalModel(entry.id) && (entry.broken || entry.bytes === 0) ? null : entry.broken && onForget ? (
                 <Button size="sm" variant="outline" onClick={() => onForget(entry.id)}>
                   Remove from Forge
                 </Button>

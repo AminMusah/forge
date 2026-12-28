@@ -8,10 +8,12 @@ export type ModalType =
   | "deleteChat"
   | "providers"
   | "removeModel"
+  | "openLocalModel"
   | "benchmark";
 
 export interface ModalData {
   chat?: ChatSummary;
+  /** For openLocalModel: the local model whose files are replaced. Absent, the files become a new one. */
   model?: Model;
   /** Size of the weights about to be freed, for the removeModel dialog. */
   size?: string;

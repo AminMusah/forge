@@ -10,7 +10,7 @@ import { useTokenStore } from "@/hooks/use-token-store";
 import { streamFetch } from "@/lib/api/client";
 import { routes, type RequestOf } from "@/lib/api/routes";
 import { composeWithFile } from "@/lib/attachments";
-import { loadSpecFor } from "@/lib/browser-models";
+import { isLocalModel, loadSpecFor } from "@/lib/browser-models";
 import { BrowserTransport } from "@/lib/browser-transport";
 import { ForgeError } from "@/lib/forge-error";
 import { LocalChatTransport } from "@/lib/local-chat-transport";
@@ -120,6 +120,8 @@ function transportFor(chatId: string): { kind: TransportKind; transport: ChatTra
   // A BYO-chat model is synthetic (derived from the chat connection), and
   // modelById matches it even when the connection has since been re-pointed.
   const model = modelById(modelId);
+  // Anything else would send a conversation the user kept on this device to a server.
+  if (modelId && isLocalModel(modelId) && !model) throw new ForgeError("model-removed");
   const kind = selectTransport(model, useChatProviderStore.getState().baseURL, modelId);
 
   // `model &&` narrows for the compiler; selectTransport only answers

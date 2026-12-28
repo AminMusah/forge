@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useChatStore } from "@/hooks/use-chat-store";
 import { openModel, selectModel } from "@/hooks/use-model-store";
+import { isLocalModel } from "@/lib/browser-models";
 import { taskLabel, taskSpec } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export function useOpenModel(): (model: Model) => void {
   const router = useRouter();
   const createChat = useChatStore((state) => state.createChat);
   const createEmptyChat = useChatStore((state) => state.createEmptyChat);
+  const renameChat = useChatStore((state) => state.renameChat);
 
   return React.useCallback(
     (model: Model) => {
@@ -40,12 +42,12 @@ export function useOpenModel(): (model: Model) => void {
         router.push(`/c/${existing?.id ?? createEmptyChat(model.id)}`);
         return;
       }
-      const id = createChat(
-        `${taskLabel(model.task)} playground for ${model.name}`,
-        model.id
-      );
+      const title = `${taskLabel(model.task)} playground for ${model.name}`;
+      // The first message goes to the AI that writes the page, and a local model's name stays on the device.
+      const id = createChat(isLocalModel(model.id) ? `${taskLabel(model.task)} playground` : title, model.id);
+      if (isLocalModel(model.id)) renameChat(id, title);
       router.push(`/c/${id}`);
     },
-    [router, createChat, createEmptyChat]
+    [router, createChat, createEmptyChat, renameChat]
   );
 }
