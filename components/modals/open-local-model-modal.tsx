@@ -284,6 +284,12 @@ function labelsIn(text: string): string[] {
   return lines.length === 1 ? lines[0].split(",").map((label) => label.trim()).filter(Boolean) : lines;
 }
 
+/** The numbers a model gives its answers as, each with its label: the first few and the last. */
+function numbered(labels: readonly string[]): string {
+  const all = labels.map((label, i) => `${i} = ${label}`);
+  return all.length > 6 ? [...all.slice(0, 4), "…", all.at(-1)].join(", ") : all.join(", ");
+}
+
 const isSize = (text: string) => /^[1-9]\d{0,3}$/.test(text.trim());
 
 function Describe({
@@ -340,7 +346,10 @@ function Describe({
               ? "The file doesn't say how many it needs."
               : wrongCount
                 ? `The model tells ${classifier.labels} labels apart, and here ${labels.length === 1 ? "is 1" : `are ${labels.length}`}.`
-                : `The model tells ${classifier.labels} labels apart. The order matters.`}
+                : `The model tells ${classifier.labels} labels apart.`}
+          </span>
+          <span className="wrap-anywhere text-muted-foreground">
+            {labels.length > 0 ? `Its answers will read: ${numbered(labels)}` : "Start with the label of answer 0, then 1, and so on."}
           </span>
         </label>
         <div className="grid gap-stack-xs">

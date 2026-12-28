@@ -42,6 +42,7 @@ export async function run({ page, context, evidence, stub }) {
   await dialog.getByLabel("Labels").fill("secret-blue\nsecret-green");
   await dialog.getByText("tells 3 labels apart, and here are 2").waitFor();
   assert.ok(await save.isDisabled(), "two labels were accepted for three answers");
+  await dialog.getByText("0 = secret-blue, 1 = secret-green").waitFor();
   await dialog.getByLabel("Labels").fill("secret-blue\nsecret-green\nsecret-red");
   await dialog.getByLabel("Width").fill("16");
   await dialog.getByLabel("Height").fill("16");
