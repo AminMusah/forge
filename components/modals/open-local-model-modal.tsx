@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
-import { replaceLocalModel } from "@/hooks/use-model-store";
+import { openModel as rememberModel, replaceLocalModel } from "@/hooks/use-model-store";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { useTokenStore } from "@/hooks/use-token-store";
 import {
@@ -24,7 +24,8 @@ import {
 } from "@/lib/browser-models";
 import { useHasWebGPU } from "@/lib/client-env";
 import { useLatestRun } from "@/lib/lifetime";
-import { hfTasks, openLabel, taskLabel, taskSpec, type HfTask } from "@/lib/tasks";
+import { loadExamples } from "@/lib/model-check";
+import { checkContract, hfTasks, openLabel, taskLabel, taskSpec, type HfTask } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
 /** Opens a model from a folder on the user's computer, or gives one already here new files. Closing it stops a save and leaves nothing behind. */
@@ -89,13 +90,22 @@ function OpenLocalModel({ replacing, onClose }: { replacing?: Model; onClose: ()
         replaceLocalModel(model);
         await dropOldCopies(saved);
       }
-      return model;
+      return { model, examples: (await loadExamples(model.id)).length };
     },
     {
-      onResult: (model) => {
-        onClose();
-        if (replacing) toast.success(`${model.name} now uses the new files`);
-        else openModel(model);
+      onResult: ({ model, examples }) => {
+        if (replacing) {
+          toast.success(`${model.name} now uses the new files`);
+          if (examples > 0) onOpen("checkModel", { model, rerun: true });
+          else onClose();
+        } else if (checkContract(model.task)) {
+          // First, so closing the check leaves a model the user can find again.
+          rememberModel(model);
+          onOpen("checkModel", { model });
+        } else {
+          onClose();
+          openModel(model);
+        }
       },
       onError: (error) => setView({ at: "pick", why: error instanceof Error ? error.message : String(error) }),
     }
@@ -298,7 +308,7 @@ function Review({ folder, replacing, onBack, onSave }: { folder: LocalFolder; re
           Back
         </Button>
         <Button type="submit" disabled={!version}>
-          {replacing ? "Replace files" : `Save and ${task ? openLabel(task).toLowerCase() : "open"}`}
+          {replacing ? "Replace files" : task && checkContract(task) ? "Save" : `Save and ${task ? openLabel(task).toLowerCase() : "open"}`}
         </Button>
       </DialogFooter>
     </form>

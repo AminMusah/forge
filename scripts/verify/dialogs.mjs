@@ -1,5 +1,5 @@
 import { importApp } from "./harness.mjs";
-import { colourModelFiles, pickFolder, withFolders } from "./local-model.mjs";
+import { RED, colourModelFiles, pickFolder, plainPng, withFolders } from "./local-model.mjs";
 import { outOfReach, pretendWebGPU, seedBrowser, settle } from "./layout.mjs";
 import { standInModel, steerModel } from "./stand-in-model.mjs";
 
@@ -60,6 +60,8 @@ async function startBenchmark(page, plays, shows) {
 }
 
 const LOCAL = "Open your own model";
+/** Named for the folder pickLocal() gives. */
+const CHECK = "Check my-first-fruit-classifier";
 
 async function openLocal(page) {
   await page.goto("/models");
@@ -67,12 +69,14 @@ async function openLocal(page) {
   await page.getByRole("button", { name: "Continue without" }).waitFor();
 }
 
-async function pickLocal(page, files, shows) {
+/** `next` runs while the folder still exists: a save reads its files. */
+async function pickLocal(page, files, shows, next) {
   await openLocal(page);
   await page.getByRole("button", { name: "Continue without" }).click();
   await withFolders({ "my-first-fruit-classifier": files }, async ({ "my-first-fruit-classifier": folder }) => {
     await pickFolder(page, folder);
     await page.getByRole("dialog").getByText(shows).waitFor();
+    await next?.();
   });
 }
 
@@ -93,6 +97,15 @@ const OPEN = {
     const files = colourModelFiles();
     return pickLocal(page, { ...files, "onnx/model_fp16.onnx": files["onnx/model_quantized.onnx"] }, "Saves a copy of");
   },
+  [CHECK]: async (page) => {
+    await pickLocal(page, colourModelFiles(), "Saves a copy of", async () => {
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByRole("button", { name: "Skip and open" }).waitFor();
+    });
+    const files = ["a", "b", "c", "d", "e"].map((name) => ({ name: `${name}.png`, mimeType: "image/png", buffer: plainPng(RED) }));
+    await page.getByLabel("Example files").setInputFiles(files);
+    await page.getByLabel("Expected answer 5").waitFor();
+  },
   [`${BENCHMARK}, plan`]: openBenchmark,
   [`${BENCHMARK}, running`]: (page) => startBenchmark(page, "hangs", "Warming up"),
   [`${BENCHMARK}, result`]: (page) => startBenchmark(page, "works", "Median of 3 runs"),
@@ -100,7 +113,7 @@ const OPEN = {
 };
 
 /** The dialogs that look different as they go, one title per state. */
-export const STATES = Object.keys(OPEN).filter((title) => title.startsWith(BENCHMARK) || title.startsWith(LOCAL));
+export const STATES = Object.keys(OPEN).filter((title) => [BENCHMARK, LOCAL, CHECK].some((name) => title.startsWith(name)));
 
 /** Opens the dialog on that screen and returns what a user can't reach in it, as sentences. */
 export async function cutOffIn({ page, evidence }, title, screen) {

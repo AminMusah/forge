@@ -18,7 +18,7 @@ export const files = [
   "scripts/verify/stand-in-model.mjs",
 ];
 export const asserts =
-  "On a phone (390x844), on one with a short screen (390x480) and on one held sideways (844x390), every row, field and button of the Providers, rename, delete, remove-model and command dialogs, and of the benchmark and own-model dialogs in each of their states, can be brought fully on screen; so can the search dialog's on the tall one";
+  "On a phone (390x844), on one with a short screen (390x480) and on one held sideways (844x390), every row, field and button of the Providers, rename, delete, remove-model and command dialogs, and of the benchmark, own-model and check dialogs in each of their states, can be brought fully on screen; so can the search dialog's on the tall one";
 export const timeoutMs = 480_000;
 
 const EVERY_SCREEN = ["Providers", "Rename chat", "Delete chat", "Remove downloaded model", "Command palette", ...STATES];

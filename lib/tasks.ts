@@ -47,12 +47,22 @@ export interface LocalContract {
   needs: readonly SettingsKind[];
 }
 
+/** How a model's answer is compared with the one a person expects. Only tasks with one right answer have it. */
+export interface CheckContract {
+  /** Whether the answer is one of the labels in config.json, rather than free text. */
+  labelled: boolean;
+  /** The model's answer, from an output of the task's `shape`. */
+  answerOf(output: unknown): string;
+  matches(answer: string, expected: string): boolean;
+}
+
 export type TaskSpec =
   | { surface: "chat"; local: LocalContract; hubFilters?: readonly string[] }
   | {
       surface: "playground";
       local: LocalContract;
       playground: PlaygroundContract;
+      check?: CheckContract;
       openLabel?: string;
       dtypePlan?: (dtype: Dtype) => DtypePlan;
     }
@@ -112,6 +122,24 @@ function cleanTranscript(text: string): string {
     .trim();
 }
 
+const plain = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, " ").trim();
+
+const topLabel: CheckContract = {
+  labelled: true,
+  answerOf: (output) => (output as { label: string }[])[0]?.label ?? "",
+  // ImageNet's labels list synonyms ("tabby, tabby cat"), and any of them is right.
+  matches: (answer, expected) => plain(expected) !== "" && [answer, ...answer.split(",")].some((name) => plain(name) === plain(expected)),
+};
+
+/** Models differ in how they write a sentence, not only in what they hear. */
+const words = (text: string) => plain(text.replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, " "));
+
+const sameWords: CheckContract = {
+  labelled: false,
+  answerOf: (output) => (output as { text: string }).text,
+  matches: (answer, expected) => words(expected) !== "" && words(answer) === words(expected),
+};
+
 export const TASKS = {
   "audio-classification": {
     surface: "playground",
@@ -126,6 +154,7 @@ export const TASKS = {
     surface: "playground",
     local: { heads: ["ForCTC", "ForSpeechSeq2Seq", "WhisperForConditionalGeneration", "MoonshineForConditionalGeneration"], needs: ["tokenizer", "preprocessor"] },
     openLabel: "Transcribe",
+    check: sameWords,
     // The encoder is the small graph and degrades badly quantized; the decoder
     // is the bulk of the weights and holds up at q4.
     dtypePlan: (dtype: Dtype) => ({ encoder_model: "fp32", decoder_model_merged: dtype }),
@@ -198,6 +227,7 @@ export const TASKS = {
   "image-classification": {
     surface: "playground",
     local: { heads: ["ForImageClassification"], needs: ["preprocessor"] },
+    check: topLabel,
     playground: {
       input: "image",
       shape: ranked,
@@ -270,6 +300,7 @@ export const TASKS = {
   "text-classification": {
     surface: "playground",
     local: { heads: ["ForSequenceClassification"], needs: ["tokenizer"] },
+    check: topLabel,
     playground: {
       input: "text",
       shape: ranked,
@@ -382,6 +413,12 @@ export function playgroundContract(task: HfTask): PlaygroundContract {
   const spec = taskSpec(task);
   if (spec.surface !== "playground") throw new Error(`${task} has no playground.`);
   return spec.playground;
+}
+
+/** Null for a task whose answers have no single right one. */
+export function checkContract(task: HfTask): CheckContract | null {
+  const spec = taskSpec(task);
+  return (spec.surface === "playground" && spec.check) || null;
 }
 
 export function dtypePlan(task: HfTask, dtype: Dtype): DtypePlan {

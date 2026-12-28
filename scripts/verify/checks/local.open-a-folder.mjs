@@ -68,7 +68,8 @@ export async function run({ page, context, evidence, stub }) {
     assert.equal(await dialog(page).getByLabel("Name").inputValue(), "fruit-sorter");
     await dialog(page).getByLabel("Name").fill(SECRET_NAME);
     await evidence.screenshot("review");
-    await dialog(page).getByRole("button", { name: "Save and use in playground" }).click();
+    await dialog(page).getByRole("button", { name: "Save", exact: true }).click();
+    await dialog(page).getByRole("button", { name: "Skip and open" }).click();
 
     await page.waitForURL(/\/c\//);
     assert.equal(await top(page), "red");

@@ -9,12 +9,15 @@ export type ModalType =
   | "providers"
   | "removeModel"
   | "openLocalModel"
+  | "checkModel"
   | "benchmark";
 
 export interface ModalData {
   chat?: ChatSummary;
-  /** For openLocalModel: the local model whose files are replaced. Absent, the files become a new one. */
+  /** For openLocalModel: the local model whose files are replaced. Absent, the files become a new one. For checkModel: the model to check. */
   model?: Model;
+  /** For checkModel: run the saved examples at once, because the model's files just changed. */
+  rerun?: boolean;
   /** Size of the weights about to be freed, for the removeModel dialog. */
   size?: string;
   /** Name to show in removeModel when there's no full `model` (e.g. Ollama). */
