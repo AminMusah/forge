@@ -1,5 +1,5 @@
 import { importApp } from "./harness.mjs";
-import { colourModelFiles, pickFolder, withFolders } from "./local-model.mjs";
+import { colourModelFiles, ownModelButton, pickFolder, withFolders } from "./local-model.mjs";
 import { outOfReach, pretendWebGPU, seedBrowser, settle } from "./layout.mjs";
 import { standInModel, steerModel } from "./stand-in-model.mjs";
 
@@ -63,7 +63,7 @@ const LOCAL = "Open your own model";
 
 async function openLocal(page) {
   await page.goto("/models");
-  await page.getByRole("button", { name: LOCAL }).click();
+  await ownModelButton(page).click();
   await page.getByRole("button", { name: "Continue without" }).waitFor();
 }
 

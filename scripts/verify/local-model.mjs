@@ -114,6 +114,9 @@ export async function withFolders(folders, work) {
   }
 }
 
+/** The Models page's button. The sidebar has one of the same name, before it. */
+export const ownModelButton = (page) => page.getByRole("button", { name: "Open your own model" }).last();
+
 /** Gives the open dialog a folder, as its file picker does. */
 export const pickFolder = (page, folder) => page.getByLabel("Model folder").setInputFiles(folder);
 
