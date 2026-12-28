@@ -92,10 +92,12 @@ function CheckModel({ model, rerun, onClose }: { model: Model; rerun: boolean; o
       onResult: (loaded) => {
         setLabels(loaded.labels);
         const stored = loaded.examples.map(toRow);
-        if (rerun && stored.length > 0) checkAll(stored);
-        else setRows(stored);
+        // Pictures can be added before the stored ones are read. They stay.
+        const added = rows ?? [];
+        if (rerun && stored.length > 0 && added.length === 0) checkAll(stored);
+        else setRows([...stored, ...added]);
       },
-      onError: () => setRows([]),
+      onError: () => setRows((now) => now ?? []),
     }
   );
   React.useEffect(() => load(), [load]);
