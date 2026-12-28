@@ -16,7 +16,8 @@ import { useLocalEndpoints } from "@/lib/deployment/client";
 import { useLatestRun } from "@/lib/lifetime";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
 import { useOpenModel } from "@/hooks/use-open-model";
-import { openLabel, taskLabel } from "@/lib/tasks";
+import { dropExamples } from "@/lib/model-check";
+import { checkContract, openLabel, taskLabel } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
 type Downloads = Awaited<ReturnType<typeof listDownloads>>;
@@ -131,7 +132,10 @@ export default function DownloadedPage() {
       onConfirm: async () => {
         await removeDownload(e.id);
         // Without its files it is nothing: Forge can't download it again.
-        if (isLocalModel(e.id)) forgetModel(e.id);
+        if (isLocalModel(e.id)) {
+          forgetModel(e.id);
+          await dropExamples(e.id);
+        }
         toast.success(`${e.label} removed`);
         setDownloads(await listDownloads());
       },
@@ -175,6 +179,7 @@ export default function DownloadedPage() {
           onUse={openModel}
           onForget={forgetModel}
           onReplace={(model) => onOpen("openLocalModel", { model })}
+          onCheck={(model) => onOpen("checkModel", { model })}
         />
 
         {localBase ? (
@@ -209,6 +214,7 @@ function Section({
   onUse,
   onForget,
   onReplace,
+  onCheck,
 }: {
   title: string;
   entries: Entry[] | null;
@@ -220,6 +226,8 @@ function Section({
   onForget?: (modelId: string) => void;
   /** Gives a model from the user's own files new ones. */
   onReplace?: (model: Model) => void;
+  /** Compares a local model's answers with the ones its user expects. */
+  onCheck?: (model: Model) => void;
 }) {
   return (
     <div>
@@ -254,6 +262,11 @@ function Section({
               {/* Already downloaded, so opening it is the cheap, obvious next
                   step — this page listed what you have without offering any way
                   to use it. */}
+              {onCheck && entry.model && isLocalModel(entry.id) && entry.bytes > 0 && checkContract(entry.model.task) && (
+                <Button size="sm" variant="outline" onClick={() => onCheck(entry.model!)}>
+                  Check
+                </Button>
+              )}
               {onReplace && entry.model && isLocalModel(entry.id) && (
                 <Button size="sm" variant="outline" onClick={() => onReplace(entry.model!)}>
                   Replace files

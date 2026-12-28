@@ -80,6 +80,13 @@ export async function saveLocalFiles(files: LocalFiles, { signal, onProgress, mo
   return { modelId, filesId };
 }
 
+/** The labels a saved classifier answers with, from its config.json. Empty when it names none. */
+export async function labelsOf({ filesId }: Pick<SavedCopy, "filesId">): Promise<string[]> {
+  const cache = await caches.open(CACHE_NAME);
+  const config = await (await cache.match(cachedFile(filesId, "config.json")))?.json();
+  return Object.values(config?.id2label ?? {}).filter((label) => typeof label === "string");
+}
+
 /** Deletes every copy of the model but the one named, and the warm one with it. For after the catalog points at the new copy. */
 export async function dropOldCopies({ modelId, filesId }: SavedCopy): Promise<void> {
   await dropCopies((name) => name !== filesId && modelOf(name) === modelId);

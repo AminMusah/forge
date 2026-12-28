@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { CommandPalette } from "@/components/command-palette/command-palette";
 import { BenchmarkModal } from "@/components/modals/benchmark-modal";
+import { CheckModelModal } from "@/components/modals/check-model-modal";
 import { DeleteChatModal } from "@/components/modals/delete-chat-modal";
 import { OpenLocalModelModal } from "@/components/modals/open-local-model-modal";
 import { ProvidersModal } from "@/components/modals/providers-modal";
@@ -39,6 +40,7 @@ export function ModalProvider() {
       <ProvidersModal />
       <RemoveModelModal />
       <OpenLocalModelModal />
+      <CheckModelModal />
       <BenchmarkModal />
       <CommandPalette />
     </>
