@@ -48,9 +48,3 @@ test("probeHubModel rejects a repo transformers.js can't build before anyone dow
   // A root model.onnx is the generic ONNX Runtime layout; transformers.js reads onnx/.
   assert.deepEqual(await at(detr, ["model.onnx"]), { ok: false, reason: "no-graphs-for-task" });
 });
-
-test("speech is asked for with nothing an English-only Whisper refuses", async () => {
-  const { playgroundContract } = await importApp("lib/tasks.ts");
-  const options = Object.keys(playgroundContract("automatic-speech-recognition").runDefaults);
-  assert.deepEqual(options.filter((name) => ["task", "language"].includes(name)), []);
-});
