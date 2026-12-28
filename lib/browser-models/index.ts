@@ -27,6 +27,17 @@ export {
 } from "./client";
 export { isLocalModel } from "./local-id";
 export { readFolder, versionsFor, type LocalFolder, type LocalVersion } from "./local-folder";
+export {
+  BARE_FILE,
+  BARE_TASK,
+  bareVersion,
+  readBareClassifier,
+  savedBareSettings,
+  scalings,
+  type BareClassifier,
+  type BareSettings,
+  type Scaling,
+} from "./bare-graph";
 export { dropOldCopies, labelsOf, mayNotFit, saveLocalFiles, spaceLeft, type LocalFiles, type SavedCopy } from "./local-store";
 export type { ChatTurn, RouteTurn, RunInput } from "./protocol";
 export type { Device, GenerationStats, InferenceStats, LoadStats, RunStats } from "./stats";

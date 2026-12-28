@@ -23,7 +23,7 @@ export function CheckModelModal() {
   return (
     <Dialog open={model !== undefined} onOpenChange={(value) => !value && onClose()} disablePointerDismissal>
       <DialogContent className="max-h-[85vh] grid-rows-[auto_1fr_auto] overflow-hidden">
-        {model && <CheckModel key={model.filesId} model={model} rerun={data.rerun === true} onClose={onClose} />}
+        {model && <CheckModel key={model.filesId} model={model} rerun={data.rerun === true} required={data.required === true} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   );
@@ -44,7 +44,8 @@ interface Row extends Example {
 
 const isReady = ({ input, expected }: Row) => expected.trim() !== "" && (typeof input !== "string" || input.trim() !== "");
 
-function CheckModel({ model, rerun, onClose }: { model: Model; rerun: boolean; onClose: () => void }) {
+function CheckModel({ model, rerun, required, onClose }: { model: Model; rerun: boolean; required: boolean; onClose: () => void }) {
+  const { onOpen } = useModal();
   const openModel = useOpenModel();
   const contract = checkContract(model.task)!;
   const kind = KINDS[playgroundContract(model.task).input];
@@ -106,6 +107,7 @@ function CheckModel({ model, rerun, onClose }: { model: Model; rerun: boolean; o
 
   const all = rows ?? [];
   const done = !running && all.length > 0 && all.every(({ verdict }) => verdict);
+  const answered = done && all.some(({ verdict }) => verdict?.is !== "unusable");
   const matches = all.filter(({ verdict }) => verdict?.is === "match").length;
 
   return (
@@ -161,6 +163,15 @@ function CheckModel({ model, rerun, onClose }: { model: Model; rerun: boolean; o
             </p>
           )}
         </div>
+        {required && !running && !answered && !problem && <p className="text-muted-foreground">Check at least one before you open it. Only its answers show whether the labels, size and scaling are right.</p>}
+        {required && (problem || (done && matches < all.length)) && (
+          <Stack gap="xs">
+            <p className="text-muted-foreground">If the answers look wrong, the order of the labels or the colour scaling may be. To change them, pick the file again.</p>
+            <Button size="sm" variant="outline" className="self-start" onClick={() => onOpen("openLocalModel", { model })}>
+              Change settings
+            </Button>
+          </Stack>
+        )}
         {problem && (
           <p role="alert" className="wrap-anywhere text-destructive">
             {problem}
@@ -175,16 +186,18 @@ function CheckModel({ model, rerun, onClose }: { model: Model; rerun: boolean; o
           </Button>
         ) : (
           <>
-            <Button
-              variant={done ? "default" : "outline"}
-              className={done ? "sm:order-last" : undefined}
-              onClick={() => {
-                onClose();
-                openModel(model);
-              }}
-            >
-              {done ? openLabel(model.task) : "Skip and open"}
-            </Button>
+            {(answered || !required) && (
+              <Button
+                variant={done ? "default" : "outline"}
+                className={done ? "sm:order-last" : undefined}
+                onClick={() => {
+                  onClose();
+                  openModel(model);
+                }}
+              >
+                {done ? openLabel(model.task) : "Skip and open"}
+              </Button>
+            )}
             <Button variant={done ? "outline" : "default"} disabled={all.length === 0 || !all.every(isReady)} onClick={() => checkAll(all)}>
               {done ? "Check again" : "Check"}
             </Button>

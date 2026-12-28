@@ -97,6 +97,13 @@ const OPEN = {
     const files = colourModelFiles();
     return pickLocal(page, { ...files, "onnx/model_fp16.onnx": files["onnx/model_quantized.onnx"] }, "Saves a copy of");
   },
+  [`${LOCAL}, describe`]: async (page) => {
+    await openLocal(page);
+    await page.getByRole("button", { name: "Continue without" }).click();
+    const buffer = Buffer.from(colourModelFiles()["onnx/model_quantized.onnx"]);
+    await page.getByLabel("Single model file").setInputFiles({ name: "fruit.onnx", mimeType: "application/octet-stream", buffer });
+    await page.getByLabel("Colour scaling").waitFor();
+  },
   [CHECK]: async (page) => {
     await pickLocal(page, colourModelFiles(), "Saves a copy of", async () => {
       await page.getByRole("button", { name: "Save", exact: true }).click();
