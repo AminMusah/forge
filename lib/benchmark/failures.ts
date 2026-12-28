@@ -11,8 +11,8 @@ import type { FailureCode } from "@/lib/forge-error";
  *
  * "circumstances": the model never got a fair try.
  *
- * "elsewhere": a failure of Forge's routes or of a model provider, which no job
- * in the browser meets.
+ * "elsewhere": a failure of Forge's routes, of a model provider or of a local
+ * model's files, which no recorded job meets.
  */
 type Verdict = "model" | "circumstances" | "elsewhere";
 
@@ -30,7 +30,6 @@ const VERDICTS: Record<FailureCode, Verdict> = {
   "gpu-withheld": "circumstances",
   "download-failed": "circumstances",
   "unreadable-image": "circumstances",
-  "files-gone": "circumstances",
   "no-speech": "circumstances",
 
   "edge-rejected": "elsewhere",
@@ -50,12 +49,13 @@ const VERDICTS: Record<FailureCode, Verdict> = {
   "local-unreachable": "elsewhere",
   "model-not-installed": "elsewhere",
   "run-refused": "elsewhere",
-  // Saving a local model, which happens before any job.
+  // Only a local model meets these, and none of its jobs is recorded.
   "no-space": "elsewhere",
   "unreadable-file": "elsewhere",
+  "files-gone": "elsewhere",
 };
 
 export const countsAgainstModel = (code: FailureCode) => VERDICTS[code] === "model";
 
-/** Whether a job in the browser can fail with `code` at all. */
+/** Whether the record of a job in the browser can carry `code` at all. */
 export const isJobFailure = (code: FailureCode) => VERDICTS[code] !== "elsewhere";
