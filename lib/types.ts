@@ -35,6 +35,8 @@ export interface Model {
    * degenerates into loops regardless of sampling.
    */
   dtype?: Dtype;
+  /** The saved copy of the files a local model runs from. Hub models have none. */
+  filesId?: string;
   /** Quantizations this model actually ships (from its ONNX files). */
   dtypes?: Dtype[];
 }

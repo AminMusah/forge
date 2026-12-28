@@ -7,6 +7,7 @@ import { TASKS, playgroundContract } from "@/lib/tasks";
 
 import type { ModelJob, ReleaseJob, WorkerRequest, WorkerResponse } from "./protocol";
 import { forget, readInPieces } from "./prompt-pieces";
+import { isLocalModel } from "./local-id";
 import { transformers } from "./runtime";
 import type { LoadSpec } from "./spec";
 import { generationMeter, loadMeter, type LoadStats, type RunStats, type Work } from "./stats";
@@ -82,8 +83,8 @@ function ready(model: Loaded, { dtype, device }: LoadSpec, load: LoadStats): Rea
 }
 
 async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
-  const { task, modelId, dtype, device } = spec;
-  const key = JSON.stringify([task, modelId, dtype, device]);
+  const { task, modelId, filesId, dtype, device } = spec;
+  const key = JSON.stringify([task, filesId, dtype, device]);
   if (loaded?.key === key) return ready(loaded, spec, { source: "memory" });
   phase = "load";
 
@@ -105,7 +106,9 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
 
   post({ type: "progress", id, text: earlier ? "WebGPU couldn't run this model — using CPU…" : "Loading model…" });
 
-  const { pipeline, env } = await transformers();
+  const { ModelRegistry, pipeline, env } = await transformers();
+  // Only the user has these files, so say they are gone rather than what the library says of a missing one.
+  if (isLocalModel(modelId) && !(await ModelRegistry.get_file_metadata(filesId, "config.json")).exists) throw new ForgeError("files-gone");
   const meter = loadMeter(earlier);
   loadInProgress = meter;
   let lastPercent = -1;
@@ -121,7 +124,7 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
       }
       if (event.status === "done") {
         meter.fileReady();
-        if (!served) post({ type: "served", id });
+        if (!served && !isLocalModel(modelId)) post({ type: "served", id });
         served = true;
       }
       // The library sizes every file before it downloads any, so this total is
@@ -154,7 +157,7 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
   // narrowed to it, so cast. The string is a real task name either way.
   let pipe;
   try {
-    pipe = await pipeline(task as "object-detection", modelId, options);
+    pipe = await pipeline(task as "object-detection", filesId, options);
   } finally {
     env.fetch = libraryFetch;
   }

@@ -37,7 +37,7 @@
       }
     ],
     "sources": {
-      "lib/browser-models/worker.ts": "sha256:a486ab99b0f2fa9e9e9313438af7bca9e2ffc51490c46eb4ab17c49928b96662",
+      "lib/browser-models/worker.ts": "sha256:9833ae71b1179446a047efbdfa48a8efb5a8ddfb113e1a0c6e6b79212ada36f4",
       "lib/tasks.ts": "sha256:0e69411e62e71460810557aae53490859cc8ba2eab3eda33297865f910fe843b"
     }
   },
@@ -58,6 +58,6 @@
     "tasks.outputs-match-contract",
     "worker.recovers"
   ],
-  "head": "bdc9aa8bba1eae7567945ba87c5390d3d66503fb",
-  "at": "2026-12-22"
+  "head": "1626a4efc7bfd86f9dbbb825717b572f3cf8e229",
+  "at": "2026-12-28"
 }

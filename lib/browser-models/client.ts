@@ -15,7 +15,8 @@ export interface JobReport {
   /**
    * The Hub, or the browser's cache of it, served the model to a request that
    * carried no credentials. Without that, the id may be private, or not a model
-   * at all: the command palette loads whatever id the user types.
+   * at all: the command palette loads whatever id the user types. A model opened
+   * from the user's own files never is.
    */
   isPublic: boolean;
   /** A person using Forge, or one step of a standard run, whose owner records the whole. */
@@ -81,7 +82,7 @@ const forcedDevice = typeof window === "undefined" ? undefined : deviceOverride(
 
 /** The loads WebGPU refused in this tab. Their later jobs go straight to the CPU instead of failing on WebGPU again. */
 const refusedByWebGPU = new Set<string>();
-const loadKey = ({ task, modelId, dtype }: LoadSpec) => JSON.stringify([task, modelId, dtype]);
+const loadKey = ({ task, filesId, dtype }: LoadSpec) => JSON.stringify([task, filesId, dtype]);
 
 function placed(spec: LoadSpec): LoadSpec {
   const device = forcedDevice ?? (refusedByWebGPU.has(loadKey(spec)) ? "wasm" : undefined);

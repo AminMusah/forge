@@ -3,7 +3,8 @@ import type { PretrainedConfig } from "@huggingface/transformers";
 import { dtypePlan, type HfTask } from "@/lib/tasks";
 
 import { release } from "./client";
-import { CACHE_NAME, transformers } from "./runtime";
+import { modelOf } from "./local-id";
+import { CACHE_NAME, cachedName, transformers } from "./runtime";
 import { DEFAULT_DTYPE, DTYPES, type Dtype, type LoadSpec } from "./spec";
 
 let modelTypes: Promise<Set<string>> | null = null;
@@ -70,17 +71,21 @@ export interface DownloadState {
 export async function downloadState(spec: LoadSpec, signal: AbortSignal): Promise<DownloadState> {
   const { ModelRegistry } = await transformers();
   const options = { dtype: spec.dtype, device: spec.device };
-  const present = await ModelRegistry.is_pipeline_cached(spec.task, spec.modelId, options);
+  const present = await ModelRegistry.is_pipeline_cached(spec.task, spec.filesId, options);
   signal.throwIfAborted();
   // Reads the model's real config.json, so .onnx_data chunks are listed.
-  const files = await ModelRegistry.get_pipeline_files(spec.task, spec.modelId, options);
+  const files = await ModelRegistry.get_pipeline_files(spec.task, spec.filesId, options);
   signal.throwIfAborted();
-  const sizes = await Promise.all(files.map((file) => ModelRegistry.get_file_metadata(spec.modelId, file)));
+  const sizes = await Promise.all(files.map((file) => ModelRegistry.get_file_metadata(spec.filesId, file)));
   signal.throwIfAborted();
   return { present, bytes: sizes.reduce((total, meta) => total + (meta.size ?? 0), 0) };
 }
 
-const HUB_FILE = /^https:\/\/huggingface\.co\/(.+?)\/resolve\//;
+/** The model a cached file belongs to. */
+function cachedModel(url: string): string | null {
+  const name = cachedName(url);
+  return name && modelOf(name);
+}
 
 async function openCache(): Promise<Cache | null> {
   if (typeof caches === "undefined") return null;
@@ -105,7 +110,7 @@ export async function removeDownload(modelId: string): Promise<void> {
   const cache = await openCache();
   if (cache) {
     const keys = await cache.keys();
-    await Promise.all(keys.filter((key) => HUB_FILE.exec(key.url)?.[1] === modelId).map((key) => cache.delete(key)));
+    await Promise.all(keys.filter((key) => cachedModel(key.url) === modelId).map((key) => cache.delete(key)));
   }
   await release(modelId);
 }
@@ -116,7 +121,7 @@ export async function listDownloads(): Promise<{ modelId: string; bytes: number 
   if (!cache) return [];
   const byModel = new Map<string, number>();
   for (const key of await cache.keys()) {
-    const modelId = HUB_FILE.exec(key.url)?.[1];
+    const modelId = cachedModel(key.url);
     if (modelId) byModel.set(modelId, (byModel.get(modelId) ?? 0) + sizeOf(await cache.match(key)));
   }
   return Array.from(byModel, ([modelId, bytes]) => ({ modelId, bytes })).sort((a, b) => b.bytes - a.bytes);

@@ -2,7 +2,7 @@ import * as React from "react";
 import { create } from "zustand";
 
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
-import { DTYPES, subscribeJobs, type Dtype, type JobReport } from "@/lib/browser-models";
+import { DTYPES, isLocalModel, subscribeJobs, type Dtype, type JobReport } from "@/lib/browser-models";
 import { quarantines, type FailureCode } from "@/lib/forge-error";
 import { defaultChatModel, defaultModels } from "@/lib/models";
 import { persisted } from "@/lib/persisted";
@@ -19,9 +19,9 @@ import type { Model } from "@/lib/types";
 
 declare const openedBrand: unique symbol;
 /**
- * A Hub model as it was when the user opened it. Only recordFromHub() makes
- * one, and it refuses curated ids, so a curated model can't be written into
- * storage.
+ * A Hub model as it was when the user opened it, or a model from their own files.
+ * Only recordOpened() makes one, and it refuses curated ids, so a curated model
+ * can't be written into storage.
  */
 export type OpenedModel = Omit<Model, "chatConnection" | "reasoning"> & { readonly [openedBrand]: true };
 
@@ -42,10 +42,12 @@ interface PersistedModels {
 
 const CURATED = new Set(defaultModels.map((m) => m.id));
 
-function recordFromHub(model: Model): OpenedModel | null {
+function recordOpened(model: Model): OpenedModel | null {
   if (CURATED.has(model.id) || model.chatConnection) return null;
-  const { id, name, description, task, provider, runtime, dtype, dtypes } = model;
-  return { id, name, description, task, provider, runtime, dtype, dtypes } as OpenedModel;
+  const { id, name, description, task, provider, runtime, dtype, dtypes, filesId } = model;
+  // A local model is its saved files.
+  if (isLocalModel(id) !== (filesId !== undefined)) return null;
+  return { id, name, description, task, provider, runtime, dtype, dtypes, filesId } as OpenedModel;
 }
 
 const isDtype = (value: unknown): value is Dtype => DTYPES.includes(value as Dtype);
@@ -57,7 +59,7 @@ function parseOpened(stored: unknown): OpenedModel | null {
   if (typeof m.id !== "string" || typeof m.name !== "string" || typeof m.task !== "string" || !(m.task in TASKS)) {
     return null;
   }
-  return recordFromHub({
+  return recordOpened({
     id: m.id,
     name: m.name,
     description: typeof m.description === "string" ? m.description : "",
@@ -66,6 +68,7 @@ function parseOpened(stored: unknown): OpenedModel | null {
     runtime: m.runtime === "browser" || m.runtime === "server" ? m.runtime : undefined,
     dtype: isDtype(m.dtype) ? m.dtype : undefined,
     dtypes: Array.isArray(m.dtypes) ? m.dtypes.filter(isDtype) : undefined,
+    filesId: typeof m.filesId === "string" ? m.filesId : undefined,
   });
 }
 
@@ -146,9 +149,9 @@ export function selectModel(modelId: string): void {
   useModelStore.setState({ selectedId: modelId });
 }
 
-/** Remembers a Hub model the user opened. Curated models are in the catalog already. */
+/** Remembers a model the user opened, from the Hub or their own files. Curated models are in the catalog already. */
 export function openModel(model: Model): void {
-  const record = recordFromHub(model);
+  const record = recordOpened(model);
   // Upsert: a search result carries fresher fields (the pinned provider) than an earlier record.
   if (record) useModelStore.setState((s) => ({ opened: { ...s.opened, [record.id]: record } }));
   if (model.reasoning) markReasoning(model.id);
