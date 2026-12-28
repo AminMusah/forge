@@ -163,9 +163,8 @@ export const TASKS = {
       shape: object({ text: string() }),
       hint: "Let the user drop or pick an audio file, show a running/loading state, then show the transcript with a copy button.",
       runDefaults: {
-        // Transcribe, never translate: left alone, Whisper renders French as
-        // English and looks like it worked.
-        task: "transcribe",
+        // No `task` or `language`: an English-only Whisper refuses both, and
+        // transformers.js transcribes with any other when neither is given.
         // Whisper sees 30 seconds at a time; the overlap keeps a word on a seam whole.
         chunk_length_s: 30,
         stride_length_s: 5,
