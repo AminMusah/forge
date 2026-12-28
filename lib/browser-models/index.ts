@@ -5,7 +5,7 @@
  */
 export { DEFAULT_DTYPE, DTYPES, loadSpecFor, type Dtype, type DtypePlan, type LoadSpec } from "./spec";
 export {
-  downloadState,
+  downloadState, dropOtherVersions,
   formatBytes,
   listDownloads,
   probeHubModel,

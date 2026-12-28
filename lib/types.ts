@@ -37,6 +37,8 @@ export interface Model {
   dtype?: Dtype;
   /** The saved copy of the files a local model runs from. Hub models have none. */
   filesId?: string;
+  /** The commit a shared link opened the model at. Absent, the Hub's latest is used. */
+  revision?: string;
   /** Quantizations this model actually ships (from its ONNX files). */
   dtypes?: Dtype[];
 }

@@ -17,7 +17,7 @@ import { formatBytes, savedFiles } from "@/lib/browser-models";
 import { useLatestRun } from "@/lib/lifetime";
 import { hubSession, startSignIn, type HubSession, type PageRef } from "@/lib/sharing/hugging-face";
 import { publish, PublishError, type Publication } from "@/lib/sharing/publish";
-import { licences, repoName, type Licence } from "@/lib/sharing/repo";
+import { licences, repoName, sharedLink, type Licence } from "@/lib/sharing/repo";
 import { openLabel, taskSpec } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
@@ -282,19 +282,29 @@ function Size({ filesId }: { filesId: string }) {
 }
 
 function Shared({ repo, name, onClose }: { repo: string; name: string; onClose: () => void }) {
+  const link = sharedLink(repo);
+  const copy = () =>
+    void navigator.clipboard.writeText(link).then(
+      () => toast.success("Link copied"),
+      () => toast.error("Couldn't copy the link", { description: "Select it and copy it yourself." })
+    );
+
   return (
     <>
       <DialogHeader>
         <DialogTitle className="wrap-anywhere">{name} is shared</DialogTitle>
-        <DialogDescription>It is public, in your own Hugging Face account.</DialogDescription>
+        <DialogDescription>Anyone with this link can run it in their browser. The files are in your own Hugging Face account.</DialogDescription>
       </DialogHeader>
-      <code className="rounded-md border bg-muted p-stack-xs text-xs wrap-anywhere">huggingface.co/{repo}</code>
+      <code className="rounded-md border bg-muted p-stack-xs text-xs wrap-anywhere">{link}</code>
       <DialogFooter>
         <Button variant="outline" nativeButton={false} render={<a href={`https://huggingface.co/${repo}`} target="_blank" rel="noreferrer" />}>
           View on Hugging Face
           <ArrowUpRight2 />
         </Button>
-        <Button onClick={onClose}>Done</Button>
+        <Button variant="outline" onClick={onClose}>
+          Done
+        </Button>
+        <Button onClick={copy}>Copy link</Button>
       </DialogFooter>
     </>
   );

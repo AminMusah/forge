@@ -144,14 +144,14 @@ function worked({ load, device, dtype, ...work }: RunStats): Extract<RunRecord["
 
 /**
  * The record of one job, or null when it may not be recorded: the model isn't
- * known to be public (JobReport.isPublic), the job measured nothing, or
+ * known to be public (JobReport.isPublic) or came from a shared link, the job measured nothing, or
  * something in it doesn't fit the schema.
  */
 export function runRecord(
   { spec, isPublic, outcome }: JobReport,
   { gpu, browser, origin }: { gpu: GpuAdapter | null; browser: Browser; origin: RunRecord["origin"] }
 ): RunRecord | null {
-  if (!isPublic || (outcome.result === "worked" && !outcome.stats)) return null;
+  if (!isPublic || spec.revision !== undefined || (outcome.result === "worked" && !outcome.stats)) return null;
   const record = {
     v: 1,
     runtime: "browser",

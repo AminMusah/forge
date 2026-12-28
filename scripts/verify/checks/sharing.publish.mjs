@@ -113,7 +113,7 @@ export async function run({ page, context, baseURL, evidence, stub }) {
   await dialog.getByRole("button", { name: "Done" }).click();
   await page.reload();
   await share.click();
-  await dialog.getByText(`huggingface.co/${repo}`).waitFor();
+  await dialog.getByText(`/m/${repo}`).waitFor();
 
   assert.ok(toForge.length > 0, "no request was recorded");
   assert.ok(!toForge.some((sent) => sent.includes(ACCESS_TOKEN)), "the sign-in reached Forge's server");

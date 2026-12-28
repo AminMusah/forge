@@ -44,10 +44,10 @@ const CURATED = new Set(defaultModels.map((m) => m.id));
 
 function recordOpened(model: Model): OpenedModel | null {
   if (CURATED.has(model.id) || model.chatConnection) return null;
-  const { id, name, description, task, provider, runtime, dtype, dtypes, filesId } = model;
+  const { id, name, description, task, provider, runtime, dtype, dtypes, filesId, revision } = model;
   // A local model is its saved files.
   if (isLocalModel(id) !== (filesId !== undefined)) return null;
-  return { id, name, description, task, provider, runtime, dtype, dtypes, filesId } as OpenedModel;
+  return { id, name, description, task, provider, runtime, dtype, dtypes, filesId, revision } as OpenedModel;
 }
 
 const isDtype = (value: unknown): value is Dtype => DTYPES.includes(value as Dtype);
@@ -69,6 +69,7 @@ function parseOpened(stored: unknown): OpenedModel | null {
     dtype: isDtype(m.dtype) ? m.dtype : undefined,
     dtypes: Array.isArray(m.dtypes) ? m.dtypes.filter(isDtype) : undefined,
     filesId: typeof m.filesId === "string" ? m.filesId : undefined,
+    revision: typeof m.revision === "string" ? m.revision : undefined,
   });
 }
 

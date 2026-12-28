@@ -70,13 +70,14 @@ export interface DownloadState {
  */
 export async function downloadState(spec: LoadSpec, signal: AbortSignal): Promise<DownloadState> {
   const { ModelRegistry } = await transformers();
-  const options = { dtype: spec.dtype, device: spec.device };
+  const { revision } = spec;
+  const options = { dtype: spec.dtype, device: spec.device, revision };
   const present = await ModelRegistry.is_pipeline_cached(spec.task, spec.filesId, options);
   signal.throwIfAborted();
   // Reads the model's real config.json, so .onnx_data chunks are listed.
   const files = await ModelRegistry.get_pipeline_files(spec.task, spec.filesId, options);
   signal.throwIfAborted();
-  const sizes = await Promise.all(files.map((file) => ModelRegistry.get_file_metadata(spec.filesId, file)));
+  const sizes = await Promise.all(files.map((file) => ModelRegistry.get_file_metadata(spec.filesId, file, { revision })));
   signal.throwIfAborted();
   return { present, bytes: sizes.reduce((total, meta) => total + (meta.size ?? 0), 0) };
 }
@@ -113,6 +114,14 @@ export async function removeDownload(modelId: string): Promise<void> {
     await Promise.all(keys.filter((key) => cachedModel(key.url) === modelId).map((key) => cache.delete(key)));
   }
   await release(modelId);
+}
+
+/** Deletes the cached files of every version of a Hub model but one, so an updated shared model doesn't take the space twice. */
+export async function dropOtherVersions(modelId: string, revision: string): Promise<void> {
+  const cache = await openCache();
+  if (!cache) return;
+  const stale = (await cache.keys()).filter(({ url }) => cachedModel(url) === modelId && !url.includes(`/resolve/${revision}/`));
+  await Promise.all(stale.map((key) => cache.delete(key)));
 }
 
 /** Every model with files in the cache, largest first. Read from the cache itself, so orphans show up. */

@@ -27,6 +27,10 @@ test("the card names a licence and a task only where Hugging Face has the word",
   assert.doesNotMatch(await cardOf("text2text-generation", "none"), /license|pipeline_tag/);
 });
 
+test("the card links to the shared model", async () => {
+  assert.match(await cardOf("image-classification", "mit"), /\]\(https:\/\/modelplayground\.dev\/m\/someone\/fruit\)/);
+});
+
 test("a chat model has no page", () => {
   const files = (page) => [...forgeFiles({ repo: "someone/fruit", model: { task: "text-generation", dtype: "q4" }, licence: "mit", page }).keys()];
   assert.deepEqual(files(undefined), [MANIFEST, "README.md"]);
