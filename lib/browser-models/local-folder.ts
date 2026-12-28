@@ -78,7 +78,7 @@ export async function readFolder(picked: readonly File[]): Promise<Answer<{ fold
   }
 
   const configs = paths.filter((path) => fileName(path) === "config.json").sort((a, b) => a.length - b.length);
-  if (configs.length === 0) return { ok: false, why: "This folder has no config.json, the file that says what kind of model this is. It is saved beside the model when you export it." };
+  if (configs.length === 0) return { ok: false, why: "This folder has no config.json, the file that says what kind of model this is. It is saved beside the model when you export it. If the model is an image classifier, you can choose its .onnx file by itself instead." };
   const root = folderOf(configs[0]);
   let config: ModelConfig | null = null;
   try {

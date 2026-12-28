@@ -18,6 +18,8 @@ export interface ModalData {
   model?: Model;
   /** For checkModel: run the saved examples at once, because the model's files just changed. */
   rerun?: boolean;
+  /** For checkModel: the user described the model themselves, so it opens only once an example has shown what it answers. */
+  required?: boolean;
   /** Size of the weights about to be freed, for the removeModel dialog. */
   size?: string;
   /** Name to show in removeModel when there's no full `model` (e.g. Ollama). */
