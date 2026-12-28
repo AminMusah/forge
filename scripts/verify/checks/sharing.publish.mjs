@@ -112,7 +112,7 @@ export async function run({ page, context, baseURL, evidence, stub }) {
 
   await dialog.getByRole("button", { name: "Done" }).click();
   await page.reload();
-  await share.click();
+  await page.getByRole("button", { name: "Manage sharing" }).click();
   await dialog.getByText(`/m/${repo}`).waitFor();
 
   assert.ok(toForge.length > 0, "no request was recorded");

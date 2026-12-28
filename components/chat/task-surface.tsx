@@ -28,7 +28,7 @@ export function TaskSurface({ task, chatId }: { task: HfTask; chatId: string }) 
       return (
         <div className="flex h-full flex-col items-center justify-center gap-stack-xs px-4 text-center">
           <h1 className="text-lg font-semibold">
-            {taskLabel(task)} isn&apos;t supported yet
+            {taskLabel(task)}{" "}isn&apos;t supported yet
           </h1>
           <p className="text-sm text-muted-foreground">
             This chat is pinned to a model Forge can&apos;t run. Pick another from

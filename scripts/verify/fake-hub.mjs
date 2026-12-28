@@ -16,7 +16,7 @@ const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers
 export async function fakeHub(stub) {
   const calls = [];
   const repos = new Map();
-  const hub = { calls, repos, refuseSignIn: false, held: null };
+  const hub = { calls, repos, refuseSignIn: false, held: null, dropHeld: false };
   let commits = 0;
   const commit = (repo, files) => {
     repo.files = files;
@@ -76,6 +76,7 @@ export async function fakeHub(stub) {
     if (method === "GET" && pathname.startsWith("/api/models/")) {
       const name = pathname.slice("/api/models/".length);
       const repo = repos.get(name);
+      if (signedIn && !repo) return json(route, 404, { error: "Repository not found" });
       if (repo?.visibility !== "public") return json(route, 401, { error: "Invalid username or password." });
       const card = String(repo.files["README.md"] ?? "").split("\n");
       const license = card.find((line) => line.startsWith("license: "))?.slice("license: ".length);
@@ -104,6 +105,8 @@ export async function fakeHub(stub) {
     if (action === "preupload") return json(route, 200, { files: request.postDataJSON().files.map(({ path }) => ({ path, uploadMode: "regular" })) });
     if (action === "commit") {
       await hub.held;
+      // The page gave up on this one while it was held.
+      if (hub.dropHeld) return route.abort().catch(() => {});
       const files = { ...target.files };
       for (const line of request.postData().trim().split("\n")) {
         const { key, value } = JSON.parse(line);
