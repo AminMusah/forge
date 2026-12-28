@@ -144,7 +144,7 @@
     ]
   },
   "dialogs.content-reachable": {
-    "module": "sha256:ff9d64a8e871addb8c97e4e897e66d8fe077508264212c0d95e26b9fc82c3dba",
+    "module": "sha256:11ca3f1d70b17fa9087f08bee111e4246dd8b99657a48e2eb04538474fc89896",
     "proofs": [
       {
         "guard": "7c13150a0dff07c7492505a2f683cf087aabe2d0",
@@ -152,7 +152,7 @@
         "redOnParent": true,
         "failure": "Providers at 390x480: h2 \"Providers\": its top edge stays 136px outside the screen",
         "greenOnHead": true,
-        "head": "715ecc38f70443c728f60d5f7f79a017a986bbef",
+        "head": "8bd82fd6d6969d3a3fc7d1d54abb81d1522baefe",
         "at": "2026-12-28"
       }
     ]
