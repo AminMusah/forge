@@ -3,6 +3,7 @@ import { useModelPerfStore } from "@/hooks/use-model-perf-store";
 import { run, type LoadSpec, type RunInput } from "@/lib/browser-models";
 import { ForgeError, type FailureCode } from "@/lib/forge-error";
 import { DETACHED } from "@/lib/lifetime";
+import { playgroundContract, type HfTask } from "@/lib/tasks";
 
 /**
  * The bridge between a generated playground (running in a sandboxed iframe) and
@@ -42,6 +43,26 @@ export async function runModel(
     // action rather than per stream — "last run", not a live rate.
     onStats: (stats) => useModelPerfStore.getState().setStats(spec.modelId, stats),
   });
+}
+
+/**
+ * What a playground may ask of the model. The pipelines fetch any address they
+ * are given as a picture or a recording, wherever in the input it is, and a
+ * playground must not reach the network through them. So a picture or recording
+ * has to be the data itself, and a task that takes one gets no text in its place.
+ */
+export function acceptedInput(task: HfTask, { image, audio, text, labels, context, options }: RunInput): RunInput {
+  const kind = playgroundContract(task).input;
+  const isData = (url: unknown) => typeof url === "string" && /^data:/i.test(url);
+  if (kind === "image") {
+    if (!isData(image)) throw new ForgeError("unreadable-image", "forge.run() takes a picture as a data URL");
+    return { image, text, labels, context, options };
+  }
+  if (kind === "audio") {
+    if (!isData(audio)) throw new ForgeError("unreadable-file", "forge.run() takes a recording as a data URL");
+    return { audio, labels, options };
+  }
+  return { text, labels, context, options };
 }
 
 /** Message envelope on the iframe↔parent channel. `__forge` namespaces it. */
@@ -88,7 +109,8 @@ export function installPlaygroundBridge(
         "*"
       );
 
-    runModel(spec, input ?? {}, (text) => reply({ kind: "progress", text }))
+    Promise.resolve()
+      .then(() => runModel(spec, acceptedInput(spec.task, input ?? {}), (text) => reply({ kind: "progress", text })))
       .then((data) => reply({ kind: "result", data }))
       .catch((error: unknown) =>
         reply({

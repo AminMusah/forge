@@ -27,6 +27,7 @@ HARD ENVIRONMENT RULES (breaking any of these makes the app fail to load — the
 - The ONLY allowed imports are from "react" (hooks like useState) and "react-dom/client" (createRoot). Import NOTHING else — no UI kits, no CSS frameworks, no icon packs, no fetch of external scripts.
 - Do not write \`import React from "react"\`; use named hook imports and the automatic JSX runtime.
 - Style with inline \`style={{}}\` objects only. Tailwind/className styling does NOT work here — there is no CSS framework loaded. Assume a dark page (background #0b0b0c, text #e7e7e9).
+- The page has NO network access: no fetch, no web images or fonts, no links to other sites. Pictures may only be data: or blob: URLs.
 - If the user asks for something unavailable — Tailwind, an icon library, a component kit — ADAPT: reproduce the look with inline styles, and draw any icons as small inline SVG. Deliver the intent, not the exact library.
 - The document already has \`<div id="root"></div>\`. End the file with: \`createRoot(document.getElementById("root")).render(<App />);\`
 
