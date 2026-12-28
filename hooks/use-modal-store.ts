@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import type { PageRef } from "@/lib/sharing/hugging-face";
 import type { ChatSummary, Model } from "@/lib/types";
 
 export type ModalType =
@@ -10,16 +11,21 @@ export type ModalType =
   | "removeModel"
   | "openLocalModel"
   | "checkModel"
+  | "shareModel"
   | "benchmark";
 
 export interface ModalData {
   chat?: ChatSummary;
-  /** For openLocalModel: the local model whose files are replaced. Absent, the files become a new one. For checkModel: the model to check. */
+  /** For openLocalModel: the local model whose files are replaced. Absent, the files become a new one. For checkModel and shareModel: the model it is about. */
   model?: Model;
   /** For checkModel: run the saved examples at once, because the model's files just changed. */
   rerun?: boolean;
   /** For checkModel: the user described the model themselves, so it opens only once an example has shown what it answers. */
   required?: boolean;
+  /** For shareModel: the version of its page on screen. Absent, the latest one is shared. */
+  page?: PageRef;
+  /** For shareModel: why signing in didn't work, when the user comes back from it. */
+  problem?: string;
   /** Size of the weights about to be freed, for the removeModel dialog. */
   size?: string;
   /** Name to show in removeModel when there's no full `model` (e.g. Ollama). */

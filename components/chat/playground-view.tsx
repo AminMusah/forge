@@ -305,13 +305,13 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               <ArrowsRotate className="size-3.5" />
             </button>
             {/* Copies a self-contained /p link — the code lives in the URL
-                fragment, so Forge never sees it. A local model has none:
-                nobody else could run it. */}
-            {model && !isLocalModel(model.id) && (
+                fragment, so Forge never sees it. A local model has to be
+                published first: nobody else has its files. */}
+            {model && (
               <button
-                onClick={() => void share()}
+                onClick={() => (isLocalModel(model.id) ? version && onOpen("shareModel", { model, page: { chatId, versionId: version.id } }) : void share())}
                 disabled={!currentCode}
-                title="Copy a shareable link"
+                title={isLocalModel(model.id) ? "Share this model" : "Copy a shareable link"}
                 aria-label="Share"
                 className="inline-flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
               >

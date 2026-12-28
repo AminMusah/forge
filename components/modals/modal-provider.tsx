@@ -10,6 +10,7 @@ import { OpenLocalModelModal } from "@/components/modals/open-local-model-modal"
 import { ProvidersModal } from "@/components/modals/providers-modal";
 import { RemoveModelModal } from "@/components/modals/remove-model-modal";
 import { RenameChatModal } from "@/components/modals/rename-chat-modal";
+import { ShareModelModal } from "@/components/modals/share-model-modal";
 import { SearchChatsModal } from "@/components/modals/search-chats-modal";
 import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
@@ -41,6 +42,7 @@ export function ModalProvider() {
       <RemoveModelModal />
       <OpenLocalModelModal />
       <CheckModelModal />
+      <ShareModelModal />
       <BenchmarkModal />
       <CommandPalette />
     </>

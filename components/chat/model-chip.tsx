@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Box, Check, ChevronExpandY, Gauge3, Sparkles } from "reicon-react";
+import { Box, Check, ChevronExpandY, Gauge3, Share, Sparkles } from "reicon-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +21,8 @@ import { useModelPerfStore } from "@/hooks/use-model-perf-store";
 import { canBenchmark } from "@/lib/benchmark/workloads";
 import { useHasWebGPU } from "@/lib/client-env";
 import { rebindConversation } from "@/lib/conversation";
-import type { HfTask } from "@/lib/tasks";
+import { isLocalModel } from "@/lib/browser-models";
+import { taskSpec, type HfTask } from "@/lib/tasks";
 import { selectTransport } from "@/lib/transport-kind";
 import type { Model } from "@/lib/types";
 
@@ -143,6 +144,13 @@ export function ModelChip({ task }: ModelChipProps) {
           <DropdownMenuItem onClick={() => onOpen("benchmark", { model: selectedModel })}>
             <Gauge3 className="text-muted-foreground" />
             <span>Benchmark on my device</span>
+          </DropdownMenuItem>
+        )}
+        {/* A playground has its own button, which shares the version on screen. */}
+        {isLocalModel(selectedModel.id) && taskSpec(selectedModel.task).surface === "chat" && (
+          <DropdownMenuItem onClick={() => onOpen("shareModel", { model: selectedModel })}>
+            <Share className="text-muted-foreground" />
+            <span>Share this model</span>
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onClick={() => router.push("/models")}>

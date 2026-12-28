@@ -137,3 +137,20 @@ export async function cutOffIn({ page, evidence }, title, screen) {
   const { width, height } = SCREENS[screen];
   return problems.map((problem) => `${title} at ${width}x${height}: ${problem}`);
 }
+
+/** Fails if a user of a phone can't reach everything in the dialog that is open. Leaves the page at the size it had. */
+export async function fitsPhones({ page, evidence }, label) {
+  const before = page.viewportSize();
+  await evidence.screenshot(label);
+  const cutOff = [];
+  for (const [screen, size] of Object.entries(SCREENS)) {
+    await page.setViewportSize(size);
+    await settle(page);
+    await evidence.screenshot(`${label}-${screen}`);
+    const { targets, problems } = await outOfReach(page.getByRole("dialog"));
+    if (!targets) throw new Error(`the ${label} dialog has no text or controls, so nothing was checked`);
+    cutOff.push(...problems.map((problem) => `${label} at ${size.width}x${size.height}: ${problem}`));
+  }
+  await page.setViewportSize(before);
+  if (cutOff.length > 0) throw new Error(cutOff.join("\n"));
+}

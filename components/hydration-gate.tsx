@@ -6,6 +6,7 @@ import { useChatStore } from "@/hooks/use-chat-store";
 import { rehydrateModelStore } from "@/hooks/use-model-store";
 import { rehydrateOwnBenchmarks } from "@/hooks/use-own-benchmark-store";
 import { rehydrateRunSharing } from "@/hooks/use-run-sharing-store";
+import { rehydrateShares } from "@/hooks/use-share-store";
 
 /**
  * These stores skip automatic hydration so the server's empty render can't
@@ -18,6 +19,7 @@ export function HydrationGate() {
     void useChatStore.persist.rehydrate();
     rehydrateRunSharing();
     rehydrateOwnBenchmarks();
+    rehydrateShares();
   }, []);
 
   return null;

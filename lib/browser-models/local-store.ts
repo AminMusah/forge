@@ -80,6 +80,20 @@ export async function saveLocalFiles(files: LocalFiles, { signal, onProgress, mo
   return { modelId, filesId };
 }
 
+/** A saved copy's files, by their path in the repo layout. */
+export async function savedFiles(filesId: string): Promise<LocalFiles> {
+  const cache = await caches.open(CACHE_NAME);
+  const root = cachedFile(filesId, "");
+  const files = new Map<string, Blob>();
+  for (const key of await cache.keys()) {
+    if (!key.url.startsWith(root)) continue;
+    const saved = await cache.match(key);
+    if (saved) files.set(decodeURIComponent(key.url.slice(root.length)), await saved.blob());
+  }
+  if (files.size === 0) throw new ForgeError("files-gone");
+  return files;
+}
+
 /** The labels a saved classifier answers with, from its config.json. Empty when it names none. */
 export async function labelsOf({ filesId }: Pick<SavedCopy, "filesId">): Promise<string[]> {
   const cache = await caches.open(CACHE_NAME);

@@ -38,7 +38,7 @@ export {
   type BareSettings,
   type Scaling,
 } from "./bare-graph";
-export { dropOldCopies, labelsOf, mayNotFit, saveLocalFiles, spaceLeft, type LocalFiles, type SavedCopy } from "./local-store";
+export { dropOldCopies, labelsOf, mayNotFit, savedFiles, saveLocalFiles, spaceLeft, type LocalFiles, type SavedCopy } from "./local-store";
 export type { ChatTurn, RouteTurn, RunInput } from "./protocol";
 export type { Device, GenerationStats, InferenceStats, LoadStats, RunStats } from "./stats";
 export { webgpuAdapter, type GpuAdapter } from "./webgpu";
