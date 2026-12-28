@@ -1,5 +1,5 @@
 import { importApp } from "./harness.mjs";
-import { RED, colourModelFiles, pickFolder, plainPng, withFolders } from "./local-model.mjs";
+import { RED, colourModelFiles, ownModelButton, pickFolder, plainPng, withFolders } from "./local-model.mjs";
 import { outOfReach, pretendWebGPU, seedBrowser, settle } from "./layout.mjs";
 import { standInModel, steerModel } from "./stand-in-model.mjs";
 
@@ -65,7 +65,7 @@ const CHECK = "Check my-first-fruit-classifier";
 
 async function openLocal(page) {
   await page.goto("/models");
-  await page.getByRole("button", { name: LOCAL }).click();
+  await ownModelButton(page).click();
   await page.getByRole("button", { name: "Continue without" }).waitFor();
 }
 
