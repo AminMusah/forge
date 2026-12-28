@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { BLUE, RED, SECRET_NAME, colourModelFiles, pickFolder, plainPng, recordRequests, withFolders } from "../local-model.mjs";
+import { BLUE, RED, SECRET_NAME, colourModelFiles, ownModelButton, pickFolder, plainPng, recordRequests, withFolders } from "../local-model.mjs";
 
 export const id = "local.check-my-model";
 export const feature = "local";
@@ -32,7 +32,7 @@ export async function run({ page, context, evidence }) {
 
   await withFolders({ first: colourModelFiles(), swapped: colourModelFiles(["blue", "green", "red"]) }, async (folders) => {
     await page.goto("/models?forge-device=wasm");
-    await page.getByRole("button", { name: "Open your own model" }).click();
+    await ownModelButton(page).click();
     await dialog.getByRole("button", { name: "Continue without" }).click();
     await pickFolder(page, folders.first);
     await dialog.getByLabel("Name").fill(SECRET_NAME);

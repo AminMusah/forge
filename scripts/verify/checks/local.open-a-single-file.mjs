@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { BLUE, RED, SECRET_NAME, colourModelFiles, plainPng, recordRequests } from "../local-model.mjs";
+import { BLUE, RED, SECRET_NAME, colourModelFiles, ownModelButton, plainPng, recordRequests } from "../local-model.mjs";
 import { FIXTURE_PLAYGROUND, playgroundFrame, runInPlayground } from "../playground.mjs";
 
 export const id = "local.open-a-single-file";
@@ -31,7 +31,7 @@ export async function run({ page, context, evidence, stub }) {
   const save = dialog.getByRole("button", { name: "Save", exact: true });
 
   await page.goto("/models?forge-device=wasm");
-  await page.getByRole("button", { name: "Open your own model" }).click();
+  await ownModelButton(page).click();
   await dialog.getByRole("button", { name: "Continue without" }).click();
   await pick("not a model");
   await dialog.getByRole("alert").getByText("can't be read as an ONNX model").waitFor();

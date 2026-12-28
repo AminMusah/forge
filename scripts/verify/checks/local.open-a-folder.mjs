@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { RED, SECRET_NAME, colourModelFiles, pickFolder, picture, recordRequests, withFolders } from "../local-model.mjs";
+import { RED, SECRET_NAME, colourModelFiles, ownModelButton, pickFolder, picture, recordRequests, withFolders } from "../local-model.mjs";
 import { FIXTURE_PLAYGROUND, playgroundFrame, runInPlayground } from "../playground.mjs";
 
 export const id = "local.open-a-folder";
@@ -15,6 +15,7 @@ export const files = [
   "components/modals/open-local-model-modal.tsx",
   "components/chat/playground-view.tsx",
   "app/models/**",
+  "components/sidebar/nav-main.tsx",
   "hooks/use-open-model.ts",
   "hooks/use-model-store.ts",
   "lib/conversation.ts",
@@ -53,7 +54,7 @@ export async function run({ page, context, evidence, stub }) {
 
   await withFolders({ unconfigured, "fruit-sorter": colourModelFiles(), retrained: colourModelFiles(["apple", "pear", "plum"]) }, async (folders) => {
     await page.goto("/models?forge-device=wasm");
-    await page.getByRole("button", { name: "Open your own model" }).click();
+    await ownModelButton(page).click();
     await dialog(page).getByText("that needs your Hugging Face token").waitFor();
     await evidence.screenshot("key");
     await dialog(page).getByRole("button", { name: "Continue without" }).click();
@@ -83,13 +84,19 @@ export async function run({ page, context, evidence, stub }) {
     await goToDownloaded(page);
     await row(page).getByText("Only on this device").waitFor();
     await evidence.screenshot("downloaded");
+    // This page has no button of its own, so this one is the sidebar's.
+    await page.getByRole("button", { name: "Open your own model" }).click();
+    await dialog(page).getByText("Pick the folder with your ONNX model").waitFor();
+    await evidence.screenshot("from-the-sidebar");
+    await dialog(page).getByRole("button", { name: "Close" }).click();
+    await dialog(page).waitFor({ state: "detached" });
     // As a browser short of disk does.
     await page.evaluate(async () => {
       const cache = await caches.open("transformers-cache");
       for (const key of await cache.keys()) if (key.url.includes("local-model.")) await cache.delete(key);
     });
     await page.getByRole("link", { name: "Hugging Face" }).click();
-    await page.getByRole("button", { name: "Open your own model" }).waitFor();
+    await page.getByRole("heading", { name: "Models" }).waitFor();
     await goToDownloaded(page);
     await row(page).getByText("The browser cleared its files").waitFor();
     await row(page).getByRole("button", { name: "Replace files" }).click();
