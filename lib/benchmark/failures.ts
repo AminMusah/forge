@@ -30,6 +30,7 @@ const VERDICTS: Record<FailureCode, Verdict> = {
   "gpu-withheld": "circumstances",
   "download-failed": "circumstances",
   "unreadable-image": "circumstances",
+  "files-gone": "circumstances",
   "no-speech": "circumstances",
 
   "edge-rejected": "elsewhere",
@@ -49,6 +50,9 @@ const VERDICTS: Record<FailureCode, Verdict> = {
   "local-unreachable": "elsewhere",
   "model-not-installed": "elsewhere",
   "run-refused": "elsewhere",
+  // Saving a local model, which happens before any job.
+  "no-space": "elsewhere",
+  "unreadable-file": "elsewhere",
 };
 
 export const countsAgainstModel = (code: FailureCode) => VERDICTS[code] === "model";

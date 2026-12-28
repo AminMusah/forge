@@ -28,15 +28,18 @@ export interface LoadSpec {
   readonly [loadSpec]: true;
   readonly task: HfTask;
   readonly modelId: string;
+  /** What transformers.js loads: the Hub repo itself, or the saved copy of a local model's files. */
+  readonly filesId: string;
   readonly dtype: DtypePlan;
   /** WebGPU, unless the client knows this load has to go to the CPU (see placed() in client.ts). */
   readonly device: Device;
 }
 
-export function loadSpecFor(model: Pick<Model, "id" | "task" | "dtype">, dtype?: Dtype): LoadSpec {
+export function loadSpecFor(model: Pick<Model, "id" | "task" | "dtype" | "filesId">, dtype?: Dtype): LoadSpec {
   return {
     task: model.task,
     modelId: model.id,
+    filesId: model.filesId ?? model.id,
     dtype: dtypePlan(model.task, dtype ?? model.dtype ?? DEFAULT_DTYPE),
     device: "webgpu",
   } as LoadSpec;

@@ -20,6 +20,12 @@ export type FailureCode =
   | "output-contract"
   /** The Hub, or the CDN with ONNX Runtime, stopped answering while a model loaded. */
   | "download-failed"
+  /** The browser has no room left to save a model the user opened from their files. */
+  | "no-space"
+  /** A file the user picked can't be read any more: moved, or rewritten since. */
+  | "unreadable-file"
+  /** The browser cleared a local model's saved files. */
+  | "files-gone"
   /** The user's image isn't one this browser can decode. */
   | "unreadable-image"
   /** Transcription ran and heard nobody speak. */
@@ -93,6 +99,15 @@ const FAILURES: Record<FailureCode, Failure> = {
   "output-contract": { quarantines: false },
   "download-failed": {
     copy: "The model's download was interrupted. Check your connection and try again.",
+    quarantines: false,
+  },
+  "no-space": {
+    copy: "There isn't enough free space in this browser for this model. Remove a model on the Downloaded page, or free up disk space, then try again.",
+    quarantines: false,
+  },
+  "unreadable-file": { copy: "One of the files couldn't be read. Check that it hasn't moved or changed, then pick the files again.", quarantines: false },
+  "files-gone": {
+    copy: "This model's files are no longer saved in this browser. Add them again with Replace files on the Downloaded page.",
     quarantines: false,
   },
   "unreadable-image": { copy: "That image couldn't be read. Try a JPEG, PNG or WebP.", quarantines: false },

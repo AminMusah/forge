@@ -30,22 +30,22 @@ const varint = (value) => {
   return out;
 };
 const int = (field, value) => [...varint(field << 3), ...varint(value)];
-const bytes = (field, value) => [...varint((field << 3) | 2), ...varint(value.length), ...value];
-const str = (field, value) => bytes(field, [...Buffer.from(value)]);
-const node = (inputs, outputs, op) => bytes(1, [...inputs.flatMap((i) => str(1, i)), ...outputs.flatMap((o) => str(2, o)), ...str(3, outputs[0]), ...str(4, op)]);
-const valueInfo = (name, elemType, dims) =>
+export const bytes = (field, value) => [...varint((field << 3) | 2), ...varint(value.length), ...value];
+export const str = (field, value) => bytes(field, [...Buffer.from(value)]);
+export const node = (inputs, outputs, op) => bytes(1, [...inputs.flatMap((i) => str(1, i)), ...outputs.flatMap((o) => str(2, o)), ...str(3, outputs[0]), ...str(4, op)]);
+export const valueInfo = (name, elemType, dims) =>
   [...str(1, name), ...bytes(2, bytes(1, [...int(1, elemType), ...bytes(2, dims.flatMap((d) => bytes(1, typeof d === "string" ? str(2, d) : int(1, d))))]))];
 
 /** ONNX ModelProto (opset 17) holding `graph`. */
-function modelProto(graph, padding) {
+export function modelProto(graph, padding) {
   const model = Buffer.from([...int(1, 8), ...str(2, "forge-verify"), ...bytes(7, graph), ...bytes(8, [...str(1, ""), ...int(2, 17)])]);
   // ModelProto.doc_string: bytes ONNX Runtime reads and ignores.
   return padding ? Buffer.concat([model, Buffer.from([...varint((6 << 3) | 2), ...varint(padding)]), Buffer.alloc(padding, "x")]) : model;
 }
 
-const FLOAT = 1;
+export const FLOAT = 1;
 const INT64 = 7;
-const PIXELS = bytes(11, valueInfo("pixel_values", FLOAT, ["batch", 3, "height", "width"]));
+export const PIXELS = bytes(11, valueInfo("pixel_values", FLOAT, ["batch", 3, "height", "width"]));
 
 /** pixel_values -> logits that traps when it runs. */
 function trapGraph(padding) {
