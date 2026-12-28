@@ -37,8 +37,8 @@
       }
     ],
     "sources": {
-      "lib/browser-models/worker.ts": "sha256:9833ae71b1179446a047efbdfa48a8efb5a8ddfb113e1a0c6e6b79212ada36f4",
-      "lib/tasks.ts": "sha256:0e69411e62e71460810557aae53490859cc8ba2eab3eda33297865f910fe843b"
+      "lib/browser-models/worker.ts": "sha256:1df15126704a9f6351879955b08e324851bc20c87b72a7aad3526e5510827f98",
+      "lib/tasks.ts": "sha256:c03e1148b7fe1ec4c1f4b1e5ca3e1b9f9004038483edea73705f0ca9f8668f41"
     }
   },
   "gpu": {
@@ -58,6 +58,6 @@
     "tasks.outputs-match-contract",
     "worker.recovers"
   ],
-  "head": "1626a4efc7bfd86f9dbbb825717b572f3cf8e229",
+  "head": "63e451ea734b061bbcd8336665bd9d2691b8a417",
   "at": "2026-12-28"
 }
