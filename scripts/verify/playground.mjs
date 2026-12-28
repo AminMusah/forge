@@ -32,7 +32,7 @@ export async function curatedPlaygroundModels() {
 }
 
 /** A playground chat whose only version is the fixture playground. The sidebar lists it as `Verify <name>`. */
-export function playgroundChat(model, name = model.task) {
+export function playgroundChat(model, name = model.task, code = FIXTURE_PLAYGROUND) {
   return {
     id: `verify-${name}`,
     title: `Verify ${name}`,
@@ -40,7 +40,7 @@ export function playgroundChat(model, name = model.task) {
     modelId: model.id,
     messages: [
       { id: `verify-${name}-request`, role: "user", content: `Verify ${name}` },
-      { id: `verify-${name}-version`, role: "assistant", content: FIXTURE_PLAYGROUND },
+      { id: `verify-${name}-version`, role: "assistant", content: code },
     ],
   };
 }
@@ -49,9 +49,9 @@ export function playgroundChat(model, name = model.task) {
  * Seeds the stores with one playground chat per model and the curated models (an
  * older commit may not curate them). Runs before any app script, so the stores hydrate from it.
  */
-export async function seedPlaygrounds(context, models) {
+export async function seedPlaygrounds(context, models, code) {
   const { defaultModels } = await importApp("lib/models.ts");
-  const chats = models.map((model) => playgroundChat(model));
+  const chats = models.map((model) => playgroundChat(model, undefined, code));
   await context.addInitScript(
     ({ chats, models }) => {
       if (window.top !== window) return;

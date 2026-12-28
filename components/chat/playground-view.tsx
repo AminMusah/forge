@@ -189,7 +189,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
       const cached = compiled.current.get(id);
       if (cached) return cached;
       setStatus("Compiling…");
-      const doc = buildPlaygroundSrcdoc(await compilePlayground(content));
+      const doc = await buildPlaygroundSrcdoc(await compilePlayground(content));
       signal.throwIfAborted();
       compiled.current.set(id, doc);
       setStatus(null);

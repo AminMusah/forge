@@ -8,16 +8,53 @@ import { FORGE_SDK_SOURCE } from "@/lib/playground/bridge";
  * Deliberately not React-specific in what it hosts — only the generated code is.
  */
 
-/** Bare specifiers → pinned esm.sh. `?external=react` keeps ONE react instance
- *  (react-dom importing its own copy causes "invalid hook call"). */
-const IMPORT_MAP = {
+const REACT = "https://esm.sh/react@19.2.4";
+const REACT_DOM = "https://esm.sh/react-dom@19.2.4";
+const SCHEDULER = "https://esm.sh/scheduler@0.27.0";
+
+/** Bare specifiers → pinned esm.sh. `external` keeps ONE react instance
+ *  (react-dom importing its own copy causes "invalid hook call"), and one exact
+ *  scheduler, whose address the policy below can name. */
+const IMPORT_MAP = JSON.stringify({
   imports: {
-    react: "https://esm.sh/react@19.2.4",
-    "react/jsx-runtime": "https://esm.sh/react@19.2.4/jsx-runtime",
-    "react-dom": "https://esm.sh/react-dom@19.2.4?external=react",
-    "react-dom/client": "https://esm.sh/react-dom@19.2.4/client?external=react",
+    react: REACT,
+    "react/jsx-runtime": `${REACT}/jsx-runtime`,
+    "react-dom": `${REACT_DOM}?external=react,scheduler`,
+    "react-dom/client": `${REACT_DOM}/client?external=react,scheduler`,
+    scheduler: SCHEDULER,
   },
-};
+});
+
+/** WebRTC is the one connection no policy covers. First in the module, so it is gone before the playground's code runs. */
+const NO_WEBRTC = `for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) Object.defineProperty(window, name, { value: undefined });`;
+
+/**
+ * A playground may have been written by a stranger, and is given the user's
+ * pictures and recordings, so nothing may leave its frame but forge.run() calls.
+ * The scripts are named by their hash: "unsafe-inline" would let the playground
+ * open a frame of its own whose scripts still have WebRTC. A frame can also send
+ * itself to another site, which only its parent can refuse: see frame-src in
+ * next.config.ts.
+ */
+async function policy(scripts: readonly string[]): Promise<string> {
+  const hashes = await Promise.all(scripts.map(hashSource));
+  // A path matches exactly, or everything under it when it ends in a slash.
+  const libraries = [REACT, REACT_DOM, SCHEDULER].flatMap((url) => [url, `${url}/`]);
+  return [
+    "default-src 'none'",
+    `script-src ${[...hashes, ...libraries].join(" ")}`,
+    "style-src 'unsafe-inline'",
+    "img-src data: blob:",
+    "media-src data: blob:",
+    "font-src data:",
+    "connect-src data: blob:",
+  ].join("; ");
+}
+
+async function hashSource(script: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(script));
+  return `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`;
+}
 
 /**
  * The HTML parser ends script data at the first `</script`, wherever it occurs —
@@ -32,12 +69,15 @@ const IMPORT_MAP = {
  */
 const escapeScriptClose = (js: string) => js.replace(/<\/script/gi, "<\\/script");
 
-export function buildPlaygroundSrcdoc(compiledJs: string): string {
+export async function buildPlaygroundSrcdoc(compiledJs: string): Promise<string> {
+  // The parser turns \r\n into \n before the browser hashes a script.
+  const playground = escapeScriptClose(`${NO_WEBRTC}\n${compiledJs}`).replace(/\r\n?/g, "\n");
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
-<script type="importmap">${JSON.stringify(IMPORT_MAP)}</script>
+<meta http-equiv="Content-Security-Policy" content="${await policy([IMPORT_MAP, FORGE_SDK_SOURCE, playground])}" />
+<script type="importmap">${IMPORT_MAP}</script>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; background: #0b0b0c; color: #e7e7e9; padding: 16px; font: 14px system-ui, sans-serif; }
@@ -46,9 +86,7 @@ export function buildPlaygroundSrcdoc(compiledJs: string): string {
 <body>
 <div id="root"></div>
 <script>${FORGE_SDK_SOURCE}</script>
-<script type="module">
-${escapeScriptClose(compiledJs)}
-</script>
+<script type="module">${playground}</script>
 </body>
 </html>`;
 }
