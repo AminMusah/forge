@@ -21,7 +21,7 @@ import { useTokenStore } from "@/hooks/use-token-store";
 import { compilePlayground } from "@/lib/playground/compile";
 import { buildPlaygroundSrcdoc } from "@/lib/playground/iframe";
 import { buildShareLink } from "@/lib/playground/share";
-import { DEFAULT_DTYPE, loadSpecFor } from "@/lib/browser-models";
+import { DEFAULT_DTYPE, isLocalModel, loadSpecFor } from "@/lib/browser-models";
 import { useLatestRun } from "@/lib/lifetime";
 import type { HfTask } from "@/lib/tasks";
 import type { ChatMessage } from "@/lib/types";
@@ -305,16 +305,19 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
               <ArrowsRotate className="size-3.5" />
             </button>
             {/* Copies a self-contained /p link — the code lives in the URL
-                fragment, so Forge never sees it. */}
-            <button
-              onClick={() => void share()}
-              disabled={!currentCode}
-              title="Copy a shareable link"
-              aria-label="Share"
-              className="inline-flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
-            >
-              <Share className="size-3.5" />
-            </button>
+                fragment, so Forge never sees it. A local model has none:
+                nobody else could run it. */}
+            {model && !isLocalModel(model.id) && (
+              <button
+                onClick={() => void share()}
+                disabled={!currentCode}
+                title="Copy a shareable link"
+                aria-label="Share"
+                className="inline-flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
+              >
+                <Share className="size-3.5" />
+              </button>
+            )}
           </div>
         )}
 

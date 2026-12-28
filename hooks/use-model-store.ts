@@ -157,6 +157,12 @@ export function openModel(model: Model): void {
   if (model.reasoning) markReasoning(model.id);
 }
 
+/** Points a local model at a new copy of its files. What Forge learned from the old ones no longer holds. */
+export function replaceLocalModel(model: Model): void {
+  forgetModel(model.id);
+  openModel(model);
+}
+
 /** Forgets an opened model and what Forge learned about it. Its downloaded files stay. */
 export function forgetModel(modelId: string): void {
   useModelStore.setState((s) => ({

@@ -16,7 +16,7 @@ import {
 import { useModal } from "@/hooks/use-modal-store";
 import { useCommandPaletteStore } from "@/hooks/use-command-palette-store";
 
-/** Model sources; custom and uploaded models will join Hugging Face here. */
+/** Where models are found. The user's own come through a dialog, so they are not a page here. */
 const modelSources = [{ name: "Hugging Face", url: "/models" }];
 
 export function NavMain({ benchmark }: { benchmark: boolean }) {
@@ -69,6 +69,11 @@ export function NavMain({ benchmark }: { benchmark: boolean }) {
               isActive={pathname === "/models/downloaded"}
             >
               <span className="truncate">Downloaded</span>
+            </SidebarMenuSubButton>
+          </SidebarMenuSubItem>
+          <SidebarMenuSubItem>
+            <SidebarMenuSubButton render={<button type="button" />} className="w-full" onClick={() => onOpen("openLocalModel")}>
+              <span className="truncate">Open your own model</span>
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
         </CollapsibleMenuGroup>

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronDown, Search } from "reicon-react";
+import { ChevronDown, FolderAdd, Search } from "reicon-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Page } from "@/components/layout";
 import { BrowserModelRow } from "@/components/models/browser-model-row";
+import { useModal } from "@/hooks/use-modal-store";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { formatBytes, listDownloads } from "@/lib/browser-models";
 import { useLatestRun } from "@/lib/lifetime";
@@ -71,6 +72,7 @@ export default function ModelsPage() {
 
 function ModelsBrowser() {
   const openModel = useOpenModel();
+  const { onOpen } = useModal();
   const params = useSearchParams();
 
   // Read once, on mount. Filters aren't written back to the URL — a link can
@@ -142,11 +144,15 @@ function ModelsBrowser() {
           : "Browse Hugging Face models and pick one to chat with."
       }
       actions={
-        cacheUsed > 0 && (
-          <p className="shrink-0 text-xs text-muted-foreground">
-            {formatBytes(cacheUsed)} of models downloaded to this browser
-          </p>
-        )
+        <div className="flex flex-wrap items-center gap-stack-xs">
+          {cacheUsed > 0 && (
+            <p className="text-xs text-muted-foreground">{formatBytes(cacheUsed)} of models saved in this browser</p>
+          )}
+          <Button size="sm" variant="outline" onClick={() => onOpen("openLocalModel")}>
+            <FolderAdd />
+            Open your own model
+          </Button>
+        </div>
       }
     >
       <div className="flex flex-wrap items-center gap-stack-xs">

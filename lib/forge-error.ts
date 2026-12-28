@@ -26,6 +26,8 @@ export type FailureCode =
   | "unreadable-file"
   /** The browser cleared a local model's saved files. */
   | "files-gone"
+  /** The chat's model came from the user's own files, and they removed it. */
+  | "model-removed"
   /** The user's image isn't one this browser can decode. */
   | "unreadable-image"
   /** Transcription ran and heard nobody speak. */
@@ -110,6 +112,7 @@ const FAILURES: Record<FailureCode, Failure> = {
     copy: "This model's files are no longer saved in this browser. Add them again with Replace files on the Downloaded page.",
     quarantines: false,
   },
+  "model-removed": { copy: "This chat's model was removed from this device. Pick another one in the model menu to go on.", quarantines: false },
   "unreadable-image": { copy: "That image couldn't be read. Try a JPEG, PNG or WebP.", quarantines: false },
   "no-speech": {
     copy: "No speech was heard in that audio. Check your microphone, or try a clearer recording.",

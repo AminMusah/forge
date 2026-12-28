@@ -20,14 +20,14 @@ export function Page({
 }: {
   title: string;
   description: React.ReactNode;
-  /** Shown at the end of the title's row. */
+  /** Shown at the end of the title's row, or under it on a narrow screen. */
   actions?: React.ReactNode;
   size?: keyof typeof SIZES;
   children: React.ReactNode;
 }) {
   return (
     <div className={cn("mx-auto flex w-full flex-col gap-stack-md px-4 py-page-y", SIZES[size])}>
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-stack-xs">
         <div>
           <h1 className="text-lg font-semibold">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>

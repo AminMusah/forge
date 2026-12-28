@@ -130,5 +130,6 @@ export async function listDownloads(): Promise<{ modelId: string; bytes: number 
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return "—";
   const mb = bytes / 1024 / 1024;
+  if (mb < 1) return `${Math.ceil(bytes / 1024)}KB`;
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)}GB` : `${Math.round(mb)}MB`;
 }

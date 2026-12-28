@@ -21,7 +21,7 @@ export const FIXTURE_INPUTS = {
 };
 
 // Stands in for a generated UI: the check calls the same window.forge.run a generated playground does.
-const FIXTURE_PLAYGROUND = `document.body.textContent = "verify fixture playground";`;
+export const FIXTURE_PLAYGROUND = `document.body.textContent = "verify fixture playground";`;
 
 export async function curatedPlaygroundModels() {
   const { defaultModels } = await importApp("lib/models.ts");

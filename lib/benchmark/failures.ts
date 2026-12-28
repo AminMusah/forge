@@ -53,6 +53,7 @@ const VERDICTS: Record<FailureCode, Verdict> = {
   "no-space": "elsewhere",
   "unreadable-file": "elsewhere",
   "files-gone": "elsewhere",
+  "model-removed": "elsewhere",
 };
 
 export const countsAgainstModel = (code: FailureCode) => VERDICTS[code] === "model";
