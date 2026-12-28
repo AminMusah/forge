@@ -36,7 +36,8 @@ export async function openBrowserChat(page) {
   const model = defaultModels.find((m) => m.task === "text-generation" && m.runtime === "browser");
   const chat = { id: "verify-chat", title: "Verify chat", updatedAt: "2026-01-01", modelId: model.id, messages: [] };
   await page.addInitScript(instrument);
-  await page.goto("/");
+  // A page of this origin without the app, whose stores would write over what is put here.
+  await page.goto("/icon.svg");
   await page.evaluate(
     ({ models, chat }) => {
       localStorage.setItem("forge-models", JSON.stringify({ state: { models, selectedModel: models.find((m) => m.id === chat.modelId) }, version: 1 }));
