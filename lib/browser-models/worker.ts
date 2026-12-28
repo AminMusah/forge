@@ -167,6 +167,13 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
   return ready(loaded, spec, loadStats);
 }
 
+/** `options` without what this model refuses: a Whisper that only knows English fails when told a task or a language, and does the right one untold. */
+function acceptedBy(pipe: unknown, options: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const { config, generation_config } = (pipe as { model: { config?: { model_type?: string }; generation_config?: { is_multilingual?: boolean } | null } }).model;
+  const refused = config?.model_type === "whisper" && !generation_config?.is_multilingual ? ["task", "language"] : [];
+  return Object.fromEntries(Object.entries(options).filter(([name]) => !refused.includes(name)));
+}
+
 async function transcribe(request: Job<"transcribe">) {
   const { id, spec, audio } = request;
   const { pipe, stats } = await load(request);
@@ -176,7 +183,7 @@ async function transcribe(request: Job<"transcribe">) {
   post({ type: "progress", id, text: "Transcribing…" });
 
   const inferStart = performance.now();
-  const output = await pipe(audio, runDefaults);
+  const output = await pipe(audio, acceptedBy(pipe, runDefaults));
   const inferenceMs = performance.now() - inferStart;
 
   const transcript = adaptOutput(output).text;
@@ -232,10 +239,10 @@ async function run(request: Job<"run">) {
   }
 
   // An option the generated code set to undefined must not erase a default.
-  const options = {
+  const options = acceptedBy(pipe, {
     ...contract.runDefaults,
     ...Object.fromEntries(Object.entries(input.options ?? {}).filter(([, value]) => value !== undefined)),
-  };
+  });
 
   // Time the inference ONLY — image decoding and argument shuffling above are
   // input prep, and folding them in would flatter or blame the model for work it
