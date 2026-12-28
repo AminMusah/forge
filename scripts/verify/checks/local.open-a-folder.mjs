@@ -21,7 +21,7 @@ export const files = [
   "scripts/verify/local-model.mjs",
 ];
 export const asserts =
-  "A person opens their own model from a folder: they hear about the key first and what a broken folder lacks, the page-writing AI gets the task and never the name, the page runs the model, new files take over in the same page, and removing it leaves no file behind and sends its chat nowhere; no request ever names it";
+  "A person opens their own model from a folder: they hear about the key first and what a broken folder lacks, the page-writing AI gets the task and never the name, the page runs the model, new files take over in the same page, also after the browser cleared the old ones, and removing it leaves no file behind and sends its chat nowhere; no request ever names it";
 export const timeoutMs = 5 * 60_000;
 
 const SECRET_MESSAGE = "what did the unreleased one say";
@@ -82,10 +82,20 @@ export async function run({ page, context, evidence, stub }) {
     await goToDownloaded(page);
     await row(page).getByText("Only on this device").waitFor();
     await evidence.screenshot("downloaded");
+    // As a browser short of disk does.
+    await page.evaluate(async () => {
+      const cache = await caches.open("transformers-cache");
+      for (const key of await cache.keys()) if (key.url.includes("local-model.")) await cache.delete(key);
+    });
+    await page.getByRole("link", { name: "Hugging Face" }).click();
+    await page.getByRole("button", { name: "Open your own model" }).waitFor();
+    await goToDownloaded(page);
+    await row(page).getByText("The browser cleared its files").waitFor();
     await row(page).getByRole("button", { name: "Replace files" }).click();
     await pickFolder(page, folders.retrained);
     await dialog(page).getByRole("button", { name: "Replace files" }).click();
     await dialog(page).waitFor({ state: "detached" });
+    await row(page).getByText("Only on this device").waitFor();
     await page.locator(`a[href="${chat}"]`).first().click();
     assert.equal(await top(page), "apple", "the page still runs the old files");
 

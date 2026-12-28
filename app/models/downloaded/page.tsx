@@ -51,7 +51,7 @@ function localEntry(id: string, bytes: number, model: Model | undefined, broken:
  * its models via the native API. Both freeable, behind the confirm dialog.
  */
 export default function DownloadedPage() {
-  const { onOpen } = useModal();
+  const { onOpen, isOpen } = useModal();
   const openModel = useOpenModel();
   const models = useCatalog({ includeBroken: true });
   const learned = useLearned();
@@ -85,7 +85,10 @@ export default function DownloadedPage() {
     { onResult: setInstalled }
   );
 
-  React.useEffect(() => readDownloads(), [readDownloads]);
+  // Again when a dialog closes: replacing a model's files changes what is saved.
+  React.useEffect(() => {
+    if (!isOpen) readDownloads();
+  }, [isOpen, readDownloads]);
   React.useEffect(() => {
     if (!localBase) return;
     readOllama(localBase);
