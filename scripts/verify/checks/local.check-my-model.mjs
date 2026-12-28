@@ -30,6 +30,15 @@ export async function run({ page, context, evidence }) {
   const expected = (n) => dialog.getByLabel(`Expected answer ${n}`);
   const result = (n) => dialog.getByRole("listitem").nth(n - 1);
 
+  // Slow storage, so the first pictures are added before the stored examples (none yet) are read.
+  await page.addInitScript(() => {
+    const open = CacheStorage.prototype.open;
+    CacheStorage.prototype.open = async function (name) {
+      if (name === "forge-check-examples") await new Promise((resolve) => setTimeout(resolve, 1_000));
+      return open.call(this, name);
+    };
+  });
+
   await withFolders({ first: colourModelFiles(), swapped: colourModelFiles(["blue", "green", "red"]) }, async (folders) => {
     await page.goto("/models?forge-device=wasm");
     await ownModelButton(page).click();
