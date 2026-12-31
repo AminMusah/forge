@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
     resolveAlias: {
       "onnxruntime-node": { browser: "./lib/empty-module.ts" },
       sharp: { browser: "./lib/empty-module.ts" },
+      // Its browser build is behind a package.json field Turbopack doesn't read.
+      "@huggingface/hub": { browser: "./node_modules/@huggingface/hub/dist/browser/index.mjs" },
     },
   },
 };

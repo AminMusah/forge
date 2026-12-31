@@ -75,7 +75,11 @@ export async function run({ page, context, evidence, stub }) {
     await page.waitForURL(/\/c\//);
     assert.equal(await top(page), "red");
     await evidence.screenshot("playground");
-    assert.equal(await page.getByRole("button", { name: "Share" }).count(), 0, "a link to a model nobody else has");
+    // Not a copied link: nobody else has this model's files until it is published.
+    await page.getByRole("button", { name: "Share" }).click();
+    await dialog(page).getByRole("button", { name: "Sign in with Hugging Face" }).waitFor();
+    await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    await dialog(page).waitFor({ state: "detached" });
     evidence.note("what the page-writing AI was asked", asked);
     // StrictMode mounts the page twice under next dev, and the first mount's request is aborted.
     assert.ok(asked.length > 0 && asked.every(({ task }) => task === "image-classification"));

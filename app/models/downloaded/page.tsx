@@ -180,6 +180,7 @@ export default function DownloadedPage() {
           onForget={forgetModel}
           onReplace={(model) => onOpen("openLocalModel", { model })}
           onCheck={(model) => onOpen("checkModel", { model })}
+          onShare={(model) => onOpen("shareModel", { model })}
         />
 
         {localBase ? (
@@ -215,6 +216,7 @@ function Section({
   onForget,
   onReplace,
   onCheck,
+  onShare,
 }: {
   title: string;
   entries: Entry[] | null;
@@ -228,6 +230,8 @@ function Section({
   onReplace?: (model: Model) => void;
   /** Compares a local model's answers with the ones its user expects. */
   onCheck?: (model: Model) => void;
+  /** Publishes a local model, so that others can run it. */
+  onShare?: (model: Model) => void;
 }) {
   return (
     <div>
@@ -270,6 +274,11 @@ function Section({
               {onReplace && entry.model && isLocalModel(entry.id) && (
                 <Button size="sm" variant="outline" onClick={() => onReplace(entry.model!)}>
                   Replace files
+                </Button>
+              )}
+              {onShare && entry.model && isLocalModel(entry.id) && !entry.broken && entry.bytes > 0 && (
+                <Button size="sm" variant="outline" onClick={() => onShare(entry.model!)}>
+                  Share
                 </Button>
               )}
               {isLocalModel(entry.id) && (entry.broken || entry.bytes === 0) ? null : entry.broken && onForget ? (

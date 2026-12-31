@@ -80,7 +80,8 @@ export const COLOUR_CHAT = playgroundChat(COLOUR_MODEL, "colours");
 
 /** Saves the colour model as the app does and opens it, with one playground chat. */
 export async function seedLocalModel(page) {
-  await page.goto("/");
+  // Not a page of the app, which would write its own empty stores over these.
+  await page.goto("/icon.svg");
   const files = Object.entries(colourModelFiles()).map(([path, body]) => [path, Buffer.from(body).toString("base64")]);
   await page.evaluate(
     async ({ files, model, chat }) => {
