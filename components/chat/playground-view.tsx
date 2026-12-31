@@ -236,6 +236,7 @@ export function PlaygroundView({ chatId }: { chatId: string }) {
         task: model.task,
         modelId: model.id,
         dtype: model.dtype ?? DEFAULT_DTYPE,
+        revision: model.revision,
       });
       await navigator.clipboard.writeText(link);
       toast.success("Share link copied");

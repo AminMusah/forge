@@ -39,6 +39,7 @@ export function SharedPlayground() {
         task: payload.task as HfTask,
         runtime: "browser",
         dtype: payload.dtype as Model["dtype"],
+        revision: payload.revision,
       };
       openModel(model);
       const title = `${taskLabel(payload.task)} playground for ${model.name}`;

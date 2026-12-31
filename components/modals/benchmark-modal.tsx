@@ -92,7 +92,7 @@ function Benchmark({ model, onClose }: { model: Model; onClose: () => void }) {
       <div className="min-w-0 overflow-y-auto">
         {view.at === "offer" && <Plan model={model} work={work} />}
         {view.at === "running" && <Progress step={view.step} detail={view.detail} work={work} />}
-        {view.at === "result" && <Result result={view.result} work={work} local={isLocalModel(model.id)} />}
+        {view.at === "result" && <Result result={view.result} work={work} kept={isLocalModel(model.id) ? "this model is only on this device" : model.revision && "this model came from a shared link"} />}
         {view.at === "stopped" && (
           // A runtime's error can hold a path or a name too long for any line.
           <p ref={takeFocus} tabIndex={-1} className="wrap-anywhere outline-none">
@@ -154,7 +154,7 @@ function Plan({ model, work }: { model: Model; work: StandardWork }) {
         Keep this tab in front until it is done.
       </p>
       <p className="text-muted-foreground">
-        {isLocalModel(model.id) || (status !== "on" && status !== "unanswered")
+        {isLocalModel(model.id) || model.revision || (status !== "on" && status !== "unanswered")
           ? "The result is not shared. It stays on this device."
           : sharedToday
             ? "This browser already shared a benchmark of this model in the last 24 hours, so this result stays on this device."
@@ -201,7 +201,7 @@ function Progress({ step, detail, work }: { step: Step; detail: string | null; w
 
 const speed = (perSecond: number | null) => (perSecond === null ? "Not measured" : `${rate(perSecond)} tokens per second`);
 
-function Result({ result: { measured, device, gpu, sharing }, work, local }: { result: BenchmarkResult; work: StandardWork; local: boolean }) {
+function Result({ result: { measured, device, gpu, sharing }, work, kept }: { result: BenchmarkResult; work: StandardWork; kept?: string }) {
   const rows =
     measured.kind === "inference"
       ? [["One run", duration(measured.inferenceMs)]]
@@ -228,7 +228,7 @@ function Result({ result: { measured, device, gpu, sharing }, work, local }: { r
       </dl>
       <p role="status" className="text-muted-foreground">
         <React.Suspense fallback="Sharing the result…">
-          {local ? "Not shared, because this model is only on this device." : <SharingLine sharing={sharing} />}
+          {kept ? `Not shared, because ${kept}.` : <SharingLine sharing={sharing} />}
         </React.Suspense>
       </p>
     </Stack>

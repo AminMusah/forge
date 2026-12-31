@@ -25,6 +25,12 @@ const generation = { kind: "generation", firstRun: true, promptTokens: 40, newTo
 const worked = { spec: chat, isPublic: true, outcome: { result: "worked", stats: { load: cached, device: "webgpu", dtype: "q4", ...generation } } };
 const failed = { ...worked, outcome: { result: "failed", phase: "load", code: "out-of-memory" } };
 
+test("a run of a model from a shared link has no record", () => {
+  const shared = loadSpecFor({ id: "someone/fruit", task: "text-generation", revision: "a".repeat(40) });
+  assert.ok(runRecord(worked, here));
+  for (const report of [worked, failed]) assert.equal(runRecord({ ...report, spec: shared }, here), null);
+});
+
 test("no field of the record can hold free text, and no key can be added without a name", () => {
   assert.deepEqual(freeTextIn(runRecordSchema), []);
 });

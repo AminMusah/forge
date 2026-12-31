@@ -82,7 +82,7 @@ const forcedDevice = typeof window === "undefined" ? undefined : deviceOverride(
 
 /** The loads WebGPU refused in this tab. Their later jobs go straight to the CPU instead of failing on WebGPU again. */
 const refusedByWebGPU = new Set<string>();
-const loadKey = ({ task, filesId, dtype }: LoadSpec) => JSON.stringify([task, filesId, dtype]);
+const loadKey = ({ task, filesId, revision, dtype }: LoadSpec) => JSON.stringify([task, filesId, revision, dtype]);
 
 function placed(spec: LoadSpec): LoadSpec {
   const device = forcedDevice ?? (refusedByWebGPU.has(loadKey(spec)) ? "wasm" : undefined);

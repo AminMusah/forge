@@ -3,6 +3,11 @@ import type { Model } from "@/lib/types";
 
 /** What a shared model's repo on Hugging Face holds besides the model's own files. */
 
+const SITE = "https://modelplayground.dev";
+
+/** The address of a shared model on the site this page is on. */
+export const sharedLink = (repo: string): string => `${window.location.origin}/m/${repo}`;
+
 /** Tells Forge how to run the model. */
 export const MANIFEST = "forge.json";
 /** The page visitors test it on. A chat model has none. */
@@ -57,7 +62,9 @@ export function forgeFiles({ repo, model, licence, page }: { repo: string; model
     "",
     `# ${repo.split("/")[1]}`,
     "",
-    `${taskLabel(task)}, in ONNX format. It was published from [Forge](https://modelplayground.dev), which runs models in the browser.`,
+    `${taskLabel(task)}, in ONNX format. It was published from [Forge](${SITE}), which runs models in the browser.`,
+    "",
+    `**[Try it in your browser](${SITE}/m/${repo})**`,
     "",
   ].join("\n");
   const files = new Map([

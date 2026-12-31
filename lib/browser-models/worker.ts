@@ -83,8 +83,8 @@ function ready(model: Loaded, { dtype, device }: LoadSpec, load: LoadStats): Rea
 }
 
 async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
-  const { task, modelId, filesId, dtype, device } = spec;
-  const key = JSON.stringify([task, filesId, dtype, device]);
+  const { task, modelId, filesId, revision, dtype, device } = spec;
+  const key = JSON.stringify([task, filesId, revision, dtype, device]);
   if (loaded?.key === key) return ready(loaded, spec, { source: "memory" });
   phase = "load";
 
@@ -117,6 +117,7 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
   const options = {
     device,
     dtype,
+    revision,
     progress_callback: (event: ProgressInfo) => {
       if (event.status === "ready") {
         post({ type: "progress", id, text: `Preparing model (${device === "webgpu" ? "WebGPU" : "CPU"})…` });
@@ -155,10 +156,15 @@ async function load({ spec, id, earlier }: ModelJob): Promise<Ready> {
 
   // `pipeline()` is typed with a literal-union first arg; an HfTask isn't
   // narrowed to it, so cast. The string is a real task name either way.
+  // pipeline() 4.2.0 passes `revision` on to what it loads, but lists and sizes
+  // the files at main, so the address itself has to name the commit.
+  const latest = env.remotePathTemplate;
+  if (revision) env.remotePathTemplate = latest.replace("{revision}", revision);
   let pipe;
   try {
     pipe = await pipeline(task as "object-detection", filesId, options);
   } finally {
+    env.remotePathTemplate = latest;
     env.fetch = libraryFetch;
   }
   const loadStats = meter.stats();

@@ -11,6 +11,8 @@ export interface SharePayload {
   task: string;
   modelId: string;
   dtype: string;
+  /** Set when the model itself came from a shared link: the same version, and still no benchmark. */
+  revision?: string;
 }
 
 // Pinned to the ArrayBuffer-backed variant (not the wider ArrayBufferLike that
@@ -68,7 +70,8 @@ export async function parseShareFragment(fragment: string): Promise<SharePayload
       p.code &&
       typeof p.task === "string" &&
       typeof p.modelId === "string" &&
-      typeof p.dtype === "string"
+      typeof p.dtype === "string" &&
+      (p.revision === undefined || typeof p.revision === "string")
     ) {
       return p as SharePayload;
     }
