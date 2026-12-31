@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Trash5 } from "reicon-react";
 
@@ -10,6 +11,7 @@ import { useChatProviderStore } from "@/hooks/use-chat-provider-store";
 import { useCodegenProviderStore } from "@/hooks/use-codegen-provider-store";
 import { useModal } from "@/hooks/use-modal-store";
 import { forgetModel, isBroken, useCatalog, useLearned } from "@/hooks/use-model-store";
+import { forgetShare, shareOf, useIsNewerThanShared, useShare } from "@/hooks/use-share-store";
 import { formatBytes, isLocalModel, listDownloads, removeDownload } from "@/lib/browser-models";
 import { isLocalBaseURL } from "@/lib/connection";
 import { useLocalEndpoints } from "@/lib/deployment/client";
@@ -17,6 +19,7 @@ import { useLatestRun } from "@/lib/lifetime";
 import { listOllamaModels, removeOllamaModel } from "@/lib/ollama-storage";
 import { useOpenModel } from "@/hooks/use-open-model";
 import { dropExamples } from "@/lib/model-check";
+import { sharedLink } from "@/lib/sharing/repo";
 import { checkContract, openLabel, taskLabel } from "@/lib/tasks";
 import type { Model } from "@/lib/types";
 
@@ -43,7 +46,7 @@ interface Entry {
 /** How a model from the user's own files reads in the list. Its id is random and says nothing. */
 function localEntry(id: string, bytes: number, model: Model | undefined, broken: boolean): Entry {
   if (!model) return { id, label: "Unnamed model", sub: "Only on this device. A save that didn't finish.", bytes };
-  return { id, label: model.name, sub: bytes ? `Only on this device · ${taskLabel(model.task)}` : "The browser cleared its files. Replace them to use it again.", bytes, model, broken };
+  return { id, label: model.name, sub: bytes ? (shareOf(id) ? taskLabel(model.task) : `Only on this device · ${taskLabel(model.task)}`) : "The browser cleared its files. Replace them to use it again.", bytes, model, broken };
 }
 
 /**
@@ -120,26 +123,29 @@ export default function DownloadedPage() {
     0
   );
 
-  const freeBrowser = (e: Entry) =>
+  const freeBrowser = (e: Entry) => {
+    const shared = shareOf(e.id);
     onOpen("removeModel", {
       name: e.label,
       size: formatBytes(e.bytes),
       location: "this browser",
       ...(isLocalModel(e.id) && {
         title: `Remove "${e.label}"?`,
-        description: `Forge's copy (${formatBytes(e.bytes)}) is deleted from this browser, and its chats and pages stop working. Your own files aren't touched.`,
+        description: `Forge's copy (${formatBytes(e.bytes)}) is deleted from this browser, and its chats and pages stop working. Your own files aren't touched.${shared ? ` The shared copy stays public at huggingface.co/${shared.repo}. To take it down too, use Stop sharing first.` : ""}`,
       }),
       onConfirm: async () => {
         await removeDownload(e.id);
         // Without its files it is nothing: Forge can't download it again.
         if (isLocalModel(e.id)) {
           forgetModel(e.id);
+          forgetShare(e.id);
           await dropExamples(e.id);
         }
         toast.success(`${e.label} removed`);
         setDownloads(await listDownloads());
       },
     });
+  };
 
   const freeOllama = (e: Entry) =>
     onOpen("removeModel", {
@@ -276,11 +282,7 @@ function Section({
                   Replace files
                 </Button>
               )}
-              {onShare && entry.model && isLocalModel(entry.id) && !entry.broken && entry.bytes > 0 && (
-                <Button size="sm" variant="outline" onClick={() => onShare(entry.model!)}>
-                  Share
-                </Button>
-              )}
+              {onShare && entry.model && isLocalModel(entry.id) && <ShareButton model={entry.model} runs={!entry.broken && entry.bytes > 0} onShare={onShare} />}
               {isLocalModel(entry.id) && (entry.broken || entry.bytes === 0) ? null : entry.broken && onForget ? (
                 <Button size="sm" variant="outline" onClick={() => onForget(entry.id)}>
                   Remove from Forge
@@ -302,10 +304,37 @@ function Section({
               >
                 <Trash5 />
               </Button>
+              {entry.model && isLocalModel(entry.id) && <SharedLine model={entry.model} />}
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** A shared model can be managed even when it no longer runs here. */
+function ShareButton({ model, runs, onShare }: { model: Model; runs: boolean; onShare: (model: Model) => void }) {
+  const shared = useShare(model.id) !== undefined;
+  if (!shared && !runs) return null;
+  return (
+    <Button size="sm" variant="outline" onClick={() => onShare(model)}>
+      {shared ? "Manage sharing" : "Share"}
+    </Button>
+  );
+}
+
+function SharedLine({ model }: { model: Model }) {
+  const share = useShare(model.id);
+  const newer = useIsNewerThanShared(model);
+  if (!share) return null;
+  return (
+    <p className="w-full text-xs wrap-anywhere text-muted-foreground">
+      Shared at{" "}
+      <Link href={`/m/${share.repo}`} className="underline underline-offset-2 hover:text-foreground">
+        {sharedLink(share.repo).replace(/^https?:\/\//, "")}
+      </Link>
+      {newer && ". Your copy here is newer."}
+    </p>
   );
 }
